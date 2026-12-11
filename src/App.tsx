@@ -61,6 +61,8 @@ import {
 } from './components/ConciliacaoCadastrosView';
 import { PendenciasView } from './components/PendenciasView';
 import { SolicitacoesVistoriaView } from './components/SolicitacoesVistoriaView';
+import { IntegracaoPoliticaClassificaPanel } from './components/IntegracaoPoliticaClassificaPanel';
+import { canManageS2sPoliticasClient } from './services/s2sPoliticasAdminService';
 import {
   SolicitacaoCreatePreFillDraft,
   buildBarragemSolicitacaoDraft,
@@ -3748,6 +3750,18 @@ export default function App() {
                   </div>
                 </div>
               </div>
+
+              {/* POLÍTICA S2S · CLASSIFICA (SOMENTE ADMINISTRADOR ATIVO) */}
+              <IntegracaoPoliticaClassificaPanel
+                canManage={canManageS2sPoliticasClient({
+                  hasValidAuthenticatedAccess,
+                  userRole,
+                  situacao: currentUserProfile?.situacao,
+                  forcePasswordChange: currentUserProfile?.forcePasswordChange
+                })}
+                supabaseConfigured={isSupabaseConfigured()}
+                onNotify={showToast}
+              />
 
               <div className="notice green" style={{ marginBottom: '16px' }}>
                 O Administra será a referência central para empreendedores, barragens, responsáveis técnicos, municípios e perfis de usuários. Os sistemas consumidores continuarão responsáveis por seus próprios documentos e fluxos.
