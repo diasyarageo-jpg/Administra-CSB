@@ -6,6 +6,23 @@ import { PaginationBar, PageSizeOption, paginateList } from './PaginationBar';
 import { BarragemSelectorField } from './BarragemSelectorField';
 import { ConferenciaDocumentosPanel } from './ConferenciaDocumentosModal';
 import {
+  EmpreendedorCompactCell,
+  EmpreendimentoCarCompactCell,
+  OrigemCompactCell,
+  DetailSection,
+  DetailFieldGrid,
+  DetailFieldItem
+} from './RecordDisplayPrimitives';
+import {
+  TEXT_NAO_INFORMADO,
+  TEXT_NAO_REGISTRADO,
+  TEXT_NAO_SE_APLICA,
+  displayTextOrFallback,
+  formatDocumentByPermission,
+  formatSystemLabel,
+  formatDateTimePtBr as formatDateTimePtBrShared
+} from '../utils/recordDisplayHelpers';
+import {
   PENDENCIA_CAMPO_LABELS,
   PENDENCIA_HISTORICO_ACAO_LABELS,
   PENDENCIA_REFERENCIA_TIPOS,
@@ -666,12 +683,11 @@ export const PendenciasView: React.FC<PendenciasViewProps> = ({
               <table>
                 <thead>
                   <tr>
+                    <th>Origem</th>
                     <th>Pendência</th>
-                    <th>Tipo</th>
-                    <th>Referências</th>
-                    <th>Responsável</th>
-                    <th>Situação</th>
-                    <th>Atualização</th>
+                    <th>Empreendimento / CAR</th>
+                    <th>Empreendedor</th>
+                    <th>Situação / Responsável</th>
                     <th>Ações</th>
                   </tr>
                 </thead>
@@ -688,6 +704,14 @@ export const PendenciasView: React.FC<PendenciasViewProps> = ({
                       const canMutate = canMutateItem(item);
                       const sitBadge = PENDENCIA_SITUACAO_BADGES[item.situacao] || 'gray';
                       const sitLabel = PENDENCIA_SITUACAO_LABELS[item.situacao] || item.situacao;
+                      const empNomeDisplay = empreendedor
+                        ? empreendedor.nome || empreendedor.nomeFantasia || item.empreendedor_id
+                        : item.empreendedor_id
+                        ? `Empreendedor ID: ${item.empreendedor_id}`
+                        : null;
+                      const empDocDisplay = empreendedor?.cpfCnpj
+                        ? formatDocumentByPermission(empreendedor.cpfCnpj, userRole, TEXT_NAO_INFORMADO)
+                        : TEXT_NAO_INFORMADO;
 
                       return (
                         <tr
@@ -695,68 +719,69 @@ export const PendenciasView: React.FC<PendenciasViewProps> = ({
                           className={idx % 2 === 0 ? 'row-even' : 'row-odd'}
                         >
                           <td>
-                            <div className="td-main">{item.titulo}</div>
+                            <OrigemCompactCell
+                              sistemaOrigem={formatSystemLabel(item.origem || 'administra')}
+                              autor={item.criado_por ? resolveUserName(item.criado_por) : TEXT_NAO_REGISTRADO}
+                              dataHora={formatDateTimePtBrShared(item.created_at, TEXT_NAO_REGISTRADO)}
+                            />
+                          </td>
+                          <td>
+                            <div className="td-main">{displayTextOrFallback(item.titulo)}</div>
+                            <span className="td-sub">
+                              Tipo: <b>{displayTextOrFallback(item.tipo)}</b>
+                            </span>
                             {item.descricao && (
                               <span className="td-sub">
-                                {item.descricao.length > 120
-                                  ? `${item.descricao.slice(0, 120)}...`
+                                {item.descricao.length > 110
+                                  ? `${item.descricao.slice(0, 110)}...`
                                   : item.descricao}
                               </span>
                             )}
-                            <span className="td-sub">
-                              Origem: {item.origem || 'administra'}
-                              {item.criado_por ? ` · Criado por: ${resolveUserName(item.criado_por)}` : ''}
-                            </span>
-                          </td>
-                          <td>{item.tipo || '—'}</td>
-                          <td>
-                            {barragem ? (
-                              <div>
-                                <b>Barragem:</b> {barragem.nome}
-                              </div>
-                            ) : item.barragem_id ? (
-                              <div>
-                                <b>Barragem ID:</b> {item.barragem_id}
-                              </div>
-                            ) : null}
-                            {empreendedor ? (
-                              <div>
-                                <b>Empreendedor:</b> {empreendedor.nome}
-                              </div>
-                            ) : item.empreendedor_id ? (
-                              <div>
-                                <b>Empreendedor ID:</b> {item.empreendedor_id}
-                              </div>
-                            ) : null}
-                            {(item.tipo_referencia || item.referencia_id) && (
+                            {(item.tipo_referencia || item.referencia_id || item.origem_ref_id) && (
                               <span className="td-sub">
-                                {item.tipo_referencia ? `${item.tipo_referencia}: ` : 'Ref.: '}
-                                {item.referencia_id || '—'}
+                                {item.tipo_referencia || 'Ref.'}: {item.referencia_id || TEXT_NAO_INFORMADO}
+                                {item.origem_ref_id ? ` · Origem: ${item.origem_ref_id}` : ''}
                               </span>
                             )}
-                            {item.origem_ref_id && (
-                              <span className="td-sub">Ref. origem: {item.origem_ref_id}</span>
-                            )}
-                            {!item.barragem_id &&
-                              !item.empreendedor_id &&
-                              !item.tipo_referencia &&
-                              !item.referencia_id &&
-                              !item.origem_ref_id &&
-                              '—'}
                           </td>
                           <td>
-                            {item.responsavel_id ? (
-                              <span>{resolveUserName(item.responsavel_id)}</span>
-                            ) : (
-                              <span className="badge gray">Sem responsável</span>
-                            )}
+                            <EmpreendimentoCarCompactCell
+                              empreendimento={
+                                barragem
+                                  ? barragem.empreendimento || barragem.nome
+                                  : item.barragem_id
+                                  ? `Barragem ID: ${item.barragem_id}`
+                                  : null
+                              }
+                              car={barragem?.car}
+                              municipio={barragem?.municipio}
+                              uf={barragem?.uf}
+                            />
+                            {barragem?.nome &&
+                              barragem.empreendimento &&
+                              barragem.empreendimento !== barragem.nome && (
+                                <span className="td-sub">Barragem: {barragem.nome}</span>
+                              )}
                           </td>
                           <td>
-                            <span className={`badge ${sitBadge}`}>{sitLabel}</span>
+                            <EmpreendedorCompactCell
+                              nome={empNomeDisplay}
+                              cpfCnpj={empDocDisplay}
+                            />
                           </td>
                           <td>
-                            <div>{formatDateTimePtBr(item.updated_at || item.created_at)}</div>
-                            <span className="td-sub">Criada em {formatDateTimePtBr(item.created_at)}</span>
+                            <div>
+                              <span className={`badge ${sitBadge}`}>{sitLabel}</span>
+                            </div>
+                            <span className="td-sub">
+                              Resp.:{' '}
+                              {item.responsavel_id
+                                ? resolveUserName(item.responsavel_id)
+                                : 'Sem responsável'}
+                            </span>
+                            <span className="td-sub" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                              Atual.: {formatDateTimePtBrShared(item.updated_at || item.created_at, TEXT_NAO_REGISTRADO)}
+                            </span>
                           </td>
                           <td>
                             <div className="row-actions">
@@ -765,7 +790,7 @@ export const PendenciasView: React.FC<PendenciasViewProps> = ({
                                 className="iconbtn"
                                 onClick={() => openDetailModal(item, 'historico')}
                               >
-                                Detalhes / Histórico
+                                Visualizar / Histórico
                               </button>
                               {isAdmin && !isClosed && (
                                 <button
@@ -794,7 +819,7 @@ export const PendenciasView: React.FC<PendenciasViewProps> = ({
                     })
                   ) : (
                     <tr>
-                      <td colSpan={7}>
+                      <td colSpan={6}>
                         <div className="empty">
                           <div className="empty-icon">⚑</div>
                           <b>Nenhuma pendência encontrada</b>
@@ -1070,107 +1095,154 @@ export const PendenciasView: React.FC<PendenciasViewProps> = ({
                 </div>
               )}
 
-              {/* Resumo atual da pendência */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                  gap: '10px',
-                  padding: '12px',
-                  borderRadius: '10px',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  marginBottom: '14px',
-                  fontSize: '11px'
-                }}
-              >
-                <div>
-                  <span className="muted">Situação atual:</span>{' '}
-                  <div>
-                    <span
-                      className={`badge ${PENDENCIA_SITUACAO_BADGES[selectedPendencia.situacao] || 'gray'}`}
+              {(() => {
+                const selBarragem = selectedPendencia.barragem_id
+                  ? barragemMap.get(String(selectedPendencia.barragem_id))
+                  : undefined;
+                const selEmp = selectedPendencia.empreendedor_id
+                  ? empreendedorMap.get(String(selectedPendencia.empreendedor_id))
+                  : undefined;
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '14px' }}>
+                    <DetailSection
+                      title="Identificação e Vínculos da Pendência"
+                      tone="neutral"
+                      rightBadge={
+                        <span
+                          className={`badge ${PENDENCIA_SITUACAO_BADGES[selectedPendencia.situacao] || 'gray'}`}
+                        >
+                          {PENDENCIA_SITUACAO_LABELS[selectedPendencia.situacao] || selectedPendencia.situacao}
+                        </span>
+                      }
                     >
-                      {PENDENCIA_SITUACAO_LABELS[selectedPendencia.situacao] || selectedPendencia.situacao}
-                    </span>
-                  </div>
-                </div>
-                <div>
-                  <span className="muted">Tipo:</span>
-                  <div>
-                    <b>{selectedPendencia.tipo}</b>
-                  </div>
-                </div>
-                <div>
-                  <span className="muted">Responsável:</span>
-                  <div>
-                    <b>
-                      {selectedPendencia.responsavel_id
-                        ? resolveUserName(selectedPendencia.responsavel_id)
-                        : 'Sem responsável'}
-                    </b>
-                  </div>
-                </div>
-                <div>
-                  <span className="muted">Criada por:</span>
-                  <div>
-                    <b>{resolveUserName(selectedPendencia.criado_por)}</b>
-                    <div className="micro muted">{formatDateTimePtBr(selectedPendencia.created_at)}</div>
-                  </div>
-                </div>
-                {selectedPendencia.barragem_id && (
-                  <div>
-                    <span className="muted">Barragem:</span>
-                    <div>
-                      <b>
-                        {barragemMap.get(String(selectedPendencia.barragem_id))?.nome ||
-                          selectedPendencia.barragem_id}
-                      </b>
-                    </div>
-                  </div>
-                )}
-                {selectedPendencia.empreendedor_id && (
-                  <div>
-                    <span className="muted">Empreendedor:</span>
-                    <div>
-                      <b>
-                        {empreendedorMap.get(String(selectedPendencia.empreendedor_id))?.nome ||
-                          selectedPendencia.empreendedor_id}
-                      </b>
-                    </div>
-                  </div>
-                )}
-                {(selectedPendencia.tipo_referencia || selectedPendencia.referencia_id) && (
-                  <div>
-                    <span className="muted">Referência:</span>
-                    <div>
-                      <b>
-                        {selectedPendencia.tipo_referencia || 'ID'}: {selectedPendencia.referencia_id || '—'}
-                      </b>
-                    </div>
-                  </div>
-                )}
-                {selectedPendencia.resolvido_por && (
-                  <div>
-                    <span className="muted">Resolvida por:</span>
-                    <div>
-                      <b>{resolveUserName(selectedPendencia.resolvido_por)}</b>
-                      <div className="micro muted">{formatDateTimePtBr(selectedPendencia.resolvido_em)}</div>
-                    </div>
-                  </div>
-                )}
-              </div>
+                      <DetailFieldGrid>
+                        <DetailFieldItem label="ID da pendência" value={selectedPendencia.id} mono />
+                        <DetailFieldItem label="Tipo" value={displayTextOrFallback(selectedPendencia.tipo)} />
+                        <DetailFieldItem
+                          label="Título"
+                          value={displayTextOrFallback(selectedPendencia.titulo)}
+                          fullWidth
+                        />
+                        <DetailFieldItem
+                          label="Barragem / Empreendimento vinculado"
+                          value={
+                            selBarragem
+                              ? selBarragem.empreendimento || selBarragem.nome
+                              : selectedPendencia.barragem_id
+                              ? `ID: ${selectedPendencia.barragem_id}`
+                              : TEXT_NAO_INFORMADO
+                          }
+                          subvalue={
+                            selBarragem
+                              ? `Barragem: ${selBarragem.nome} · CAR: ${displayTextOrFallback(selBarragem.car)} · ${displayTextOrFallback(selBarragem.municipio)}`
+                              : undefined
+                          }
+                        />
+                        <DetailFieldItem
+                          label="Empreendedor vinculado"
+                          value={
+                            selEmp
+                              ? selEmp.nome || selEmp.nomeFantasia || selectedPendencia.empreendedor_id
+                              : selectedPendencia.empreendedor_id
+                              ? `ID: ${selectedPendencia.empreendedor_id}`
+                              : TEXT_NAO_INFORMADO
+                          }
+                          subvalue={
+                            selEmp
+                              ? `CPF/CNPJ: ${formatDocumentByPermission(selEmp.cpfCnpj, userRole, TEXT_NAO_INFORMADO)}`
+                              : undefined
+                          }
+                        />
+                        <DetailFieldItem
+                          label="Tipo de referência adicional"
+                          value={displayTextOrFallback(selectedPendencia.tipo_referencia, TEXT_NAO_SE_APLICA)}
+                        />
+                        <DetailFieldItem
+                          label="ID da referência adicional"
+                          value={displayTextOrFallback(selectedPendencia.referencia_id, TEXT_NAO_SE_APLICA)}
+                          mono
+                        />
+                        <DetailFieldItem
+                          label="Descrição detalhada"
+                          value={displayTextOrFallback(selectedPendencia.descricao, TEXT_NAO_INFORMADO)}
+                          fullWidth
+                        />
+                      </DetailFieldGrid>
+                    </DetailSection>
 
-              {selectedPendencia.descricao && (
-                <div style={{ marginBottom: '12px', fontSize: '12px', color: '#334155' }}>
-                  <b>Descrição:</b> {selectedPendencia.descricao}
-                </div>
-              )}
+                    <DetailSection
+                      title="Origem e Criação"
+                      subtitle="Dados persistidos de origem e autoria da solicitação"
+                      tone="origin"
+                    >
+                      <DetailFieldGrid>
+                        <DetailFieldItem
+                          label="Sistema de origem"
+                          value={formatSystemLabel(selectedPendencia.origem || 'administra')}
+                        />
+                        <DetailFieldItem
+                          label="ID de referência na origem"
+                          value={displayTextOrFallback(selectedPendencia.origem_ref_id, TEXT_NAO_REGISTRADO)}
+                          mono
+                        />
+                        <DetailFieldItem
+                          label="Criada por"
+                          value={
+                            selectedPendencia.criado_por
+                              ? resolveUserName(selectedPendencia.criado_por)
+                              : TEXT_NAO_REGISTRADO
+                          }
+                        />
+                        <DetailFieldItem
+                          label="Data e hora de criação"
+                          value={formatDateTimePtBrShared(selectedPendencia.created_at, TEXT_NAO_REGISTRADO)}
+                          tabularNums
+                        />
+                      </DetailFieldGrid>
+                    </DetailSection>
 
-              {historico[0]?.motivo && (
-                <div className="notice slate" style={{ marginBottom: '14px' }}>
-                  <b>Último motivo registrado:</b> {historico[0].motivo}
-                </div>
-              )}
+                    <DetailSection
+                      title="Direcionamento, Análise e Resolução no Administra"
+                      subtitle="Responsável designado, andamento e encerramento no Administra"
+                      tone="admin"
+                    >
+                      <DetailFieldGrid>
+                        <DetailFieldItem
+                          label="Responsável atual"
+                          value={
+                            selectedPendencia.responsavel_id
+                              ? resolveUserName(selectedPendencia.responsavel_id)
+                              : 'Sem responsável atribuído'
+                          }
+                        />
+                        <DetailFieldItem
+                          label="Última atualização"
+                          value={formatDateTimePtBrShared(selectedPendencia.updated_at, TEXT_NAO_REGISTRADO)}
+                          tabularNums
+                        />
+                        <DetailFieldItem
+                          label="Resolvida por"
+                          value={
+                            selectedPendencia.resolvido_por
+                              ? resolveUserName(selectedPendencia.resolvido_por)
+                              : TEXT_NAO_REGISTRADO
+                          }
+                        />
+                        <DetailFieldItem
+                          label="Data e hora da resolução"
+                          value={formatDateTimePtBrShared(selectedPendencia.resolvido_em, TEXT_NAO_REGISTRADO)}
+                          tabularNums
+                        />
+                        <DetailFieldItem
+                          label="Último motivo registrado no histórico"
+                          value={displayTextOrFallback(historico[0]?.motivo, TEXT_NAO_REGISTRADO)}
+                          fullWidth
+                        />
+                      </DetailFieldGrid>
+                    </DetailSection>
+                  </div>
+                );
+              })()}
 
               {/* Abas de ações disponíveis conforme permissão */}
               {!isReadOnly && (

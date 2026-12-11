@@ -1604,6 +1604,183 @@ export const notificaDataService = {
   },
 
   /**
+   * Consulta metadados persistidos de origem, proveniência por campo, histórico de campos
+   * e histórico de titularidade para visualização detalhada no Administra.
+   * Todas essas tabelas possuem SELECT autorizado via RLS (`public.is_active_user()`).
+   */
+  async fetchEntityProvenanceAndHistory(
+    entityType: 'empreendedor' | 'barragem' | 'rt',
+    entityId: string
+  ): Promise<{
+    origens: Array<{
+      id: string;
+      entidadeTipo: string;
+      entidadeId: string;
+      sistemaOrigem: string;
+      registroOrigemId?: string;
+      tabelaOrigem?: string;
+      loteId?: string;
+      dataOrigem?: string;
+      dataRecepcao?: string;
+      statusOuConfiabilidade?: string;
+      aprovadoPor?: string;
+      aprovadoEm?: string;
+      observacoes?: string;
+    }>;
+    proveniencias: Array<{
+      id: string;
+      campoNome: string;
+      valorAtual?: string;
+      fonteOrigem: string;
+      camadaOrigem?: string;
+      featureIdOrigem?: string;
+      tabelaOrigem?: string;
+      confiabilidadeOrigem?: string;
+      consultadoEm?: string;
+      aceitoEm?: string;
+      aceitoPor?: string;
+      motivo?: string;
+    }>;
+    historicoCampos: Array<{
+      id: string;
+      campoNome: string;
+      valorAnterior?: string;
+      valorNovo?: string;
+      fonteOrigem: string;
+      camadaOrigem?: string;
+      featureIdOrigem?: string;
+      alteradoEm?: string;
+      alteradoPor?: string;
+      motivo?: string;
+    }>;
+    titularidades: Array<{
+      id: string;
+      barragemId: string;
+      empreendedorId: string;
+      vigente: boolean;
+      situacao: string;
+      inicioEm?: string;
+      fimEm?: string;
+      origem?: string;
+      motivo?: string;
+      aprovadoPor?: string;
+      createdAt?: string;
+    }>;
+  }> {
+    const empty = { origens: [], proveniencias: [], historicoCampos: [], titularidades: [] };
+    if (!entityId || !isSupabaseConfigured() || !supabase) return empty;
+
+    const tiposConsulta =
+      entityType === 'rt'
+        ? ['rt', 'responsavel_tecnico', 'rts']
+        : entityType === 'barragem'
+        ? ['barragem', 'barragens']
+        : ['empreendedor', 'empreendedores'];
+
+    const [origRes, provRes, histRes, titRes] = await Promise.all([
+      Promise.resolve(
+        supabase
+          .from('entidade_origens')
+          .select('*')
+          .in('entidade_tipo', tiposConsulta)
+          .eq('entidade_id', String(entityId))
+      ).catch(() => ({ data: null, error: true })),
+      Promise.resolve(
+        supabase
+          .from('entidade_campo_proveniencia')
+          .select('*')
+          .in('entidade_tipo', tiposConsulta)
+          .eq('entidade_id', String(entityId))
+      ).catch(() => ({ data: null, error: true })),
+      Promise.resolve(
+        supabase
+          .from('entidade_campo_historico')
+          .select('*')
+          .in('entidade_tipo', tiposConsulta)
+          .eq('entidade_id', String(entityId))
+          .order('alterado_em', { ascending: false })
+      ).catch(() => ({ data: null, error: true })),
+      entityType === 'barragem' || entityType === 'empreendedor'
+        ? Promise.resolve(
+            supabase
+              .from('empreendedor_barragem_titularidade')
+              .select('*')
+              .eq(entityType === 'barragem' ? 'barragem_id' : 'empreendedor_id', String(entityId))
+              .order('inicio_em', { ascending: false })
+          ).catch(() => ({ data: null, error: true }))
+        : Promise.resolve({ data: [], error: null })
+    ]);
+
+    const origens = Array.isArray((origRes as any)?.data)
+      ? (origRes as any).data.map((r: any) => ({
+          id: String(r.id || ''),
+          entidadeTipo: String(r.entidade_tipo || ''),
+          entidadeId: String(r.entidade_id || ''),
+          sistemaOrigem: String(r.origem_sistema || r.sistema_origem || ''),
+          registroOrigemId: r.origem_registro_id || r.registro_origem_id || undefined,
+          tabelaOrigem: r.tabela_origem || undefined,
+          loteId: r.lote_id || undefined,
+          dataOrigem: r.data_origem || undefined,
+          dataRecepcao: r.data_recepcao || r.registrado_em || undefined,
+          statusOuConfiabilidade: r.conciliacao_status || r.confiabilidade || undefined,
+          aprovadoPor: r.aprovado_por || undefined,
+          aprovadoEm: r.aprovado_em || undefined,
+          observacoes: r.observacoes || undefined
+        }))
+      : [];
+
+    const proveniencias = Array.isArray((provRes as any)?.data)
+      ? (provRes as any).data.map((r: any) => ({
+          id: String(r.id || ''),
+          campoNome: String(r.campo_nome || ''),
+          valorAtual: r.valor_atual ?? undefined,
+          fonteOrigem: String(r.fonte_origem || ''),
+          camadaOrigem: r.camada_origem || undefined,
+          featureIdOrigem: r.feature_id_origem || undefined,
+          tabelaOrigem: r.tabela_origem || undefined,
+          confiabilidadeOrigem: r.confiabilidade_origem || undefined,
+          consultadoEm: r.consultado_em || undefined,
+          aceitoEm: r.aceito_em || undefined,
+          aceitoPor: r.aceito_por || undefined,
+          motivo: r.motivo || undefined
+        }))
+      : [];
+
+    const historicoCampos = Array.isArray((histRes as any)?.data)
+      ? (histRes as any).data.map((r: any) => ({
+          id: String(r.id || ''),
+          campoNome: String(r.campo_nome || ''),
+          valorAnterior: r.valor_anterior ?? undefined,
+          valorNovo: r.valor_novo ?? undefined,
+          fonteOrigem: String(r.fonte_origem || ''),
+          camadaOrigem: r.camada_origem || undefined,
+          featureIdOrigem: r.feature_id_origem || undefined,
+          alteradoEm: r.alterado_em || undefined,
+          alteradoPor: r.alterado_por || undefined,
+          motivo: r.motivo || undefined
+        }))
+      : [];
+
+    const titularidades = Array.isArray((titRes as any)?.data)
+      ? (titRes as any).data.map((r: any) => ({
+          id: String(r.id || ''),
+          barragemId: String(r.barragem_id || ''),
+          empreendedorId: String(r.empreendedor_id || ''),
+          vigente: Boolean(r.vigente),
+          situacao: String(r.situacao || ''),
+          inicioEm: r.inicio_em || undefined,
+          fimEm: r.fim_em || undefined,
+          origem: r.origem || undefined,
+          motivo: r.motivo || undefined,
+          aprovadoPor: r.aprovado_por || undefined,
+          createdAt: r.created_at || undefined
+        }))
+      : [];
+
+    return { origens, proveniencias, historicoCampos, titularidades };
+  },
+
+  /**
    * Limpeza controlada do armazenamento local:
    * Só permite remover após confirmação explícita no frontend de que os dados
    * foram conferidos no Supabase.

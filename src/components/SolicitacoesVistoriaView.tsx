@@ -6,6 +6,22 @@ import { PaginationBar, PageSizeOption, paginateList } from './PaginationBar';
 import { BarragemSelectorField } from './BarragemSelectorField';
 import { ConferenciaDocumentosPanel } from './ConferenciaDocumentosModal';
 import {
+  EmpreendedorCompactCell,
+  EmpreendimentoCarCompactCell,
+  OrigemCompactCell,
+  DetailSection,
+  DetailFieldGrid,
+  DetailFieldItem
+} from './RecordDisplayPrimitives';
+import {
+  TEXT_NAO_INFORMADO,
+  TEXT_NAO_REGISTRADO,
+  displayTextOrFallback,
+  formatDocumentByPermission,
+  formatSystemLabel,
+  formatDateTimePtBr as formatDateTimePtBrShared
+} from '../utils/recordDisplayHelpers';
+import {
   DadosPrePreenchidos,
   SOLICITACAO_CAMPO_LABELS,
   SOLICITACAO_HISTORICO_ACAO_LABELS,
@@ -1013,12 +1029,12 @@ const SolicitacoesVistoriaContent: React.FC<SolicitacoesVistoriaViewProps> = ({
               <table>
                 <thead>
                   <tr>
-                    <th>Sistema de origem</th>
-                    <th>Quem enviou</th>
-                    <th>Relato</th>
+                    <th>Origem</th>
+                    <th>Solicitação / Relato</th>
+                    <th>Empreendimento / CAR</th>
+                    <th>Empreendedor</th>
+                    <th>Realização / Equipe</th>
                     <th>Status</th>
-                    <th>Data e equipe da realização</th>
-                    <th>Observações de campo</th>
                     <th>Ações</th>
                   </tr>
                 </thead>
@@ -1045,20 +1061,42 @@ const SolicitacoesVistoriaContent: React.FC<SolicitacoesVistoriaViewProps> = ({
                         ? SOLICITACAO_STATUS_LABELS[statusStr as keyof typeof SOLICITACAO_STATUS_LABELS]
                         : statusStr || 'Solicitada';
 
-                      const sistemaOrigem = toSafeString(item?.sistema_origem).trim() || 'administra';
+                      const sistemaOrigemRaw = toSafeString(item?.sistema_origem).trim() || 'administra';
+                      const sistemaOrigemLabel = hasOwn(SOLICITACAO_ORIGEM_LABELS, sistemaOrigemRaw)
+                        ? SOLICITACAO_ORIGEM_LABELS[sistemaOrigemRaw as keyof typeof SOLICITACAO_ORIGEM_LABELS]
+                        : formatSystemLabel(sistemaOrigemRaw);
                       const origemRefId = toSafeString(item?.origem_ref_id).trim();
                       const processoRef = toSafeString(item?.processo_referencia).trim();
                       const solicitantePerfil = toSafeString(item?.solicitante_perfil).trim();
+                      const solicitanteNome = resolveUserName(item?.solicitante_id, item?.solicitante_nome);
+                      const autorLine =
+                        solicitanteNome === '—'
+                          ? TEXT_NAO_REGISTRADO
+                          : solicitantePerfil
+                          ? `${solicitanteNome} (${solicitantePerfil})`
+                          : solicitanteNome;
+
                       const relatoTexto = toSafeString(item?.relato);
                       const obsCampoTexto = toSafeString(item?.observacao_campo);
                       const vistoriaId = toSafeString(item?.vistoria_id).trim();
                       const barragemNome =
                         toSafeString(barragem?.nome).trim() ||
                         toSafeString(pre?.nome_barragem).trim();
+                      const empreendimentoNome =
+                        toSafeString(barragem?.empreendimento).trim() ||
+                        barragemNome ||
+                        (bId ? `Barragem ID: ${bId}` : '');
+                      const municipioNome =
+                        toSafeString(barragem?.municipio).trim() ||
+                        toSafeString(pre?.municipio).trim();
                       const empreendedorNome =
                         toSafeString(empreendedor?.nome).trim() ||
                         toSafeString(empreendedor?.nomeFantasia).trim() ||
-                        toSafeString(pre?.nome_empreendedor).trim();
+                        toSafeString(pre?.nome_empreendedor).trim() ||
+                        (eId ? `Empreendedor ID: ${eId}` : '');
+                      const empDocDisplay = empreendedor?.cpfCnpj
+                        ? formatDocumentByPermission(empreendedor.cpfCnpj, userRole, TEXT_NAO_INFORMADO)
+                        : TEXT_NAO_INFORMADO;
 
                       const equipeLista = Array.isArray(item?.equipe) ? item.equipe : [];
                       const equipeNomes = equipeLista
@@ -1076,60 +1114,60 @@ const SolicitacoesVistoriaContent: React.FC<SolicitacoesVistoriaViewProps> = ({
                       return (
                         <tr key={itemId || `sol-${idx}`} className={idx % 2 === 0 ? 'row-even' : 'row-odd'}>
                           <td>
-                            <div className="td-main">{sistemaOrigem}</div>
-                            {origemRefId && <span className="td-sub">Ref.: {origemRefId}</span>}
-                            {processoRef && <span className="td-sub">Proc.: {processoRef}</span>}
+                            <OrigemCompactCell
+                              sistemaOrigem={sistemaOrigemLabel}
+                              autor={autorLine}
+                              dataHora={formatDateTimePtBrShared(toSafeString(item?.created_at), TEXT_NAO_REGISTRADO)}
+                            />
                           </td>
                           <td>
-                            <div className="td-main">
-                              {resolveUserName(item?.solicitante_id, item?.solicitante_nome)}
+                            <div className="td-main" style={{ fontSize: '11.5px', fontWeight: 600 }}>
+                              {relatoTexto.length > 125
+                                ? `${relatoTexto.slice(0, 125)}...`
+                                : relatoTexto || TEXT_NAO_INFORMADO}
                             </div>
                             <span className="td-sub">
-                              {solicitantePerfil || '—'} · {formatDateTimePtBr(item?.created_at)}
+                              Proc.: {processoRef || TEXT_NAO_INFORMADO}
+                              {origemRefId ? ` · Ref. origem: ${origemRefId}` : ''}
                             </span>
+                            {obsCampoTexto && (
+                              <span className="td-sub">
+                                Obs. campo: {obsCampoTexto.length > 80 ? `${obsCampoTexto.slice(0, 80)}...` : obsCampoTexto}
+                              </span>
+                            )}
                           </td>
                           <td>
-                            <div>
-                              {relatoTexto.length > 140
-                                ? `${relatoTexto.slice(0, 140)}...`
-                                : relatoTexto || '—'}
+                            <EmpreendimentoCarCompactCell
+                              empreendimento={empreendimentoNome || null}
+                              car={toSafeString(barragem?.car).trim() || null}
+                              municipio={municipioNome || null}
+                              uf={toSafeString(barragem?.uf).trim() || null}
+                            />
+                            {barragemNome &&
+                              toSafeString(barragem?.empreendimento).trim() &&
+                              barragemNome !== toSafeString(barragem?.empreendimento).trim() && (
+                                <span className="td-sub">Barragem: {barragemNome}</span>
+                              )}
+                          </td>
+                          <td>
+                            <EmpreendedorCompactCell
+                              nome={empreendedorNome || null}
+                              cpfCnpj={empDocDisplay}
+                            />
+                          </td>
+                          <td>
+                            <div style={{ fontVariantNumeric: 'tabular-nums' }}>
+                              {toSafeString(item?.data_realizacao).trim()
+                                ? formatDateTimePtBrShared(toSafeString(item?.data_realizacao), 'Não realizada')
+                                : 'Não realizada'}
                             </div>
-                            {barragemNome && (
-                              <span className="td-sub">Barragem: {barragemNome}</span>
-                            )}
-                            {empreendedorNome && (
-                              <span className="td-sub">Empreendedor: {empreendedorNome}</span>
-                            )}
+                            <span className="td-sub">
+                              Equipe: {equipeNomes || TEXT_NAO_INFORMADO}
+                            </span>
+                            {vistoriaId && <span className="td-sub">Vistoria: {vistoriaId}</span>}
                           </td>
                           <td>
                             <span className={`badge ${stBadge}`}>{stLabel}</span>
-                          </td>
-                          <td>
-                            {toSafeString(item?.data_realizacao).trim() ? (
-                              <div>{formatDateTimePtBr(item.data_realizacao)}</div>
-                            ) : (
-                              <span className="muted">Não realizada</span>
-                            )}
-                            {equipeNomes && <span className="td-sub">Equipe: {equipeNomes}</span>}
-                            {vistoriaId && <span className="td-sub">Registro: {vistoriaId}</span>}
-                          </td>
-                          <td>
-                            {obsCampoTexto ? (
-                              <>
-                                <div>
-                                  {obsCampoTexto.length > 120
-                                    ? `${obsCampoTexto.slice(0, 120)}...`
-                                    : obsCampoTexto}
-                                </div>
-                                {toSafeString(item?.observacao_atualizada_em).trim() && (
-                                  <span className="td-sub">
-                                    Atualizada em {formatDateTimePtBr(item.observacao_atualizada_em)}
-                                  </span>
-                                )}
-                              </>
-                            ) : (
-                              <span className="muted">—</span>
-                            )}
                           </td>
                           <td>
                             <div className="row-actions">
@@ -1138,7 +1176,7 @@ const SolicitacoesVistoriaContent: React.FC<SolicitacoesVistoriaViewProps> = ({
                                 className="iconbtn"
                                 onClick={() => openDetailModal(item, 'historico')}
                               >
-                                Detalhes
+                                Visualizar
                               </button>
                               {allowEdit && (
                                 <button
@@ -1489,133 +1527,169 @@ const SolicitacoesVistoriaContent: React.FC<SolicitacoesVistoriaViewProps> = ({
                   !Array.isArray(selectedItem.dados_pre_preenchidos)
                     ? selectedItem.dados_pre_preenchidos
                     : null;
+                const selBId = toSafeString(selectedItem.barragem_id).trim();
+                const selEId = toSafeString(selectedItem.empreendedor_id).trim();
+                const selBarragem = selBId ? barragemMap.get(selBId) : undefined;
+                const selEmp = selEId ? empreendedorMap.get(selEId) : undefined;
+                const selSistemaOrigemRaw = toSafeString(selectedItem.sistema_origem).trim() || 'administra';
+                const selSistemaOrigemLabel = hasOwn(SOLICITACAO_ORIGEM_LABELS, selSistemaOrigemRaw)
+                  ? SOLICITACAO_ORIGEM_LABELS[selSistemaOrigemRaw as keyof typeof SOLICITACAO_ORIGEM_LABELS]
+                  : formatSystemLabel(selSistemaOrigemRaw);
+                const selSolicitanteNome = resolveUserName(
+                  selectedItem.solicitante_id,
+                  selectedItem.solicitante_nome
+                );
 
                 return (
-                  <>
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                        gap: '10px',
-                        padding: '12px',
-                        borderRadius: '10px',
-                        background: '#f8fafc',
-                        border: '1px solid #e2e8f0',
-                        marginBottom: '14px',
-                        fontSize: '11px'
-                      }}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '14px' }}>
+                    <DetailSection
+                      title="Identificação, Vínculos e Dados Técnicos"
+                      tone="neutral"
+                      rightBadge={<span className={`badge ${selBadge}`}>{selLabel}</span>}
                     >
-                      <div>
-                        <span className="muted">Status atual:</span>
-                        <div>
-                          <span className={`badge ${selBadge}`}>{selLabel}</span>
-                        </div>
-                      </div>
-                      <div>
-                        <span className="muted">Quem enviou:</span>
-                        <div>
-                          <b>
-                            {resolveUserName(
-                              selectedItem.solicitante_id,
-                              selectedItem.solicitante_nome
-                            )}
-                          </b>
-                          <div className="micro muted">
-                            {toSafeString(selectedItem.solicitante_perfil, '—') || '—'} ·{' '}
-                            {formatDateTimePtBr(selectedItem.created_at)}
-                          </div>
-                        </div>
-                      </div>
-                      <div>
-                        <span className="muted">Data de realização:</span>
-                        <div>
-                          <b>{formatDateTimePtBr(selectedItem.data_realizacao)}</b>
-                          {selVistoriaId && (
-                            <div className="micro muted">Registro: {selVistoriaId}</div>
-                          )}
-                        </div>
-                      </div>
-                      <div>
-                        <span className="muted">Equipe designada:</span>
-                        <div>
-                          <b>{selEquipeStr || 'Não atribuída'}</b>
-                        </div>
-                      </div>
-                    </div>
+                      <DetailFieldGrid>
+                        <DetailFieldItem
+                          label="ID da solicitação"
+                          value={displayTextOrFallback(toSafeString(selectedItem.id).trim(), TEXT_NAO_REGISTRADO)}
+                          mono
+                        />
+                        <DetailFieldItem
+                          label="Processo de referência"
+                          value={displayTextOrFallback(toSafeString(selectedItem.processo_referencia).trim(), TEXT_NAO_INFORMADO)}
+                          mono
+                        />
+                        <DetailFieldItem
+                          label="Barragem / Empreendimento"
+                          value={
+                            selBarragem
+                              ? selBarragem.empreendimento || selBarragem.nome
+                              : toSafeString(selPre?.nome_barragem).trim() ||
+                                (selBId ? `Barragem ID: ${selBId}` : TEXT_NAO_INFORMADO)
+                          }
+                          subvalue={
+                            selBarragem
+                              ? `Barragem: ${selBarragem.nome} · CAR: ${displayTextOrFallback(selBarragem.car)} · ${displayTextOrFallback(selBarragem.municipio)}`
+                              : selPre?.municipio
+                              ? `Município pré-preenchido: ${toSafeString(selPre.municipio)}`
+                              : undefined
+                          }
+                        />
+                        <DetailFieldItem
+                          label="Empreendedor"
+                          value={
+                            selEmp
+                              ? selEmp.nome || selEmp.nomeFantasia || selEId
+                              : toSafeString(selPre?.nome_empreendedor).trim() ||
+                                (selEId ? `Empreendedor ID: ${selEId}` : TEXT_NAO_INFORMADO)
+                          }
+                          subvalue={
+                            selEmp
+                              ? `CPF/CNPJ: ${formatDocumentByPermission(selEmp.cpfCnpj, userRole, TEXT_NAO_INFORMADO)}`
+                              : undefined
+                          }
+                        />
+                        <DetailFieldItem
+                          label="Relato / Justificativa"
+                          value={displayTextOrFallback(toSafeString(selectedItem.relato).trim(), TEXT_NAO_INFORMADO)}
+                          fullWidth
+                        />
+                      </DetailFieldGrid>
 
-                    <div style={{ marginBottom: '12px', fontSize: '12px', color: '#334155' }}>
-                      <b>Relato:</b> {toSafeString(selectedItem.relato, '—') || '—'}
-                    </div>
+                      <DetailFieldGrid minColWidth={165}>
+                        <DetailFieldItem
+                          label="Barragem (pré-preenchido)"
+                          value={displayTextOrFallback(toSafeString(selPre?.nome_barragem).trim(), TEXT_NAO_INFORMADO)}
+                        />
+                        <DetailFieldItem
+                          label="Município (pré-preenchido)"
+                          value={displayTextOrFallback(toSafeString(selPre?.municipio).trim(), TEXT_NAO_INFORMADO)}
+                        />
+                        <DetailFieldItem
+                          label="Curso d’água (pré-preenchido)"
+                          value={displayTextOrFallback(toSafeString(selPre?.curso_agua).trim(), TEXT_NAO_INFORMADO)}
+                        />
+                        <DetailFieldItem
+                          label="Coordenadas (pré-preenchido)"
+                          value={displayTextOrFallback(toSafeString(selPre?.coordenadas).trim(), TEXT_NAO_INFORMADO)}
+                          mono
+                        />
+                        <DetailFieldItem
+                          label="Uso principal (pré-preenchido)"
+                          value={displayTextOrFallback(toSafeString(selPre?.uso).trim(), TEXT_NAO_INFORMADO)}
+                        />
+                        <DetailFieldItem
+                          label="Classificação (pré-preenchido)"
+                          value={displayTextOrFallback(toSafeString(selPre?.classificacao).trim(), TEXT_NAO_INFORMADO)}
+                        />
+                      </DetailFieldGrid>
+                    </DetailSection>
 
-                    {selObs && (
-                      <div className="notice slate" style={{ marginBottom: '12px' }}>
-                        <b>Observação de campo:</b> {selObs}
-                        {toSafeString(selectedItem.observacao_atualizada_em).trim() && (
-                          <div className="micro muted" style={{ marginTop: '4px' }}>
-                            Atualizada em {formatDateTimePtBr(selectedItem.observacao_atualizada_em)}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                    <DetailSection
+                      title="Origem e Envio da Solicitação"
+                      subtitle="Proveniência e identificação do solicitante"
+                      tone="origin"
+                    >
+                      <DetailFieldGrid>
+                        <DetailFieldItem
+                          label="Sistema de origem"
+                          value={selSistemaOrigemLabel}
+                        />
+                        <DetailFieldItem
+                          label="Referência na origem"
+                          value={displayTextOrFallback(toSafeString(selectedItem.origem_ref_id).trim(), TEXT_NAO_REGISTRADO)}
+                          mono
+                        />
+                        <DetailFieldItem
+                          label="Solicitante / Autor"
+                          value={selSolicitanteNome === '—' ? TEXT_NAO_REGISTRADO : selSolicitanteNome}
+                          subvalue={`Perfil: ${displayTextOrFallback(toSafeString(selectedItem.solicitante_perfil).trim(), TEXT_NAO_REGISTRADO)}`}
+                        />
+                        <DetailFieldItem
+                          label="Data e hora da solicitação"
+                          value={formatDateTimePtBrShared(toSafeString(selectedItem.created_at), TEXT_NAO_REGISTRADO)}
+                          tabularNums
+                        />
+                      </DetailFieldGrid>
+                    </DetailSection>
 
-                    {selPre && (
-                      <div
-                        style={{
-                          padding: '10px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid #e2e8f0',
-                          marginBottom: '14px',
-                          fontSize: '11px'
-                        }}
-                      >
-                        <b>Dados técnicos pré-preenchidos:</b>
-                        <div
-                          style={{
-                            marginTop: '6px',
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            gap: '12px'
-                          }}
-                        >
-                          {toSafeString(selPre.nome_barragem).trim() && (
-                            <span>
-                              <b>Barragem:</b> {toSafeString(selPre.nome_barragem)}
-                            </span>
-                          )}
-                          {toSafeString(selPre.municipio).trim() && (
-                            <span>
-                              <b>Município:</b> {toSafeString(selPre.municipio)}
-                            </span>
-                          )}
-                          {toSafeString(selPre.curso_agua).trim() && (
-                            <span>
-                              <b>Curso d’água:</b> {toSafeString(selPre.curso_agua)}
-                            </span>
-                          )}
-                          {toSafeString(selPre.coordenadas).trim() && (
-                            <span>
-                              <b>Coordenadas:</b> {toSafeString(selPre.coordenadas)}
-                            </span>
-                          )}
-                          {toSafeString(selPre.uso).trim() && (
-                            <span>
-                              <b>Uso:</b> {toSafeString(selPre.uso)}
-                            </span>
-                          )}
-                          {toSafeString(selPre.classificacao).trim() && (
-                            <span>
-                              <b>Classificação:</b> {toSafeString(selPre.classificacao)}
-                            </span>
-                          )}
-                          {toSafeString(selPre.nome_empreendedor).trim() && (
-                            <span>
-                              <b>Empreendedor:</b> {toSafeString(selPre.nome_empreendedor)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </>
+                    <DetailSection
+                      title="Programação, Campo e Análise no Administra"
+                      subtitle="Equipe designada, execução da vistoria e observações de campo"
+                      tone="admin"
+                    >
+                      <DetailFieldGrid>
+                        <DetailFieldItem
+                          label="Equipe designada"
+                          value={selEquipeStr || TEXT_NAO_INFORMADO}
+                        />
+                        <DetailFieldItem
+                          label="Data e hora de realização"
+                          value={formatDateTimePtBrShared(toSafeString(selectedItem.data_realizacao), TEXT_NAO_REGISTRADO)}
+                          tabularNums
+                        />
+                        <DetailFieldItem
+                          label="ID da vistoria vinculada"
+                          value={selVistoriaId || TEXT_NAO_REGISTRADO}
+                          mono
+                        />
+                        <DetailFieldItem
+                          label="Última atualização do registro"
+                          value={formatDateTimePtBrShared(toSafeString(selectedItem.updated_at), TEXT_NAO_REGISTRADO)}
+                          tabularNums
+                        />
+                        <DetailFieldItem
+                          label="Observação de campo"
+                          value={selObs || TEXT_NAO_REGISTRADO}
+                          subvalue={
+                            toSafeString(selectedItem.observacao_atualizada_em).trim()
+                              ? `Atualizada em ${formatDateTimePtBrShared(toSafeString(selectedItem.observacao_atualizada_em), TEXT_NAO_REGISTRADO)}`
+                              : undefined
+                          }
+                          fullWidth
+                        />
+                      </DetailFieldGrid>
+                    </DetailSection>
+                  </div>
                 );
               })()}
 

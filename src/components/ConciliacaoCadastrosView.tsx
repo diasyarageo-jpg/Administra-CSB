@@ -39,6 +39,24 @@ import {
   ConciliacaoAssistidaModal,
   ConciliacaoDecisaoSubmission
 } from './ConciliacaoAssistidaModal';
+import {
+  DetailFieldGrid,
+  DetailFieldItem,
+  DetailSection,
+  EmpreendedorCompactCell,
+  EmpreendimentoCarCompactCell,
+  OrigemCompactCell
+} from './RecordDisplayPrimitives';
+import {
+  TEXT_NAO_INFORMADO,
+  TEXT_NAO_REGISTRADO,
+  displayTextOrFallback,
+  formatContactByPermission,
+  formatDateTimePtBr,
+  formatDocumentByPermission,
+  resolveAuditActorDisplay,
+  resolveMasterRecordOriginSummary
+} from '../utils/recordDisplayHelpers';
 
 export interface IndexedItem<T> {
   record: T;
@@ -746,9 +764,8 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
               <thead>
                 <tr>
                   <th>Empreendedor</th>
-                  <th>CPF / CNPJ</th>
-                  <th>Município / UF</th>
-                  <th>Empreendimentos / CAR</th>
+                  <th>Empreendimento / CAR</th>
+                  <th>Origem</th>
                   <th>Contato</th>
                   <th>Situação</th>
                   <th>Ações</th>
@@ -761,6 +778,18 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                     const cars = empList.map(e => String(e?.car || '').trim()).filter(Boolean);
                     const editable = canEditRecord(record);
                     const isInativo = normalizeMatchText(record.situacao) === 'inativo';
+                    const originSummary = resolveMasterRecordOriginSummary(record, { userRole });
+                    const firstEmpName = empList[0]?.nome
+                      ? `${empList[0].nome}${empList.length > 1 ? ` (+${empList.length - 1})` : ''}`
+                      : empList.length > 0
+                      ? `${empList.length} empreendimento(s)`
+                      : 'Sem empreendimento';
+                    const carText =
+                      cars.length === 1
+                        ? cars[0]
+                        : cars.length > 1
+                        ? `${cars[0]} (+${cars.length - 1})`
+                        : TEXT_NAO_INFORMADO;
 
                     return (
                       <tr
@@ -769,41 +798,34 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                         onClick={() => onViewRecord('empreendedores', record, originalIndex)}
                         title="Clique para visualizar os dados completos do empreendedor"
                       >
-                        <td className="td-main" style={{ minWidth: '150px', maxWidth: '240px' }}>
-                          <div>{record.nome || 'Sem nome'}</div>
-                          {(record.nomeFantasia || record.tipoPessoa) && (
-                            <span className="td-sub">
-                              {[record.tipoPessoa, record.nomeFantasia].filter(Boolean).join(' · ')}
-                            </span>
-                          )}
+                        <td style={{ whiteSpace: 'normal', minWidth: '195px', maxWidth: '260px' }}>
+                          <EmpreendedorCompactCell
+                            nome={record.nome || 'Sem nome'}
+                            cpfCnpj={formatDocumentByPermission(record.cpfCnpj, userRole, TEXT_NAO_INFORMADO)}
+                            extraSub={[record.tipoPessoa, record.nomeFantasia].filter(Boolean).join(' · ') || undefined}
+                          />
                         </td>
-                        <td>
-                          <span style={{ fontFamily: 'monospace', fontSize: '12px' }}>
-                            {record.cpfCnpj || '—'}
-                          </span>
+                        <td style={{ whiteSpace: 'normal', minWidth: '185px', maxWidth: '250px' }}>
+                          <EmpreendimentoCarCompactCell
+                            empreendimento={firstEmpName}
+                            car={carText}
+                            municipio={record.municipio}
+                            uf={record.uf}
+                          />
                         </td>
-                        <td>
-                          {record.municipio ? `${record.municipio}${record.uf ? `/${record.uf}` : ''}` : record.uf || '—'}
+                        <td style={{ whiteSpace: 'normal', minWidth: '160px' }}>
+                          <OrigemCompactCell
+                            sistemaOrigem={originSummary.sistemaOrigem}
+                            autor={originSummary.autor}
+                            dataHora={originSummary.dataHora}
+                          />
                         </td>
-                        <td>
-                          {empList.length > 0 || cars.length > 0 ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '11px' }}>
-                              <span>{empList.length} empreendimento(s)</span>
-                              {cars.length > 0 && (
-                                <span style={{ color: '#0369a1', fontFamily: 'monospace' }}>
-                                  {cars.slice(0, 2).join(', ')}
-                                  {cars.length > 2 ? ` +${cars.length - 2}` : ''}
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <span style={{ color: '#94a3b8' }}>Nenhum</span>
-                          )}
-                        </td>
-                        <td>
+                        <td style={{ whiteSpace: 'normal', minWidth: '150px' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '11px' }}>
-                            <span>{record.telefone || '—'}</span>
-                            {record.email && <span className="td-sub">{record.email}</span>}
+                            <span>{formatContactByPermission(record.telefone, userRole, 'telefone', TEXT_NAO_INFORMADO)}</span>
+                            <span className="td-sub" style={{ marginTop: 0 }}>
+                              {formatContactByPermission(record.email, userRole, 'email', TEXT_NAO_INFORMADO)}
+                            </span>
                           </div>
                         </td>
                         <td>
@@ -871,7 +893,7 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                   })
                 ) : (
                   <tr>
-                    <td colSpan={7}>
+                    <td colSpan={6}>
                       <div className="empty">
                         <div className="empty-icon">◉</div>
                         <b>Nenhum empreendedor sem barragem encontrado</b>
@@ -910,11 +932,10 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
             <table>
               <thead>
                 <tr>
-                  <th>Barragem</th>
-                  <th>CAR / MT</th>
-                  <th>Município / UF</th>
-                  <th>Coordenadas</th>
+                  <th>Barragem / Processo</th>
+                  <th>Empreendimento / CAR</th>
                   <th>Referência atual</th>
+                  <th>Origem</th>
                   <th>Situação</th>
                   <th>Ações</th>
                 </tr>
@@ -925,6 +946,16 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                     const { record, originalIndex, legacyText, suggestedEmpreendedorId, suggestedEmpreendedorName, brokenReference } = item;
                     const editable = canEditRecord(record);
                     const isInativo = normalizeMatchText(record.situacao) === 'inativo';
+                    const originSummary = resolveMasterRecordOriginSummary(record, { userRole });
+                    const carInfo = detectarMultiplasBarragensMesmoCar(record, barragens);
+                    const fmt = (raw: any, isLng: boolean) => {
+                      const s = String(raw ?? '').trim();
+                      if (!s) return '';
+                      const p = parseCoordAdvanced(s, isLng);
+                      return p.valido && p.gms ? p.gms : s;
+                    };
+                    const latGms = fmt(record.latitude, false);
+                    const lngGms = fmt(record.longitude, true);
 
                     return (
                       <tr
@@ -933,62 +964,47 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                         onClick={() => onViewRecord('barragens', record, originalIndex)}
                         title="Clique para visualizar os dados completos da barragem"
                       >
-                        <td className="td-main" style={{ minWidth: '150px', maxWidth: '240px' }}>
+                        <td className="td-main" style={{ whiteSpace: 'normal', minWidth: '170px', maxWidth: '240px' }}>
                           <div>{record.nome || 'Barragem sem nome'}</div>
-                          {(record.snisb || record.processo) && (
-                            <span className="td-sub">
-                              {[
-                                record.snisb ? `SNISB: ${record.snisb}` : '',
-                                record.processo ? `Proc.: ${record.processo}` : ''
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          <span style={{ fontFamily: 'monospace', fontSize: '12px' }}>
-                            {record.car || '—'}
+                          <span className="td-sub">
+                            {[
+                              record.processo ? `Proc. ${record.processo}` : 'Processo não informado',
+                              record.snisb ? `SNISB ${record.snisb}` : ''
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
                           </span>
-                          {(() => {
-                            const carInfo = detectarMultiplasBarragensMesmoCar(record, barragens);
-                            if (!carInfo.avisoMultiplasBarragens) return null;
-                            return (
-                              <div style={{ marginTop: '3px' }}>
-                                <span
-                                  className="badge amber"
-                                  style={{ fontSize: '10px', whiteSpace: 'normal', wordBreak: 'normal', overflowWrap: 'normal' }}
-                                  title={carInfo.mensagem}
-                                >
-                                  {carInfo.totalBarragensNoMesmoCar} barragens neste CAR
-                                </span>
-                              </div>
-                            );
-                          })()}
                         </td>
-                        <td>
-                          {record.municipio ? `${record.municipio}${record.uf ? `/${record.uf}` : ''}` : record.uf || '—'}
-                        </td>
-                        <td>
-                          {(() => {
-                            const fmt = (raw: any, isLng: boolean) => {
-                              const s = String(raw ?? '').trim();
-                              if (!s) return '';
-                              const p = parseCoordAdvanced(s, isLng);
-                              return p.valido && p.gms ? p.gms : s;
-                            };
-                            const latGms = fmt(record.latitude, false);
-                            const lngGms = fmt(record.longitude, true);
-                            if (!latGms && !lngGms) {
-                              return <span style={{ color: '#94a3b8' }}>—</span>;
-                            }
-                            return (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontFamily: 'monospace', fontSize: '11px' }}>
-                                <span style={{ whiteSpace: 'normal' }}>Lat: {latGms || '—'}</span>
-                                <span style={{ whiteSpace: 'normal' }}>Lon: {lngGms || '—'}</span>
-                              </div>
-                            );
-                          })()}
+                        <td style={{ whiteSpace: 'normal', minWidth: '205px', maxWidth: '280px' }}>
+                          <EmpreendimentoCarCompactCell
+                            empreendimento={record.empreendimento || 'Empreendimento não informado'}
+                            car={record.car || TEXT_NAO_INFORMADO}
+                            municipio={record.municipio}
+                            uf={record.uf || 'MT'}
+                          />
+                          <span
+                            className="td-sub"
+                            style={{
+                              fontFamily: latGms || lngGms ? 'monospace' : undefined,
+                              fontSize: '10px',
+                              color: latGms || lngGms ? '#475569' : '#94a3b8'
+                            }}
+                          >
+                            {latGms || lngGms
+                              ? `${latGms || '—'} · ${lngGms || '—'}`
+                              : 'Coordenadas não informadas'}
+                          </span>
+                          {carInfo.avisoMultiplasBarragens && (
+                            <div style={{ marginTop: '3px' }}>
+                              <span
+                                className="badge amber"
+                                style={{ fontSize: '10px', whiteSpace: 'normal', wordBreak: 'normal', overflowWrap: 'normal' }}
+                                title={carInfo.mensagem}
+                              >
+                                {carInfo.totalBarragensNoMesmoCar} barragens neste CAR
+                              </span>
+                            </div>
+                          )}
                         </td>
                         <td style={{ whiteSpace: 'normal', maxWidth: '260px' }}>
                           {suggestedEmpreendedorId ? (
@@ -1008,6 +1024,13 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                           ) : (
                             <span className="badge gray">Não informado</span>
                           )}
+                        </td>
+                        <td style={{ whiteSpace: 'normal', minWidth: '160px' }}>
+                          <OrigemCompactCell
+                            sistemaOrigem={originSummary.sistemaOrigem}
+                            autor={originSummary.autor}
+                            dataHora={originSummary.dataHora}
+                          />
                         </td>
                         <td>
                           <span className={`badge ${getSituacaoBadgeClass(record.situacao)}`}>
@@ -1072,7 +1095,7 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                   })
                 ) : (
                   <tr>
-                    <td colSpan={7}>
+                    <td colSpan={6}>
                       <div className="empty">
                         <div className="empty-icon">▤</div>
                         <b>Nenhuma barragem sem empreendedor encontrada</b>
@@ -1115,7 +1138,7 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
               <table>
                 <thead>
                   <tr>
-                    <th>Barragem / Processo</th>
+                    <th>Empreendimento / CAR</th>
                     <th>Parecer de origem</th>
                     <th>RT / ART citado</th>
                     <th>Classificação sugerida</th>
@@ -1123,34 +1146,37 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredRtPendencias.map((pend, idx) => (
+                  {filteredRtPendencias.map((pend, idx) => {
+                    const damMatched = barragens.find(b => String(b.id) === String(pend.barragemId));
+                    return (
                     <tr
                       key={pend.id}
                       className={idx % 2 === 0 ? 'row-even' : 'row-odd'}
                     >
-                      <td className="td-main" style={{ whiteSpace: 'normal', maxWidth: '240px' }}>
-                        <div>{pend.barragemNome}</div>
+                      <td style={{ whiteSpace: 'normal', minWidth: '200px', maxWidth: '260px' }}>
+                        <EmpreendimentoCarCompactCell
+                          empreendimento={pend.barragemNome}
+                          car={pend.car || TEXT_NAO_INFORMADO}
+                          municipio={damMatched?.municipio}
+                          uf={damMatched?.uf || (damMatched?.municipio ? 'MT' : undefined)}
+                        />
                         <span className="td-sub">
-                          {[pend.processo ? `Proc.: ${pend.processo}` : '', pend.car ? `CAR: ${pend.car}` : '']
-                            .filter(Boolean)
-                            .join(' · ')}
+                          {pend.processo ? `Proc. ${pend.processo}` : 'Processo não informado'}
                         </span>
                       </td>
                       <td style={{ whiteSpace: 'normal', maxWidth: '260px', fontSize: '12px' }}>
-                        <div style={{ fontWeight: 600 }}>
-                          {pend.documentoTipo}
-                          {pend.documentoNumero ? ` nº ${pend.documentoNumero}` : ''}
-                        </div>
-                        <div className="td-sub">
-                          {pend.documentoTitulo} ({pend.documentoOrigem})
-                        </div>
+                        <OrigemCompactCell
+                          sistemaOrigem={pend.documentoOrigem}
+                          autor={`${pend.documentoTipo}${pend.documentoNumero ? ` nº ${pend.documentoNumero}` : ''}`}
+                          dataHora={pend.documentoTitulo}
+                        />
                       </td>
                       <td style={{ whiteSpace: 'normal', maxWidth: '240px', fontSize: '12px' }}>
                         <div>
-                          <b>RT:</b> {pend.citacao.rtNome || '—'}
+                          <b>RT:</b> {pend.citacao.rtNome || TEXT_NAO_INFORMADO}
                         </div>
                         <div>
-                          <b>ART:</b> {pend.citacao.artNumero || '—'}
+                          <b>ART:</b> {pend.citacao.artNumero || TEXT_NAO_INFORMADO}
                         </div>
                         {pend.candidatosRtMestre.length > 0 && (
                           <div className="td-sub" style={{ color: '#0369a1' }}>
@@ -1176,7 +1202,8 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1203,8 +1230,9 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
               <table>
                 <thead>
                   <tr>
-                    <th>Entidade / Origem</th>
-                    <th>Descrição / Auditoria</th>
+                    <th>Entidade / Classificação</th>
+                    <th>Origem / Auditoria</th>
+                    <th>Resumo da Decisão</th>
                     <th>Situação</th>
                   </tr>
                 </thead>
@@ -1214,6 +1242,15 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                     const s = parsed.structured;
                     const revKey = String(rev.id || i);
                     const isExpanded = expandedRevId === revKey;
+                    const fallbackActor = resolveAuditActorDisplay(rev.createdBy || rev.usuario, {
+                      userRole,
+                      fallback: TEXT_NAO_REGISTRADO
+                    });
+                    const originSys = s?.fonte || rev.origem || TEXT_NAO_REGISTRADO;
+                    const originActor = s?.usuario || fallbackActor.displayName;
+                    const originDate = s?.dataDecisao
+                      ? formatDateTimePtBr(s.dataDecisao, TEXT_NAO_REGISTRADO)
+                      : formatDateTimePtBr(rev.createdAt || rev.updatedAt, TEXT_NAO_REGISTRADO);
 
                     return (
                       <React.Fragment key={revKey}>
@@ -1224,7 +1261,7 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                           }
                           title="Clique para expandir detalhes auditados"
                         >
-                          <td className="td-main" style={{ whiteSpace: 'normal', maxWidth: '260px' }}>
+                          <td className="td-main" style={{ whiteSpace: 'normal', maxWidth: '250px' }}>
                             <div>{rev.entidade || rev.identificador || rev.origem || rev.tipo || 'Revisão'}</div>
                             {s && (
                               <span className="td-sub">
@@ -1233,14 +1270,18 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                               </span>
                             )}
                           </td>
+                          <td style={{ whiteSpace: 'normal', minWidth: '175px' }}>
+                            <OrigemCompactCell
+                              sistemaOrigem={originSys}
+                              autor={originActor}
+                              dataHora={originDate}
+                            />
+                          </td>
                           <td style={{ whiteSpace: 'normal' }}>
-                            <div>{parsed.resumoTexto}</div>
-                            {s && (
-                              <div className="micro muted" style={{ marginTop: '2px' }}>
-                                Fonte: {s.fonte} · Usuário: {s.usuario} ·{' '}
-                                {new Date(s.dataDecisao).toLocaleString('pt-BR')}
-                              </div>
-                            )}
+                            <div>{displayTextOrFallback(parsed.resumoTexto, TEXT_NAO_INFORMADO)}</div>
+                            <span className="td-sub" style={{ color: '#0369a1' }}>
+                              {isExpanded ? '▼ Ocultar auditoria completa' : '▶ Expandir auditoria completa'}
+                            </span>
                           </td>
                           <td>
                             <span className={`badge ${getSituacaoBadgeClass(rev.situacao)}`}>
@@ -1248,30 +1289,94 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                             </span>
                           </td>
                         </tr>
-                        {isExpanded && s && (
+                        {isExpanded && (
                           <tr className={i % 2 === 0 ? 'row-even' : 'row-odd'}>
-                            <td colSpan={3} style={{ background: '#f8fafc', fontSize: '11px', lineHeight: 1.5 }}>
-                              <div><b>Valor anterior:</b> {s.valorAnterior}</div>
-                              <div><b>Valor proposto:</b> {s.valorProposto}</div>
-                              <div><b>Justificativa:</b> {s.justificativa}</div>
-                              <div>
-                                <b>Evidências:</b>{' '}
-                                {[
-                                  s.evidencias.processo ? `Proc. ${s.evidencias.processo}` : '',
-                                  s.evidencias.car ? `CAR ${s.evidencias.car}` : '',
-                                  s.evidencias.multiplasBarragensNoCar && s.evidencias.multiplasBarragensNoCar > 1
-                                    ? `${s.evidencias.multiplasBarragensNoCar} barragens no mesmo CAR`
-                                    : '',
-                                  s.evidencias.semaConsultada
-                                    ? `SEMA: ${s.evidencias.semaCriterioEspacial || 'Consultada'} (${s.evidencias.semaCamada || 'Geoportal'})`
-                                    : 'Sem consulta espacial SEMA',
-                                  s.evidencias.semaIndisponivelMotivo
-                                    ? `SEMA indisponível: ${s.evidencias.semaIndisponivelMotivo}`
-                                    : ''
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ')}
-                              </div>
+                            <td colSpan={4} style={{ background: '#f8fafc', padding: '12px' }}>
+                              {s ? (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                  <DetailSection
+                                    title="Origem e Evidências Levantadas"
+                                    subtitle="Base documental, espacial e registros de referência verificados"
+                                    tone="origin"
+                                  >
+                                    <DetailFieldGrid minColWidth={190}>
+                                      <DetailFieldItem label="Fonte / Origem da Evidência" value={displayTextOrFallback(s.fonte, TEXT_NAO_REGISTRADO)} />
+                                      <DetailFieldItem label="Alvo / Módulo" value={`${s.alvoTipo} · ${s.modulo}`} />
+                                      <DetailFieldItem label="Barragem Avaliada" value={displayTextOrFallback(s.barragemNome, TEXT_NAO_INFORMADO)} subvalue={s.barragemId ? `ID: ${s.barragemId}` : undefined} />
+                                      <DetailFieldItem label="Processo / CAR" value={`${displayTextOrFallback(s.evidencias.processo, TEXT_NAO_INFORMADO)} · ${displayTextOrFallback(s.evidencias.car, TEXT_NAO_INFORMADO)}`} mono />
+                                      <DetailFieldItem
+                                        label="Consulta Espacial SEMA-MT"
+                                        value={
+                                          s.evidencias.semaConsultada
+                                            ? `${s.evidencias.semaCriterioEspacial || 'Consultada'} (${s.evidencias.semaCamada || 'Geoportal'})`
+                                            : 'Sem consulta espacial SEMA'
+                                        }
+                                        subvalue={
+                                          s.evidencias.semaConsultadoEm
+                                            ? `Consultado em ${formatDateTimePtBr(s.evidencias.semaConsultadoEm)}`
+                                            : s.evidencias.semaIndisponivelMotivo || undefined
+                                        }
+                                      />
+                                      <DetailFieldItem
+                                        label="CAR / Titular Retornado pela SEMA"
+                                        value={displayTextOrFallback(s.evidencias.semaCarEncontrado, TEXT_NAO_INFORMADO)}
+                                        subvalue={displayTextOrFallback(s.evidencias.semaProprietarioRetornado, TEXT_NAO_INFORMADO)}
+                                      />
+                                      <DetailFieldItem
+                                        label="Parecer / ART Citado"
+                                        value={displayTextOrFallback(s.evidencias.parecerDocumento, 'Não aplicável / Não citado')}
+                                        subvalue={s.evidencias.parecerArt ? `ART: ${s.evidencias.parecerArt}` : undefined}
+                                      />
+                                      <DetailFieldItem
+                                        label="Atores Identificados nos Autos"
+                                        value={
+                                          s.evidencias.papeisDetectados && s.evidencias.papeisDetectados.length > 0
+                                            ? s.evidencias.papeisDetectados
+                                                .map(a => `${a.nome} (${a.papel} · ${a.origem})`)
+                                                .join('; ')
+                                            : TEXT_NAO_INFORMADO
+                                        }
+                                        fullWidth
+                                      />
+                                    </DetailFieldGrid>
+                                  </DetailSection>
+
+                                  <DetailSection
+                                    title="Análise e Decisão no Administra"
+                                    subtitle="Registro de conciliação humana gravado com auditoria"
+                                    tone="admin"
+                                  >
+                                    <DetailFieldGrid minColWidth={190}>
+                                      <DetailFieldItem label="Analista / Responsável" value={displayTextOrFallback(s.usuario, TEXT_NAO_REGISTRADO)} />
+                                      <DetailFieldItem label="Data/Hora da Decisão" value={formatDateTimePtBr(s.dataDecisao, TEXT_NAO_REGISTRADO)} tabularNums />
+                                      <DetailFieldItem label="Classificação" value={CONCILIACAO_CLASSIFICACAO_LABELS[s.classificacao]} />
+                                      <DetailFieldItem label="Ação Executada" value={CONCILIACAO_ACAO_LABELS[s.acao]} />
+                                      <DetailFieldItem label="Valor Anterior" value={displayTextOrFallback(s.valorAnterior, TEXT_NAO_INFORMADO)} fullWidth />
+                                      <DetailFieldItem label="Valor Proposto / Aplicado" value={displayTextOrFallback(s.valorProposto, TEXT_NAO_INFORMADO)} fullWidth />
+                                      <DetailFieldItem label="Justificativa" value={displayTextOrFallback(s.justificativa, TEXT_NAO_INFORMADO)} fullWidth />
+                                    </DetailFieldGrid>
+                                  </DetailSection>
+                                </div>
+                              ) : (
+                                <DetailSection
+                                  title="Detalhes da Revisão Registrada"
+                                  subtitle="Campos persistidos no registro de revisão"
+                                  tone="neutral"
+                                >
+                                  <DetailFieldGrid minColWidth={190}>
+                                    <DetailFieldItem label="ID" value={displayTextOrFallback(rev.id, TEXT_NAO_REGISTRADO)} mono />
+                                    <DetailFieldItem label="Entidade" value={displayTextOrFallback(rev.entidade, TEXT_NAO_INFORMADO)} />
+                                    <DetailFieldItem label="Origem" value={displayTextOrFallback(rev.origem, TEXT_NAO_REGISTRADO)} />
+                                    <DetailFieldItem label="Campo" value={displayTextOrFallback(rev.campo, TEXT_NAO_INFORMADO)} />
+                                    <DetailFieldItem label="Situação" value={displayTextOrFallback(rev.situacao, TEXT_NAO_INFORMADO)} />
+                                    <DetailFieldItem label="Responsável / Autor" value={originActor} />
+                                    <DetailFieldItem label="Data/Hora de Registro" value={originDate} tabularNums />
+                                    <DetailFieldItem label="Valor Anterior" value={displayTextOrFallback(rev.valorAnterior, TEXT_NAO_INFORMADO)} fullWidth />
+                                    <DetailFieldItem label="Valor Proposto" value={displayTextOrFallback(rev.valorProposto, TEXT_NAO_INFORMADO)} fullWidth />
+                                    <DetailFieldItem label="Detalhes" value={displayTextOrFallback(rev.detalhes, TEXT_NAO_INFORMADO)} fullWidth />
+                                  </DetailFieldGrid>
+                                </DetailSection>
+                              )}
                             </td>
                           </tr>
                         )}

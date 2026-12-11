@@ -19,9 +19,29 @@ import {
   AdvancedFilterField,
   AdvancedFilterToggleButton
 } from './AdvancedFilterPanel';
+import { UserRole } from '../types/auth';
+import {
+  DetailFieldGrid,
+  DetailFieldItem,
+  DetailSection,
+  EmpreendedorCompactCell,
+  EmpreendimentoCarCompactCell,
+  OrigemCompactCell
+} from './RecordDisplayPrimitives';
+import {
+  TEXT_NAO_INFORMADO,
+  TEXT_NAO_REGISTRADO,
+  TEXT_NAO_SE_APLICA,
+  displayTextOrFallback,
+  formatDatePtBr,
+  formatDateTimePtBr,
+  formatDocumentByPermission,
+  resolveAuditActorDisplay
+} from '../utils/recordDisplayHelpers';
 
 interface DocumentosViewProps {
   commonData: AdministraCommonData;
+  userRole?: UserRole;
   tiposConfiguraveis?: DocumentoTipoConfig[];
   onNotify?: (msg: string) => void;
 }
@@ -59,6 +79,7 @@ function formatDateTimeBr(iso?: string): string {
 
 export const DocumentosView: React.FC<DocumentosViewProps> = ({
   commonData,
+  userRole = 'Visualizador',
   tiposConfiguraveis = DOCUMENTO_TIPOS_PADRAO,
   onNotify
 }) => {
@@ -697,11 +718,10 @@ export const DocumentosView: React.FC<DocumentosViewProps> = ({
                 <tr>
                   <th>Origem</th>
                   <th>Documento</th>
-                  <th>Empreendedor / Processo</th>
-                  <th>Barragem / CAR-MT</th>
-                  <th>Analista(s) / RT</th>
-                  <th>Emissão / Sinc.</th>
-                  <th>Situação</th>
+                  <th>Empreendedor</th>
+                  <th>Empreendimento / CAR</th>
+                  <th>RT / Vínculo &amp; Sync</th>
+                  <th>Situação / Emissão</th>
                   <th>Ações</th>
                 </tr>
               </thead>
@@ -709,60 +729,71 @@ export const DocumentosView: React.FC<DocumentosViewProps> = ({
                 {pagedDocs.map(doc => {
                   const isBusy = accessingDocId === doc.id;
                   const isUnavailable = doc.situacao === 'Indisponível na origem';
+                  const docAuthor =
+                    doc.analistasElaboradores.length > 0
+                      ? doc.analistasElaboradores.join(', ')
+                      : resolveAuditActorDisplay(doc.autorId, { userRole, fallback: TEXT_NAO_REGISTRADO }).displayName;
+                  const vinculoLabel =
+                    doc.vinculoStatus === 'oficial'
+                      ? 'Vínculo oficial'
+                      : doc.vinculoStatus === 'pendente_revisao'
+                      ? 'Pendente de revisão'
+                      : doc.vinculoStatus === 'nao_vinculado'
+                      ? 'Não vinculado'
+                      : TEXT_NAO_REGISTRADO;
+
                   return (
                     <tr key={doc.id}>
-                      <td>
-                        <span className={`badge ${ORIGEM_BADGE_CLASS[doc.origemSistema]}`}>
-                          {doc.origemSistema}
-                        </span>
+                      <td style={{ whiteSpace: 'normal', minWidth: '165px' }}>
+                        <OrigemCompactCell
+                          sistemaOrigem={doc.origemSistema}
+                          autor={docAuthor}
+                          dataHora={formatDateTimePtBr(doc.criadoEm || doc.dataEmissao, TEXT_NAO_REGISTRADO)}
+                        />
                       </td>
 
                       <td style={{ whiteSpace: 'normal', minWidth: '210px', maxWidth: '280px' }}>
                         <span className="td-main" style={{ display: 'block' }}>
-                          {doc.titulo}
+                          {displayTextOrFallback(doc.titulo, TEXT_NAO_INFORMADO)}
                         </span>
                         <span className="td-sub">
-                          {doc.tipoNome}
+                          {displayTextOrFallback(doc.tipoNome, TEXT_NAO_INFORMADO)}
                           {doc.numero ? ` · Nº ${doc.numero}` : ''}
                         </span>
-                      </td>
-
-                      <td style={{ whiteSpace: 'normal', minWidth: '180px' }}>
-                        <span style={{ fontWeight: 700, color: '#1e293b', display: 'block' }}>
-                          {doc.empreendedorNome || '—'}
-                        </span>
                         <span className="td-sub">
-                          {doc.empreendedorCpfCnpj ? `${doc.empreendedorCpfCnpj} · ` : ''}
-                          {doc.processo ? `Proc. ${doc.processo}` : 'Sem processo'}
+                          {doc.processo ? `Proc. ${doc.processo}` : 'Processo não informado'}
                         </span>
                       </td>
 
-                      <td style={{ whiteSpace: 'normal', minWidth: '160px' }}>
-                        <span style={{ fontWeight: 600, color: '#334155', display: 'block' }}>
-                          {doc.barragemNome || '—'}
-                        </span>
-                        <span className="td-sub">
-                          {doc.carMt ? `CAR: ${doc.carMt}` : 'CAR não vinculado'}
-                        </span>
+                      <td style={{ whiteSpace: 'normal', minWidth: '185px' }}>
+                        <EmpreendedorCompactCell
+                          nome={doc.empreendedorNome}
+                          cpfCnpj={formatDocumentByPermission(
+                            doc.empreendedorCpfCnpj,
+                            userRole,
+                            TEXT_NAO_INFORMADO
+                          )}
+                        />
                       </td>
 
-                      <td style={{ whiteSpace: 'normal', minWidth: '150px' }}>
-                        <span>
-                          {doc.analistasElaboradores.length > 0
-                            ? doc.analistasElaboradores.join(', ')
-                            : '—'}
-                        </span>
-                        {doc.responsavelTecnicoNome && (
-                          <span className="td-sub">RT: {doc.responsavelTecnicoNome}</span>
+                      <td style={{ whiteSpace: 'normal', minWidth: '190px' }}>
+                        <EmpreendimentoCarCompactCell
+                          empreendimento={doc.empreendimentoNome || doc.barragemNome}
+                          car={doc.carMt || TEXT_NAO_INFORMADO}
+                          municipio={doc.municipio}
+                        />
+                        {doc.empreendimentoNome && doc.barragemNome && doc.empreendimentoNome !== doc.barragemNome && (
+                          <span className="td-sub">Barragem: {doc.barragemNome}</span>
                         )}
                       </td>
 
-                      <td>
-                        <span style={{ fontWeight: 600, color: '#1e293b', display: 'block' }}>
-                          {formatDateBr(doc.dataEmissao)}
-                        </span>
-                        <span className="td-sub" title="Última sincronização">
-                          Sinc: {formatDateTimeBr(doc.sincronizadoEm)}
+                      <td style={{ whiteSpace: 'normal', minWidth: '155px' }}>
+                        <div className="td-main" style={{ fontSize: '11.5px' }}>
+                          {doc.responsavelTecnicoNome ? `RT: ${doc.responsavelTecnicoNome}` : 'RT: Não informado'}
+                        </div>
+                        <span className="td-sub">{vinculoLabel}</span>
+                        <span className="td-sub">
+                          Sync: {displayTextOrFallback(doc.sincronizacaoEstado, 'Sincronizado')}
                         </span>
                       </td>
 
@@ -778,6 +809,14 @@ export const DocumentosView: React.FC<DocumentosViewProps> = ({
                         >
                           {doc.situacao}
                         </span>
+                        <span className="td-sub" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                          Emissão: {formatDateBr(doc.dataEmissao)}
+                        </span>
+                        {doc.prazo && (
+                          <span className="td-sub" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                            Prazo: {formatDateBr(doc.prazo)}
+                          </span>
+                        )}
                       </td>
 
                       <td>
@@ -830,89 +869,145 @@ export const DocumentosView: React.FC<DocumentosViewProps> = ({
       </div>
 
       {/* Modal de Detalhe do Documento (Somente Consulta) */}
-      {selectedDoc && (
-        <div
-          className="modal-back"
-          onClick={e => e.target === e.currentTarget && setSelectedDoc(null)}
-        >
-          <div className="modal">
-            <div className="modal-head">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span className={`badge ${ORIGEM_BADGE_CLASS[selectedDoc.origemSistema]}`}>
-                  {selectedDoc.origemSistema}
-                </span>
-                <h3>{selectedDoc.titulo}</h3>
-              </div>
-              <button
-                type="button"
-                className="modal-close"
-                onClick={() => setSelectedDoc(null)}
-                aria-label="Fechar detalhes"
-              >
-                ✕
-              </button>
-            </div>
+      {selectedDoc && (() => {
+        const autorResolvido = resolveAuditActorDisplay(selectedDoc.autorId, {
+          userRole,
+          fallback: TEXT_NAO_REGISTRADO
+        });
+        const vinculoStatusLabel =
+          selectedDoc.vinculoStatus === 'oficial'
+            ? 'Vínculo oficial confirmado'
+            : selectedDoc.vinculoStatus === 'pendente_revisao'
+            ? 'Pendente de revisão'
+            : selectedDoc.vinculoStatus === 'nao_vinculado'
+            ? 'Não vinculado'
+            : TEXT_NAO_REGISTRADO;
 
-            <div className="modal-body">
-              <div className="notice slate" style={{ marginBottom: '16px' }}>
-                <strong>Consulta de Metadados:</strong> O arquivo original permanece armazenado no
-                sistema <b>{selectedDoc.origemSistema}</b> (ID de origem:{' '}
-                <code>{selectedDoc.origemDocumentoId}</code>).
+        return (
+          <div
+            className="modal-back"
+            onClick={e => e.target === e.currentTarget && setSelectedDoc(null)}
+          >
+            <div className="modal" style={{ width: 'min(860px, 100%)', maxHeight: '92vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+              <div className="modal-head">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span className={`badge ${ORIGEM_BADGE_CLASS[selectedDoc.origemSistema]}`}>
+                    {selectedDoc.origemSistema}
+                  </span>
+                  <h3>{displayTextOrFallback(selectedDoc.titulo, TEXT_NAO_INFORMADO)}</h3>
+                </div>
+                <button
+                  type="button"
+                  className="modal-close"
+                  onClick={() => setSelectedDoc(null)}
+                  aria-label="Fechar detalhes"
+                >
+                  ✕
+                </button>
               </div>
 
-              <div className="form-grid">
-                <div className="form-field">
-                  <label>Tipo de Documento</label>
-                  <div>{selectedDoc.tipoNome}</div>
+              <div className="modal-body" style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div className="notice slate">
+                  <strong>Consulta de Metadados:</strong> O arquivo original permanece armazenado no
+                  sistema <b>{selectedDoc.origemSistema}</b> (ID de origem:{' '}
+                  <code>{displayTextOrFallback(selectedDoc.origemDocumentoId, TEXT_NAO_REGISTRADO)}</code>).
                 </div>
-                <div className="form-field">
-                  <label>Número do Documento</label>
-                  <div>{selectedDoc.numero || '—'}</div>
-                </div>
-                <div className="form-field">
-                  <label>Data de Emissão / Geração</label>
-                  <div>{formatDateBr(selectedDoc.dataEmissao)}</div>
-                </div>
-                <div className="form-field">
-                  <label>Situação / Última Sincronização</label>
-                  <div>
-                    {selectedDoc.situacao} · {formatDateTimeBr(selectedDoc.sincronizadoEm)}
-                  </div>
-                </div>
-                <div className="form-field full">
-                  <label>Analista(s) / Elaborador(es)</label>
-                  <div>
-                    {selectedDoc.analistasElaboradores.length > 0
-                      ? selectedDoc.analistasElaboradores.join(', ')
-                      : '—'}
-                  </div>
-                </div>
-                <div className="form-field">
-                  <label>Empreendedor</label>
-                  <div>{selectedDoc.empreendedorNome || '—'}</div>
-                </div>
-                <div className="form-field">
-                  <label>CPF / CNPJ</label>
-                  <div>{selectedDoc.empreendedorCpfCnpj || '—'}</div>
-                </div>
-                <div className="form-field">
-                  <label>Processo Relacionado</label>
-                  <div>{selectedDoc.processo || '—'}</div>
-                </div>
-                <div className="form-field">
-                  <label>CAR / MT</label>
-                  <div>{selectedDoc.carMt || '—'}</div>
-                </div>
-                <div className="form-field">
-                  <label>Barragem Relacionada</label>
-                  <div>{selectedDoc.barragemNome || '—'}</div>
-                </div>
-                <div className="form-field">
-                  <label>Responsável Técnico (RT)</label>
-                  <div>{selectedDoc.responsavelTecnicoNome || '—'}</div>
-                </div>
+
+                <DetailSection
+                  title="Identificação e Vínculos do Documento"
+                  subtitle="Todos os metadados cadastrais, técnicos e processuais associados"
+                  tone="neutral"
+                >
+                  <DetailFieldGrid minColWidth={195}>
+                    <DetailFieldItem label="ID no Catálogo Administra" value={selectedDoc.id} mono />
+                    <DetailFieldItem label="Tipo de Documento" value={selectedDoc.tipoNome} subvalue={`Código: ${displayTextOrFallback(selectedDoc.tipoCodigo, TEXT_NAO_INFORMADO)}`} />
+                    <DetailFieldItem label="Número do Documento" value={displayTextOrFallback(selectedDoc.numero, TEXT_NAO_INFORMADO)} mono />
+                    <DetailFieldItem label="Situação" value={displayTextOrFallback(selectedDoc.situacao, TEXT_NAO_INFORMADO)} />
+                    <DetailFieldItem label="Data de Emissão" value={formatDatePtBr(selectedDoc.dataEmissao, TEXT_NAO_INFORMADO)} tabularNums />
+                    <DetailFieldItem label="Prazo" value={selectedDoc.prazo ? formatDatePtBr(selectedDoc.prazo, TEXT_NAO_INFORMADO) : TEXT_NAO_SE_APLICA} tabularNums />
+                    <DetailFieldItem label="Processo Relacionado" value={displayTextOrFallback(selectedDoc.processo, TEXT_NAO_INFORMADO)} mono />
+                    <DetailFieldItem label="Empreendedor" value={displayTextOrFallback(selectedDoc.empreendedorNome, TEXT_NAO_INFORMADO)} subvalue={selectedDoc.empreendedorId ? `ID: ${selectedDoc.empreendedorId}` : 'ID não vinculado'} />
+                    <DetailFieldItem
+                      label={userRole === 'Visualizador' ? 'CPF / CNPJ (mascarado)' : 'CPF / CNPJ'}
+                      value={formatDocumentByPermission(selectedDoc.empreendedorCpfCnpj, userRole, TEXT_NAO_INFORMADO)}
+                      mono
+                    />
+                    <DetailFieldItem label="Empreendimento" value={displayTextOrFallback(selectedDoc.empreendimentoNome, TEXT_NAO_INFORMADO)} subvalue={selectedDoc.empreendimentoId ? `ID: ${selectedDoc.empreendimentoId}` : undefined} />
+                    <DetailFieldItem label="Barragem Relacionada" value={displayTextOrFallback(selectedDoc.barragemNome, TEXT_NAO_INFORMADO)} subvalue={selectedDoc.barragemId ? `ID: ${selectedDoc.barragemId}` : 'ID não vinculado'} />
+                    <DetailFieldItem label="CAR / MT" value={displayTextOrFallback(selectedDoc.carMt, TEXT_NAO_INFORMADO)} mono />
+                    <DetailFieldItem label="Município" value={displayTextOrFallback(selectedDoc.municipio, TEXT_NAO_INFORMADO)} />
+                    <DetailFieldItem
+                      label="Responsável Técnico (RT)"
+                      value={displayTextOrFallback(selectedDoc.responsavelTecnicoNome, TEXT_NAO_INFORMADO)}
+                      subvalue={selectedDoc.responsavelTecnicoId ? `ID: ${selectedDoc.responsavelTecnicoId}` : undefined}
+                    />
+                  </DetailFieldGrid>
+                </DetailSection>
+
+                <DetailSection
+                  title="Origem, Elaboração e Envio"
+                  subtitle="Metadados de autoria e geração no sistema de origem"
+                  tone="origin"
+                >
+                  <DetailFieldGrid minColWidth={200}>
+                    <DetailFieldItem label="Sistema de Origem" value={selectedDoc.origemSistema} />
+                    <DetailFieldItem label="ID do Documento na Origem" value={displayTextOrFallback(selectedDoc.origemDocumentoId, TEXT_NAO_REGISTRADO)} mono />
+                    <DetailFieldItem
+                      label="Analista(s) / Elaborador(es)"
+                      value={
+                        selectedDoc.analistasElaboradores.length > 0
+                          ? selectedDoc.analistasElaboradores.join(', ')
+                          : TEXT_NAO_REGISTRADO
+                      }
+                    />
+                    <DetailFieldItem
+                      label="Identificador do Autor (Origem)"
+                      value={autorResolvido.displayName}
+                      subvalue={selectedDoc.autorId ? `ID: ${selectedDoc.autorId}` : undefined}
+                    />
+                    <DetailFieldItem label="Data/Hora de Criação na Origem" value={formatDateTimePtBr(selectedDoc.criadoEm, TEXT_NAO_REGISTRADO)} tabularNums />
+                    <DetailFieldItem
+                      label="Suporte a Download Direto"
+                      value={selectedDoc.suportaDownload === false ? 'Somente visualização' : 'Sim (visualização e download)'}
+                    />
+                    <DetailFieldItem
+                      label="Referência Segura na Origem"
+                      value={displayTextOrFallback(selectedDoc.referenciaSeguraOrigem, TEXT_NAO_REGISTRADO)}
+                      mono
+                      fullWidth
+                    />
+                  </DetailFieldGrid>
+                </DetailSection>
+
+                <DetailSection
+                  title="Vínculo, Sincronização e Conferência no Administra"
+                  subtitle="Estado de recepção federada e conciliação na base central"
+                  tone="admin"
+                >
+                  <DetailFieldGrid minColWidth={200}>
+                    <DetailFieldItem label="Estado do Vínculo" value={vinculoStatusLabel} />
+                    <DetailFieldItem
+                      label="Estado de Sincronização"
+                      value={displayTextOrFallback(selectedDoc.sincronizacaoEstado, 'Sincronizado')}
+                    />
+                    <DetailFieldItem
+                      label="Última Sincronização no Administra"
+                      value={formatDateTimePtBr(selectedDoc.sincronizadoEm, TEXT_NAO_REGISTRADO)}
+                      tabularNums
+                    />
+                    <DetailFieldItem
+                      label="Responsável pela Confirmação no Administra"
+                      value={TEXT_NAO_REGISTRADO}
+                      subvalue="Catálogo federado não persiste usuário/data de confirmação individual"
+                    />
+                    <DetailFieldItem
+                      label="Observação do Vínculo"
+                      value={displayTextOrFallback(selectedDoc.vinculoObservacao, TEXT_NAO_INFORMADO)}
+                      fullWidth
+                    />
+                  </DetailFieldGrid>
+                </DetailSection>
               </div>
-            </div>
 
             <div className="modal-foot">
               <button
@@ -943,7 +1038,8 @@ export const DocumentosView: React.FC<DocumentosViewProps> = ({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

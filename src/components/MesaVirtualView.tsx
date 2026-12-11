@@ -53,6 +53,22 @@ import {
   AdvancedFilterField,
   AdvancedFilterToggleButton
 } from './AdvancedFilterPanel';
+import {
+  DetailFieldGrid,
+  DetailFieldItem,
+  DetailSection,
+  EmpreendedorCompactCell,
+  EmpreendimentoCarCompactCell,
+  OrigemCompactCell
+} from './RecordDisplayPrimitives';
+import {
+  TEXT_NAO_INFORMADO,
+  TEXT_NAO_REGISTRADO,
+  TEXT_NAO_SE_APLICA,
+  displayTextOrFallback,
+  formatDatePtBr,
+  formatDateTimePtBr
+} from '../utils/recordDisplayHelpers';
 
 export interface MesaVirtualViewProps {
   userRole: UserRole;
@@ -898,13 +914,11 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
               <table>
                 <thead>
                   <tr>
-                    <th>Sistema / Tipo</th>
+                    <th>Origem</th>
                     <th>Documento</th>
-                    <th>Autor</th>
-                    <th>Barragem / Empreendedor</th>
-                    <th>Vínculo</th>
-                    <th>Emissão / Prazo</th>
-                    <th>Estado / Sync</th>
+                    <th>Empreendedor</th>
+                    <th>Empreendimento / CAR</th>
+                    <th>Vínculo / Estado &amp; Sync</th>
                     <th>Ações</th>
                   </tr>
                 </thead>
@@ -912,52 +926,57 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
                   {pagedDocs.length > 0 ? (
                     pagedDocs.map(doc => (
                       <tr key={doc.id}>
-                        <td>
-                          <span className={`badge ${SISTEMA_BADGE[doc.sistemaPanoramico]}`}>
-                            {doc.sistemaPanoramico}
+                        <td style={{ whiteSpace: 'normal', minWidth: '165px' }}>
+                          <OrigemCompactCell
+                            sistemaOrigem={doc.sistemaPanoramico}
+                            autor={displayTextOrFallback(doc.autorPrincipal, TEXT_NAO_REGISTRADO)}
+                            dataHora={formatDateTimePtBr(doc.criadoEm || doc.dataEmissao, TEXT_NAO_REGISTRADO)}
+                          />
+                        </td>
+                        <td style={{ whiteSpace: 'normal', minWidth: '200px', maxWidth: '270px' }}>
+                          <div className="td-main">{displayTextOrFallback(doc.titulo, TEXT_NAO_INFORMADO)}</div>
+                          <span className="td-sub">
+                            {displayTextOrFallback(doc.tipoNome, TEXT_NAO_INFORMADO)}
+                            {doc.numero ? ` · Nº ${doc.numero}` : ''}
                           </span>
-                          <div className="micro muted" style={{ marginTop: '4px' }}>
-                            {doc.tipoNome}
-                          </div>
-                        </td>
-                        <td>
-                          <b>{doc.titulo}</b>
-                          <div className="micro muted">
-                            {doc.numero ? `Nº ${doc.numero} · ` : ''}
-                            {doc.processo ? `Proc.: ${doc.processo}` : 'Sem processo'}
-                          </div>
-                        </td>
-                        <td>{doc.autorPrincipal}</td>
-                        <td>
-                          <div>{doc.barragemNome || '—'}</div>
-                          <div className="micro muted">
-                            {doc.empreendedorNome || '—'}
-                            {doc.municipio ? ` · ${doc.municipio}` : ''}
-                          </div>
-                        </td>
-                        <td>
-                          <span
-                            className={`badge ${VINCULO_BADGE[doc.vinculoEvaluatedCode]}`}
-                            title={doc.vinculoEvaluatedReason}
-                          >
-                            {doc.vinculoEvaluatedCode === 'oficial'
-                              ? 'Vínculo oficial'
-                              : doc.vinculoEvaluatedCode === 'pendente_revisao'
-                              ? 'Pendente de revisão'
-                              : 'Não vinculada'}
+                          <span className="td-sub">
+                            {doc.processo ? `Proc. ${doc.processo}` : 'Processo não informado'}
                           </span>
                         </td>
-                        <td style={{ fontVariantNumeric: 'tabular-nums' }}>
-                          <div>{formatDateBr(doc.dataEmissao)}</div>
-                          {doc.prazo && (
-                            <div className="micro muted">Prazo: {formatDateBr(doc.prazo)}</div>
+                        <td style={{ whiteSpace: 'normal', minWidth: '175px' }}>
+                          <EmpreendedorCompactCell
+                            nome={doc.empreendedorNome}
+                            cpfCnpj={doc.empreendedorDocumentoMascarado || TEXT_NAO_INFORMADO}
+                          />
+                        </td>
+                        <td style={{ whiteSpace: 'normal', minWidth: '190px' }}>
+                          <EmpreendimentoCarCompactCell
+                            empreendimento={doc.empreendimentoNome || doc.barragemNome}
+                            car={doc.carMt || TEXT_NAO_INFORMADO}
+                            municipio={doc.municipio}
+                          />
+                          {doc.empreendimentoNome && doc.barragemNome && doc.empreendimentoNome !== doc.barragemNome && (
+                            <span className="td-sub">Barragem: {doc.barragemNome}</span>
                           )}
                         </td>
-                        <td>
-                          <span className="badge gray">{doc.situacao}</span>
-                          <div className="micro muted" style={{ marginTop: '3px' }}>
-                            {doc.sincronizacaoEstado || 'Sincronizado'}
+                        <td style={{ whiteSpace: 'normal', minWidth: '170px' }}>
+                          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '3px' }}>
+                            <span
+                              className={`badge ${VINCULO_BADGE[doc.vinculoEvaluatedCode]}`}
+                              title={doc.vinculoEvaluatedReason}
+                            >
+                              {doc.vinculoEvaluatedCode === 'oficial'
+                                ? 'Vínculo oficial'
+                                : doc.vinculoEvaluatedCode === 'pendente_revisao'
+                                ? 'Pendente de revisão'
+                                : 'Não vinculada'}
+                            </span>
+                            <span className="badge gray">{doc.situacao}</span>
                           </div>
+                          <span className="td-sub" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                            Sync: {doc.sincronizacaoEstado || 'Sincronizado'}
+                            {doc.prazo ? ` · Prazo ${formatDateBr(doc.prazo)}` : ''}
+                          </span>
                         </td>
                         <td>
                           <button
@@ -977,7 +996,7 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={8}>
+                      <td colSpan={6}>
                         <div className="empty">
                           <b>
                             {activeTab === 'meus_documentos'
@@ -1065,10 +1084,10 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
                 <table>
                   <thead>
                     <tr>
-                      <th>Documento / Origem</th>
-                      <th>Solicitante</th>
+                      <th>Origem / Solicitante</th>
+                      <th>Documento</th>
                       <th>Tipo / Justificativa</th>
-                      <th>Status</th>
+                      <th>Decisão no Administra</th>
                       <th>Ações</th>
                     </tr>
                   </thead>
@@ -1088,24 +1107,26 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
                     ) : (
                       workflowStore.revisoesDocumentos.map(rev => (
                         <tr key={rev.id}>
-                          <td>
-                            <b>{rev.documentoTitulo}</b>
-                            <div className="micro muted">
-                              {rev.origemSistema}
-                              {rev.documentoNumero ? ` · Nº ${rev.documentoNumero}` : ''}
-                            </div>
+                          <td style={{ whiteSpace: 'normal', minWidth: '165px' }}>
+                            <OrigemCompactCell
+                              sistemaOrigem={rev.origemSistema}
+                              autor={displayTextOrFallback(rev.solicitanteNome, TEXT_NAO_REGISTRADO)}
+                              dataHora={formatDateTimePtBr(rev.createdAt, TEXT_NAO_REGISTRADO)}
+                            />
                           </td>
-                          <td>
-                            {rev.solicitanteNome}
-                            <div className="micro muted">{formatDateTimeBr(rev.createdAt)}</div>
+                          <td style={{ whiteSpace: 'normal', minWidth: '190px' }}>
+                            <div className="td-main">{rev.documentoTitulo}</div>
+                            <span className="td-sub">
+                              {rev.documentoNumero ? `Nº ${rev.documentoNumero}` : 'Sem número informado'}
+                            </span>
                           </td>
-                          <td>
+                          <td style={{ whiteSpace: 'normal', maxWidth: '280px' }}>
                             <span className="badge gray">{rev.tipoSolicitacao}</span>
                             <div style={{ fontSize: '11.5px', marginTop: '4px' }}>
                               {rev.justificativa}
                             </div>
                           </td>
-                          <td>
+                          <td style={{ whiteSpace: 'normal', minWidth: '170px' }}>
                             <span
                               className={`badge ${
                                 rev.status === 'Aceita'
@@ -1117,9 +1138,14 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
                             >
                               {rev.status}
                             </span>
-                            {rev.justificativaDecisao && (
+                            {rev.justificativaDecisao ? (
                               <div className="micro muted" style={{ marginTop: '4px' }}>
-                                {rev.decididaPorNome}: {rev.justificativaDecisao}
+                                {displayTextOrFallback(rev.decididaPorNome, TEXT_NAO_REGISTRADO)}: {rev.justificativaDecisao}
+                                {rev.decididaEm ? ` · ${formatDateTimePtBr(rev.decididaEm)}` : ''}
+                              </div>
+                            ) : (
+                              <div className="micro muted" style={{ marginTop: '4px' }}>
+                                Decisão pendente
                               </div>
                             )}
                           </td>
@@ -1152,9 +1178,9 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
                 <table>
                   <thead>
                     <tr>
-                      <th>Data / Remetente</th>
+                      <th>Origem / Remetente</th>
                       <th>Ação / Destino</th>
-                      <th>Entidades selecionadas</th>
+                      <th>Empreendimento / CAR</th>
                       <th>Status / Sincronização</th>
                       <th>Ações</th>
                     </tr>
@@ -1170,36 +1196,49 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
                         </td>
                       </tr>
                     ) : (
-                      caixaItems.map(item => (
+                      caixaItems.map(item => {
+                        const firstEnt = item.entidades[0];
+                        return (
                         <tr key={item.id}>
-                          <td>
-                            <div>{formatDateTimeBr(item.createdAt)}</div>
-                            <div className="micro muted">Por: {item.remetenteNome}</div>
+                          <td style={{ whiteSpace: 'normal', minWidth: '165px' }}>
+                            <OrigemCompactCell
+                              sistemaOrigem="Administra · Mesa Virtual"
+                              autor={displayTextOrFallback(item.remetenteNome, TEXT_NAO_REGISTRADO)}
+                              dataHora={formatDateTimePtBr(item.createdAt, TEXT_NAO_REGISTRADO)}
+                            />
                           </td>
-                          <td>
+                          <td style={{ whiteSpace: 'normal', minWidth: '165px' }}>
                             <b>
                               {item.acaoSolicitada === 'solicitar_vistoria'
                                 ? 'Solicitar vistoria'
                                 : 'Solicitar notificação'}
                             </b>
                             <div className="micro muted">
-                              Destino:{' '}
+                              Caixa: {item.caixaAtual} · Destino:{' '}
                               {item.destinatarioTipo === 'GERAL'
                                 ? 'Caixa GERAL'
                                 : item.destinatarioUsuarioNome || item.destinatarioUsuarioId}
                             </div>
                           </td>
-                          <td>
-                            <b>{item.entidades.length} barragem(ns)</b>
-                            <div className="micro muted">
-                              {item.entidades
-                                .slice(0, 2)
-                                .map(e => e.barragemNome)
-                                .join(', ')}
-                              {item.entidades.length > 2
-                                ? ` (+${item.entidades.length - 2})`
-                                : ''}
-                            </div>
+                          <td style={{ whiteSpace: 'normal', minWidth: '190px' }}>
+                            {firstEnt ? (
+                              <>
+                                <EmpreendimentoCarCompactCell
+                                  empreendimento={
+                                    item.entidades.length > 1
+                                      ? `${firstEnt.barragemNome} (+${item.entidades.length - 1})`
+                                      : firstEnt.barragemNome
+                                  }
+                                  car={firstEnt.car || TEXT_NAO_INFORMADO}
+                                  municipio={firstEnt.municipio}
+                                />
+                                {firstEnt.empreendedorNome && (
+                                  <span className="td-sub">Emp.: {firstEnt.empreendedorNome}</span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="td-sub">{TEXT_NAO_INFORMADO}</span>
+                            )}
                           </td>
                           <td>
                             <span
@@ -1231,7 +1270,8 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
                             </button>
                           </td>
                         </tr>
-                      ))
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -1266,72 +1306,76 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
                 ✕
               </button>
             </div>
-            <div className="modal-body">
-              <div className="notice slate" style={{ marginBottom: '12px' }}>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div className="notice slate">
                 {selectedDoc.editBlockedReason ||
                   'Documento em modo somente leitura. Alterações ou retificações devem seguir o fluxo auditável abaixo.'}
               </div>
 
               {docActionMsg && (
-                <div className="notice amber" style={{ marginBottom: '12px' }}>
+                <div className="notice amber">
                   {docActionMsg}
                 </div>
               )}
 
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-                  gap: '10px',
-                  padding: '12px',
-                  borderRadius: '10px',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  marginBottom: '12px',
-                  fontSize: '11.5px'
-                }}
+              <DetailSection
+                title="Identificação e Vínculos do Documento"
+                subtitle="Dados cadastrais, processuais e territoriais associados"
+                tone="neutral"
               >
-                <div>
-                  <span className="muted">Tipo / Situação:</span>
-                  <div>
-                    <b>{selectedDoc.tipoNome}</b> · {selectedDoc.situacao}
-                  </div>
-                </div>
-                <div>
-                  <span className="muted">Autor / Elaborador:</span>
-                  <div>
-                    <b>{selectedDoc.autorPrincipal}</b>
-                  </div>
-                </div>
-                <div>
-                  <span className="muted">Barragem / Município:</span>
-                  <div>
-                    <b>{selectedDoc.barragemNome || '—'}</b>
-                    {selectedDoc.municipio ? ` (${selectedDoc.municipio})` : ''}
-                  </div>
-                </div>
-                <div>
-                  <span className="muted">Empreendedor (mascarado):</span>
-                  <div>
-                    <b>{selectedDoc.empreendedorNome || '—'}</b>
-                    <div className="micro muted">{selectedDoc.empreendedorDocumentoMascarado}</div>
-                  </div>
-                </div>
-                <div>
-                  <span className="muted">Estado de vínculo:</span>
-                  <div>
-                    <span className={`badge ${VINCULO_BADGE[selectedDoc.vinculoEvaluatedCode]}`}>
-                      {selectedDoc.vinculoEvaluatedLabel}
-                    </span>
-                  </div>
-                </div>
-                <div>
-                  <span className="muted">Processo / Emissão:</span>
-                  <div>
-                    <b>{selectedDoc.processo || '—'}</b> · {formatDateBr(selectedDoc.dataEmissao)}
-                  </div>
-                </div>
-              </div>
+                <DetailFieldGrid minColWidth={190}>
+                  <DetailFieldItem label="ID no Catálogo" value={selectedDoc.id} mono />
+                  <DetailFieldItem label="Tipo de Documento" value={selectedDoc.tipoNome} subvalue={`Código: ${displayTextOrFallback(selectedDoc.tipoCodigo, TEXT_NAO_INFORMADO)}`} />
+                  <DetailFieldItem label="Número" value={displayTextOrFallback(selectedDoc.numero, TEXT_NAO_INFORMADO)} mono />
+                  <DetailFieldItem label="Situação" value={displayTextOrFallback(selectedDoc.situacao, TEXT_NAO_INFORMADO)} />
+                  <DetailFieldItem label="Processo" value={displayTextOrFallback(selectedDoc.processo, TEXT_NAO_INFORMADO)} mono />
+                  <DetailFieldItem label="Data de Emissão" value={formatDatePtBr(selectedDoc.dataEmissao, TEXT_NAO_INFORMADO)} tabularNums />
+                  <DetailFieldItem label="Prazo" value={selectedDoc.prazo ? formatDatePtBr(selectedDoc.prazo, TEXT_NAO_INFORMADO) : TEXT_NAO_SE_APLICA} tabularNums />
+                  <DetailFieldItem label="Empreendedor" value={displayTextOrFallback(selectedDoc.empreendedorNome, TEXT_NAO_INFORMADO)} subvalue={selectedDoc.empreendedorId ? `ID: ${selectedDoc.empreendedorId}` : 'ID não vinculado'} />
+                  <DetailFieldItem label="CPF / CNPJ (mascarado)" value={displayTextOrFallback(selectedDoc.empreendedorDocumentoMascarado, TEXT_NAO_INFORMADO)} mono />
+                  <DetailFieldItem label="Empreendimento" value={displayTextOrFallback(selectedDoc.empreendimentoNome, TEXT_NAO_INFORMADO)} />
+                  <DetailFieldItem label="Barragem" value={displayTextOrFallback(selectedDoc.barragemNome, TEXT_NAO_INFORMADO)} subvalue={selectedDoc.barragemId ? `ID: ${selectedDoc.barragemId}` : 'ID não vinculado'} />
+                  <DetailFieldItem label="CAR / MT" value={displayTextOrFallback(selectedDoc.carMt, TEXT_NAO_INFORMADO)} mono />
+                  <DetailFieldItem label="Município" value={displayTextOrFallback(selectedDoc.municipio, TEXT_NAO_INFORMADO)} />
+                  <DetailFieldItem label="Responsável Técnico (RT)" value={displayTextOrFallback(selectedDoc.responsavelTecnicoNome, TEXT_NAO_INFORMADO)} />
+                </DetailFieldGrid>
+              </DetailSection>
+
+              <DetailSection
+                title="Origem, Elaboração e Envio"
+                subtitle="Autoria e metadados mantidos pelo sistema emissor"
+                tone="origin"
+              >
+                <DetailFieldGrid minColWidth={190}>
+                  <DetailFieldItem label="Sistema Emissor" value={selectedDoc.sistemaPanoramico} />
+                  <DetailFieldItem label="ID na Origem" value={displayTextOrFallback(selectedDoc.origemDocumentoId, TEXT_NAO_REGISTRADO)} mono />
+                  <DetailFieldItem label="Autor / Elaborador Principal" value={displayTextOrFallback(selectedDoc.autorPrincipal, TEXT_NAO_REGISTRADO)} />
+                  <DetailFieldItem label="Analistas Elaboradores" value={selectedDoc.analistasElaboradores.length > 0 ? selectedDoc.analistasElaboradores.join(', ') : TEXT_NAO_REGISTRADO} />
+                  <DetailFieldItem label="ID do Autor" value={displayTextOrFallback(selectedDoc.autorId, TEXT_NAO_REGISTRADO)} mono />
+                  <DetailFieldItem label="Data/Hora de Criação" value={formatDateTimePtBr(selectedDoc.criadoEm, TEXT_NAO_REGISTRADO)} tabularNums />
+                </DetailFieldGrid>
+              </DetailSection>
+
+              <DetailSection
+                title="Recepção, Vínculo e Conferência no Administra"
+                subtitle="Estado do vínculo institucional e sincronização"
+                tone="admin"
+              >
+                <DetailFieldGrid minColWidth={190}>
+                  <DetailFieldItem
+                    label="Estado do Vínculo"
+                    value={
+                      <span className={`badge ${VINCULO_BADGE[selectedDoc.vinculoEvaluatedCode]}`}>
+                        {selectedDoc.vinculoEvaluatedLabel}
+                      </span>
+                    }
+                    subvalue={selectedDoc.vinculoEvaluatedReason}
+                  />
+                  <DetailFieldItem label="Sincronização" value={displayTextOrFallback(selectedDoc.sincronizacaoEstado, 'Sincronizado')} />
+                  <DetailFieldItem label="Sincronizado em" value={formatDateTimePtBr(selectedDoc.sincronizadoEm, TEXT_NAO_REGISTRADO)} tabularNums />
+                  <DetailFieldItem label="Responsável pela Confirmação no Administra" value={TEXT_NAO_REGISTRADO} subvalue="Catálogo não persiste usuário confirmador individual" />
+                </DetailFieldGrid>
+              </DetailSection>
 
               <div style={{ marginBottom: '12px' }}>
                 <ConferenciaDocumentosPanel
@@ -1768,31 +1812,55 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
               </button>
             </div>
 
-            <div className="modal-body">
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {solActionError && (
-                <div className="notice amber" style={{ marginBottom: '12px' }}>
+                <div className="notice amber">
                   {solActionError}
                 </div>
               )}
 
-              <div
-                style={{
-                  padding: '12px',
-                  borderRadius: '10px',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  marginBottom: '12px',
-                  fontSize: '12px'
-                }}
+              <DetailSection
+                title="Origem e Solicitação Enviada"
+                subtitle="Quem originou o pedido, quando foi emitido e entidades vinculadas"
+                tone="origin"
               >
-                <div>
-                  <b>Status do fluxo:</b> {selectedSolicitacao.statusFluxo} ·{' '}
-                  <b>Sincronização:</b> {selectedSolicitacao.statusSincronizacao}
-                </div>
-                <div style={{ marginTop: '4px' }}>
-                  <b>Justificativa geral:</b> {selectedSolicitacao.justificativaGeral}
-                </div>
-              </div>
+                <DetailFieldGrid minColWidth={190}>
+                  <DetailFieldItem label="Origem" value="Administra · Mesa Virtual" />
+                  <DetailFieldItem
+                    label="Ação Solicitada"
+                    value={
+                      selectedSolicitacao.acaoSolicitada === 'solicitar_vistoria'
+                        ? 'Solicitar vistoria'
+                        : 'Solicitar notificação'
+                    }
+                  />
+                  <DetailFieldItem label="Remetente" value={displayTextOrFallback(selectedSolicitacao.remetenteNome, TEXT_NAO_REGISTRADO)} subvalue={selectedSolicitacao.remetenteId ? `ID: ${selectedSolicitacao.remetenteId}` : undefined} />
+                  <DetailFieldItem label="Data/Hora de Criação" value={formatDateTimePtBr(selectedSolicitacao.createdAt, TEXT_NAO_REGISTRADO)} tabularNums />
+                  <DetailFieldItem label="Chave de Idempotência" value={displayTextOrFallback(selectedSolicitacao.clientRequestKey, TEXT_NAO_REGISTRADO)} mono />
+                  <DetailFieldItem label="Justificativa Geral" value={displayTextOrFallback(selectedSolicitacao.justificativaGeral, TEXT_NAO_INFORMADO)} fullWidth />
+                </DetailFieldGrid>
+              </DetailSection>
+
+              <DetailSection
+                title="Trâmite, Destino e Análise no Administra"
+                subtitle="Caixa atual, destinatário e estado de sincronização"
+                tone="admin"
+              >
+                <DetailFieldGrid minColWidth={190}>
+                  <DetailFieldItem label="Caixa Atual" value={selectedSolicitacao.caixaAtual} />
+                  <DetailFieldItem
+                    label="Destinatário"
+                    value={
+                      selectedSolicitacao.destinatarioTipo === 'GERAL'
+                        ? 'Caixa GERAL'
+                        : displayTextOrFallback(selectedSolicitacao.destinatarioUsuarioNome || selectedSolicitacao.destinatarioUsuarioId, TEXT_NAO_REGISTRADO)
+                    }
+                  />
+                  <DetailFieldItem label="Status do Fluxo" value={selectedSolicitacao.statusFluxo} />
+                  <DetailFieldItem label="Sincronização" value={selectedSolicitacao.statusSincronizacao} />
+                  <DetailFieldItem label="Última Atualização" value={formatDateTimePtBr(selectedSolicitacao.updatedAt, TEXT_NAO_REGISTRADO)} tabularNums />
+                </DetailFieldGrid>
+              </DetailSection>
 
               {/* Retornos por entidade */}
               <div style={{ marginBottom: '12px' }}>

@@ -107,6 +107,27 @@ import {
   resolveAuthorizedAppView,
   syncBrowserUrlForView
 } from './utils/appRoutes';
+import {
+  EmpreendedorCompactCell,
+  EmpreendimentoCarCompactCell,
+  OrigemCompactCell,
+  DetailSection,
+  DetailFieldGrid,
+  DetailFieldItem
+} from './components/RecordDisplayPrimitives';
+import {
+  TEXT_NAO_INFORMADO,
+  TEXT_NAO_REGISTRADO,
+  TEXT_NAO_SE_APLICA,
+  displayTextOrFallback,
+  formatContactByPermission,
+  formatDatePtBr,
+  formatDateTimePtBr,
+  formatDocumentByPermission,
+  formatSystemLabel,
+  resolveAuditActorDisplay,
+  resolveMasterRecordOriginSummary
+} from './utils/recordDisplayHelpers';
 
 // ============================================================================
 // NOTIFICA CSB — AVISO DE TRANSIÇÃO E ARQUITETURA DE DADOS
@@ -319,11 +340,10 @@ const modules: Record<string, ModuleConfig> = {
       { name: 'observacoes', label: 'Observações', type: 'textarea', full: true }
     ],
     columns: [
-      ['nome', 'Nome / Razão social'],
-      ['cpfCnpj', 'CPF/CNPJ'],
-      ['tipoPessoa', 'Tipo'],
-      ['municipio', 'Município / UF'],
-      ['empreendimentos', 'Empreendimentos']
+      ['nome', 'Empreendedor'],
+      ['empreendimentos', 'Empreendimento / CAR'],
+      ['origem', 'Origem'],
+      ['situacao', 'Situação']
     ]
   },
   barragens: {
@@ -346,11 +366,10 @@ const modules: Record<string, ModuleConfig> = {
       { name: 'observacoes', label: 'Observações', type: 'textarea', full: true }
     ],
     columns: [
-      ['nome', 'Barragem'],
-      ['car', 'CAR/MT'],
-      ['municipio', 'Município (MT)'],
+      ['nome', 'Barragem / Processo'],
+      ['empreendimento', 'Empreendimento / CAR'],
       ['empreendedor', 'Empreendedor'],
-      ['empreendimento', 'Empreendimento'],
+      ['origem', 'Origem'],
       ['situacao', 'Situação']
     ]
   },
@@ -377,8 +396,8 @@ const modules: Record<string, ModuleConfig> = {
     columns: [
       ['nome', 'Responsável técnico'],
       ['conselho', 'Conselho / Registro'],
-      ['cpf', 'CPF'],
       ['vinculos', 'Vínculos de ART / Barragens'],
+      ['origem', 'Origem'],
       ['situacao', 'Situação']
     ]
   },
@@ -399,13 +418,10 @@ const modules: Record<string, ModuleConfig> = {
       { name: 'observacoes', label: 'Observações', type: 'textarea', full: true }
     ],
     columns: [
-      ['nome', 'Nome do servidor'],
-      ['matricula', 'Matrícula'],
-      ['email', 'E-mail institucional'],
-      ['perfilProfissional', 'Perfil profissional'],
-      ['setor', 'Setor'],
-      ['papel', 'Função / Papel'],
-      ['situacao', 'Situação']
+      ['nome', 'Servidor'],
+      ['contatoPerfil', 'Perfil / Contato'],
+      ['origem', 'Origem'],
+      ['papelSituacao', 'Papel / Situação']
     ]
   }
 };
@@ -527,6 +543,9 @@ export default function App() {
   const [prodModalRecord, setProdModalRecord] = useState<any>({});
   const [portariaModalIndex, setPortariaModalIndex] = useState<number | null | 'new'>(null);
   const [portariaModalRecord, setPortariaModalRecord] = useState<any>({});
+  const [viewingUsuario, setViewingUsuario] = useState<any | null>(null);
+  const [viewingProdutividade, setViewingProdutividade] = useState<any | null>(null);
+  const [viewingPortaria, setViewingPortaria] = useState<any | null>(null);
 
   // Estado e diagnóstico de conexão com a base central
   const [supabaseStatus, setSupabaseStatus] = useState<SupabaseConnectionStatus>({
@@ -2487,112 +2506,216 @@ export default function App() {
                                   if (field === 'validade' || field === 'dataPublicacao') {
                                     value = formatDate(value);
                                   }
-                                  if (activeView === 'barragens' && field === 'empreendedor') {
-                                    value = resolveDamEntrepreneur(record.empreendedor, db.empreendedores).displayName;
-                                  }
-                                  if (activeView === 'barragens' && field === 'empreendimento') {
-                                    const linkedEmp = db.empreendedores.find(e => String(e.id) === String(record.empreendedor));
-                                    value = resolveDamEmpreendimento(record.empreendimento, linkedEmp?.empreendimentos || []).displayName;
-                                  }
-                                  if (activeView === 'barragens' && field === 'nome') {
-                                    return (
-                                      <td
-                                        key={field}
-                                        className="td-main"
-                                        style={{
-                                          whiteSpace: 'normal',
-                                          minWidth: '150px',
-                                          maxWidth: '240px',
-                                          wordBreak: 'normal',
-                                          overflowWrap: 'normal',
-                                          lineHeight: 1.35
-                                        }}
-                                      >
-                                        {valueLabel(record.nome)}
-                                      </td>
-                                    );
-                                  }
-                                  if (activeView === 'barragens' && field === 'municipio') {
-                                    const municipioText = record.municipio
-                                      ? `${record.municipio}${record.municipioIbge ? ` (${record.municipioIbge})` : ''}`
-                                      : '—';
-                                    const formatCoordGms = (rawCoord: any, isLng: boolean): string => {
-                                      const trimmed = String(rawCoord ?? '').trim();
-                                      if (!trimmed) return '';
-                                      const parsed = parseCoordAdvanced(trimmed, isLng);
-                                      return parsed.valido && parsed.gms ? parsed.gms : trimmed;
-                                    };
-                                    const latGms = formatCoordGms(record.latitude, false);
-                                    const lngGms = formatCoordGms(record.longitude, true);
 
-                                    return (
-                                      <td key={field} style={{ whiteSpace: 'normal', minWidth: '155px' }}>
-                                        <div>{municipioText}</div>
-                                        {latGms || lngGms ? (
-                                          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '3px' }}>
-                                            <span
-                                              className="td-sub"
-                                              style={{
-                                                fontFamily: 'monospace',
-                                                fontSize: '10.5px',
-                                                color: '#475569',
-                                                marginTop: 0,
-                                                whiteSpace: 'normal'
-                                              }}
-                                            >
-                                              Lat: {latGms || '—'}
-                                            </span>
-                                            <span
-                                              className="td-sub"
-                                              style={{
-                                                fontFamily: 'monospace',
-                                                fontSize: '10.5px',
-                                                color: '#475569',
-                                                marginTop: 0,
-                                                whiteSpace: 'normal'
-                                              }}
-                                            >
-                                              Lon: {lngGms || '—'}
-                                            </span>
-                                          </div>
-                                        ) : (
-                                          <span className="td-sub" style={{ fontSize: '10.5px', color: '#94a3b8' }}>
-                                            Coordenadas não informadas
+                                  if (activeView === 'empreendedores') {
+                                    if (field === 'nome') {
+                                      return (
+                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '210px', maxWidth: '280px' }}>
+                                          <EmpreendedorCompactCell
+                                            nome={record.nome}
+                                            cpfCnpj={formatDocumentByPermission(record.cpfCnpj, userRole, TEXT_NAO_INFORMADO)}
+                                            extraSub={displayTextOrFallback(record.tipoPessoa, '') || undefined}
+                                          />
+                                        </td>
+                                      );
+                                    }
+                                    if (field === 'empreendimentos') {
+                                      const empList = Array.isArray(record.empreendimentos) ? record.empreendimentos : [];
+                                      const empVinc = getEmpreendedorVinculos(record, db.barragens);
+                                      const firstEmpName = empList[0]?.nome
+                                        ? `${empList[0].nome}${empList.length > 1 ? ` (+${empList.length - 1})` : ''}`
+                                        : empVinc.barragensVinculadas.length > 0
+                                        ? `${empVinc.barragensVinculadas.length} barragem(ns) vinculada(s)`
+                                        : 'Sem empreendimento';
+                                      const carText =
+                                        empVinc.cars.length === 1
+                                          ? empVinc.cars[0]
+                                          : empVinc.cars.length > 1
+                                          ? `${empVinc.cars[0]} (+${empVinc.cars.length - 1})`
+                                          : TEXT_NAO_INFORMADO;
+                                      return (
+                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '190px', maxWidth: '270px' }}>
+                                          <EmpreendimentoCarCompactCell
+                                            empreendimento={firstEmpName}
+                                            car={carText}
+                                            municipio={record.municipio}
+                                            uf={record.uf}
+                                          />
+                                        </td>
+                                      );
+                                    }
+                                    if (field === 'origem') {
+                                      const originSummary = resolveMasterRecordOriginSummary(record, {
+                                        usuarios: db.usuarios,
+                                        userRole
+                                      });
+                                      return (
+                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '165px' }}>
+                                          <OrigemCompactCell
+                                            sistemaOrigem={originSummary.sistemaOrigem}
+                                            autor={originSummary.autor}
+                                            dataHora={originSummary.dataHora}
+                                          />
+                                        </td>
+                                      );
+                                    }
+                                    if (field === 'situacao') {
+                                      const sit = record.situacao || 'Ativo';
+                                      const badgeClass =
+                                        sit === 'Ativo' || sit === 'Ativa'
+                                          ? 'green'
+                                          : sit === 'Inativo' || sit === 'Inativa'
+                                          ? 'gray'
+                                          : 'amber';
+                                      return (
+                                        <td key={field}>
+                                          <span className={`badge ${badgeClass}`}>{sit}</span>
+                                        </td>
+                                      );
+                                    }
+                                  }
+
+                                  if (activeView === 'barragens') {
+                                    if (field === 'nome') {
+                                      const procText = record.processo ? `Proc. ${record.processo}` : 'Processo não informado';
+                                      const snisbText = record.snisb ? ` · SNISB ${record.snisb}` : '';
+                                      return (
+                                        <td
+                                          key={field}
+                                          style={{
+                                            whiteSpace: 'normal',
+                                            minWidth: '185px',
+                                            maxWidth: '250px',
+                                            wordBreak: 'normal',
+                                            overflowWrap: 'normal',
+                                            lineHeight: 1.35
+                                          }}
+                                        >
+                                          <div className="td-main">{displayTextOrFallback(record.nome, TEXT_NAO_INFORMADO)}</div>
+                                          <span className="td-sub">
+                                            {procText}
+                                            {snisbText}
                                           </span>
-                                        )}
-                                      </td>
-                                    );
-                                  }
-                                  if (activeView === 'empreendedores' && field === 'municipio') {
-                                    value = record.municipio ? `${record.municipio}${record.uf ? `/${record.uf}` : ''}` : '—';
-                                  }
-                                  if (activeView === 'empreendedores' && field === 'empreendimentos') {
-                                    const count = record.empreendimentos?.length || 0;
-                                    const empVinc = getEmpreendedorVinculos(record, db.barragens);
-                                    const parts: string[] = [];
-                                    if (count > 0) parts.push(`${count} emp.`);
-                                    if (empVinc.barragensVinculadas.length > 0) {
-                                      parts.push(`${empVinc.barragensVinculadas.length} barragem(ns)`);
+                                        </td>
+                                      );
                                     }
-                                    if (empVinc.cars.length > 0) {
-                                      parts.push(empVinc.cars.length === 1 ? `CAR: ${empVinc.cars[0]}` : `${empVinc.cars.length} CARs`);
+                                    if (field === 'empreendimento') {
+                                      const resolvedEmp = resolveDamEntrepreneur(record.empreendedor, db.empreendedores);
+                                      const linkedEmp = db.empreendedores.find(
+                                        e => String(e.id) === String(resolvedEmp.id || record.empreendedor)
+                                      );
+                                      const resolvedEmpr = resolveDamEmpreendimento(
+                                        record.empreendimento,
+                                        linkedEmp?.empreendimentos || []
+                                      );
+                                      const empreendimentoLabel =
+                                        resolvedEmpr.displayName && resolvedEmpr.displayName !== '—'
+                                          ? resolvedEmpr.displayName
+                                          : 'Empreendimento não informado';
+                                      const formatCoordGms = (rawCoord: any, isLng: boolean): string => {
+                                        const trimmed = String(rawCoord ?? '').trim();
+                                        if (!trimmed) return '';
+                                        const parsed = parseCoordAdvanced(trimmed, isLng);
+                                        return parsed.valido && parsed.gms ? parsed.gms : trimmed;
+                                      };
+                                      const latGms = formatCoordGms(record.latitude, false);
+                                      const lngGms = formatCoordGms(record.longitude, true);
+                                      return (
+                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '205px', maxWidth: '280px' }}>
+                                          <EmpreendimentoCarCompactCell
+                                            empreendimento={empreendimentoLabel}
+                                            car={record.car || TEXT_NAO_INFORMADO}
+                                            municipio={
+                                              record.municipio
+                                                ? `${record.municipio}${record.municipioIbge ? ` (${record.municipioIbge})` : ''}`
+                                                : undefined
+                                            }
+                                            uf={record.uf || 'MT'}
+                                          />
+                                          <span
+                                            className="td-sub"
+                                            style={{
+                                              fontFamily: latGms || lngGms ? 'monospace' : undefined,
+                                              fontSize: '10px',
+                                              color: latGms || lngGms ? '#475569' : '#94a3b8'
+                                            }}
+                                          >
+                                            {latGms || lngGms
+                                              ? `${latGms || '—'} · ${lngGms || '—'}`
+                                              : 'Coordenadas não informadas'}
+                                          </span>
+                                        </td>
+                                      );
                                     }
-                                    value = parts.length > 0 ? parts.join(' · ') : 'Nenhum';
+                                    if (field === 'empreendedor') {
+                                      const resolvedEmp = resolveDamEntrepreneur(record.empreendedor, db.empreendedores);
+                                      const linkedEmp = db.empreendedores.find(
+                                        e => String(e.id) === String(resolvedEmp.id || record.empreendedor)
+                                      );
+                                      const empName =
+                                        resolvedEmp.displayName && resolvedEmp.displayName !== '—'
+                                          ? resolvedEmp.displayName
+                                          : TEXT_NAO_INFORMADO;
+                                      const docText = linkedEmp
+                                        ? formatDocumentByPermission(linkedEmp.cpfCnpj, userRole, TEXT_NAO_INFORMADO)
+                                        : TEXT_NAO_INFORMADO;
+                                      return (
+                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '185px', maxWidth: '250px' }}>
+                                          <EmpreendedorCompactCell nome={empName} cpfCnpj={docText} />
+                                        </td>
+                                      );
+                                    }
+                                    if (field === 'origem') {
+                                      const originSummary = resolveMasterRecordOriginSummary(record, {
+                                        usuarios: db.usuarios,
+                                        userRole
+                                      });
+                                      return (
+                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '165px' }}>
+                                          <OrigemCompactCell
+                                            sistemaOrigem={originSummary.sistemaOrigem}
+                                            autor={originSummary.autor}
+                                            dataHora={originSummary.dataHora}
+                                          />
+                                        </td>
+                                      );
+                                    }
+                                    if (field === 'situacao') {
+                                      const sit = record.situacao || 'Ativa';
+                                      const badgeClass =
+                                        sit === 'Ativa' || sit === 'Ativo'
+                                          ? 'green'
+                                          : sit === 'Inativa' || sit === 'Inativo'
+                                          ? 'gray'
+                                          : 'amber';
+                                      return (
+                                        <td key={field}>
+                                          <span className={`badge ${badgeClass}`}>{sit}</span>
+                                        </td>
+                                      );
+                                    }
                                   }
+
                                   if (activeView === 'rts' && field === 'nome') {
                                     const rtRec = record as any;
                                     const vinculosCount = rtRec.vinculos?.length || (rtRec.art || rtRec.artRrt ? 1 : 0);
+                                    const cpfDisplay = formatDocumentByPermission(rtRec.cpf, userRole, TEXT_NAO_INFORMADO);
                                     return (
-                                      <td key={field} className="td-main">
+                                      <td key={field} className="td-main" style={{ whiteSpace: 'normal', minWidth: '190px' }}>
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                                            <span style={{ fontWeight: 600, color: '#0f172a' }}>{record.nome || '—'}</span>
+                                            <span style={{ fontWeight: 600, color: '#0f172a' }}>
+                                              {displayTextOrFallback(record.nome, TEXT_NAO_INFORMADO)}
+                                            </span>
                                             {vinculosCount > 1 && (
                                               <span className="badge blue" style={{ fontSize: '10px', padding: '1px 5px' }}>
                                                 {vinculosCount} ARTs
                                               </span>
                                             )}
                                           </div>
+                                          <span className="td-sub" style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', marginTop: 0 }}>
+                                            {cpfDisplay}
+                                          </span>
                                           {rtRec.requiresReview && (
                                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                                               <span
@@ -2621,16 +2744,12 @@ export default function App() {
                                     const reg = record.registro ? ` nº ${record.registro}` : '';
                                     const display = `${conselho}${uf}${reg}`.trim();
                                     return (
-                                      <td key={field}>
-                                        <span style={{ fontSize: '12px', color: '#334155' }}>{display || '—'}</span>
-                                      </td>
-                                    );
-                                  }
-                                  if (activeView === 'rts' && field === 'cpf') {
-                                    return (
-                                      <td key={field}>
-                                        <span style={{ fontFamily: 'monospace', fontSize: '12px', color: '#334155' }}>
-                                          {record.cpf || '—'}
+                                      <td key={field} style={{ whiteSpace: 'normal', minWidth: '150px' }}>
+                                        <div className="td-main" style={{ fontSize: '12px' }}>
+                                          {display || TEXT_NAO_INFORMADO}
+                                        </div>
+                                        <span className="td-sub">
+                                          {displayTextOrFallback(record.especialidades, 'Especialidade não informada')}
                                         </span>
                                       </td>
                                     );
@@ -2679,6 +2798,25 @@ export default function App() {
                                       </td>
                                     );
                                   }
+                                  if (activeView === 'rts' && field === 'origem') {
+                                    const rtRec = record as any;
+                                    const originSummary = resolveMasterRecordOriginSummary(
+                                      {
+                                        ...rtRec,
+                                        originTable: rtRec.vinculos?.[0]?.originTable
+                                      },
+                                      { usuarios: db.usuarios, userRole }
+                                    );
+                                    return (
+                                      <td key={field} style={{ whiteSpace: 'normal', minWidth: '165px' }}>
+                                        <OrigemCompactCell
+                                          sistemaOrigem={originSummary.sistemaOrigem}
+                                          autor={originSummary.autor}
+                                          dataHora={originSummary.dataHora}
+                                        />
+                                      </td>
+                                    );
+                                  }
                                   if (activeView === 'rts' && field === 'situacao') {
                                     const sit = record.situacao || 'Ativo';
                                     const badgeClass =
@@ -2693,7 +2831,56 @@ export default function App() {
                                       </td>
                                     );
                                   }
-                                  if (activeView === 'usuarios' && field === 'situacao') {
+                                  if (activeView === 'usuarios' && field === 'nome') {
+                                    return (
+                                      <td key={field} style={{ whiteSpace: 'normal', minWidth: '190px' }}>
+                                        <div className="td-main">{displayTextOrFallback(record.nome, TEXT_NAO_INFORMADO)}</div>
+                                        <span className="td-sub" style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+                                          Matr.: {displayTextOrFallback(record.matricula, TEXT_NAO_INFORMADO)}
+                                          {record.login ? ` · Login: ${record.login}` : ''}
+                                        </span>
+                                      </td>
+                                    );
+                                  }
+                                  if (activeView === 'usuarios' && field === 'contatoPerfil') {
+                                    const emailDisplay = formatContactByPermission(record.email, userRole, 'email', TEXT_NAO_INFORMADO);
+                                    const perfilSetor = [
+                                      displayTextOrFallback(record.perfilProfissional, TEXT_NAO_INFORMADO),
+                                      displayTextOrFallback(record.setor, TEXT_NAO_INFORMADO)
+                                    ].join(' · ');
+                                    return (
+                                      <td key={field} style={{ whiteSpace: 'normal', minWidth: '190px' }}>
+                                        <div className="td-main" style={{ fontSize: '12px' }}>{emailDisplay}</div>
+                                        <span className="td-sub">{perfilSetor}</span>
+                                      </td>
+                                    );
+                                  }
+                                  if (activeView === 'usuarios' && field === 'origem') {
+                                    const originSummary = resolveMasterRecordOriginSummary(record, {
+                                      usuarios: db.usuarios,
+                                      userRole,
+                                      fallbackOriginWhenAuthUser: 'Administra (Cadastro institucional)'
+                                    });
+                                    return (
+                                      <td key={field} style={{ whiteSpace: 'normal', minWidth: '170px' }}>
+                                        <OrigemCompactCell
+                                          sistemaOrigem={
+                                            record.createdBy
+                                              ? originSummary.sistemaOrigem
+                                              : 'Administra (Solicitação / Auto-cadastro)'
+                                          }
+                                          autor={
+                                            record.createdBy
+                                              ? originSummary.autor
+                                              : 'Auto-cadastro / Solicitante'
+                                          }
+                                          dataHora={originSummary.dataHora}
+                                        />
+                                      </td>
+                                    );
+                                  }
+                                  if (activeView === 'usuarios' && field === 'papelSituacao') {
+                                    const p = record.papel || 'Usuário';
                                     const sit = record.situacao || 'Ativo';
                                     const badgeClass =
                                       sit === 'Ativo'
@@ -2705,15 +2892,15 @@ export default function App() {
                                         : 'gray';
                                     return (
                                       <td key={field}>
-                                        <span className={`badge ${badgeClass}`}>{sit}</span>
-                                      </td>
-                                    );
-                                  }
-                                  if (activeView === 'usuarios' && field === 'papel') {
-                                    const p = record.papel || 'Usuário';
-                                    return (
-                                      <td key={field}>
-                                        <span className={`badge ${p === 'Administrador' ? 'blue' : 'gray'}`}>{p}</span>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
+                                          <span className={`badge ${p === 'Administrador' ? 'blue' : 'gray'}`}>{p}</span>
+                                          <span className={`badge ${badgeClass}`}>{sit}</span>
+                                        </div>
+                                        {record.forcePasswordChange && (
+                                          <span className="td-sub" style={{ color: '#b45309' }}>
+                                            Troca de senha obrigatória
+                                          </span>
+                                        )}
                                       </td>
                                     );
                                   }
@@ -2768,7 +2955,7 @@ export default function App() {
                                       </button>
                                     )}
 
-                                    {userRole === 'Visualizador' || isInteractiveDb ? (
+                                    {userRole === 'Visualizador' || isInteractiveDb || activeView === 'usuarios' ? (
                                       <button
                                         className="iconbtn"
                                         title="Visualizar informações completas"
@@ -2776,6 +2963,8 @@ export default function App() {
                                           e.stopPropagation();
                                           if (isInteractiveDb) {
                                             setViewingRecord({ key: activeView, record, index: originalIndex });
+                                          } else if (activeView === 'usuarios') {
+                                            setViewingUsuario(record);
                                           } else {
                                             handleOpenRecordModal(activeView, originalIndex);
                                           }
@@ -2999,10 +3188,10 @@ export default function App() {
                       <thead>
                         <tr>
                           <th>Data / Servidor</th>
-                          <th>Produto / atividade</th>
-                          <th>Origem / referência</th>
-                          <th>Pontos</th>
-                          <th>Situação</th>
+                          <th>Produto / Atividade</th>
+                          <th>Origem</th>
+                          <th>Referências</th>
+                          <th>Pontos / Situação</th>
                           <th>Planilha oficial</th>
                           <th>Ações</th>
                         </tr>
@@ -3015,16 +3204,19 @@ export default function App() {
                             const originalIndex = records.indexOf(record);
                             const details = [
                               record.productCode ? `Código ${record.productCode}` : '',
-                              record.quantity && record.kind === 'scored' ? `Quantidade: ${record.quantity}` : '',
-                              record.description || ''
+                              record.quantity && record.kind === 'scored' ? `Qtd.: ${record.quantity}` : '',
+                              record.description || record.unscoredDescription || ''
                             ].filter(Boolean).join(' · ');
 
-                            const refs = [
-                              record.sourceType === 'manual' ? 'Manual' : 'Informado como registro de sistema',
-                              record.sourceName || '',
-                              record.processRef ? `Processo: ${record.processRef}` : '',
-                              record.documentRef ? `Documento: ${record.documentRef}` : ''
-                            ].filter(Boolean).join(' · ');
+                            const prodOrigin = resolveMasterRecordOriginSummary(record, {
+                              usuarios: db.usuarios,
+                              userRole,
+                              explicitOriginSystem:
+                                record.sourceType === 'system'
+                                  ? record.sourceName || 'Sistema integrado'
+                                  : 'Administra (Lançamento manual)',
+                              explicitAuthor: record.createdBy || record.serverName
+                            });
 
                             const points = getProductivityPoints(record);
                             const canApprove = record.kind === 'extra' && record.extraStatus === 'Pendente';
@@ -3032,42 +3224,66 @@ export default function App() {
                             return (
                               <tr key={record.id || index}>
                                 <td>
-                                  <span className="td-main">{formatDate(record.date)}</span>
-                                  <span className="td-sub">{valueLabel(record.serverName)}</span>
+                                  <span className="td-main" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                                    {formatDatePtBr(record.date, TEXT_NAO_INFORMADO)}
+                                  </span>
+                                  <span className="td-sub">{displayTextOrFallback(record.serverName, TEXT_NAO_INFORMADO)}</span>
+                                  {record.unit && <span className="td-sub">{record.unit}</span>}
                                 </td>
                                 <td>
-                                  <span className="td-main">{valueLabel(record.productTitle)}</span>
-                                  <span className="td-sub">{details}</span>
+                                  <span className="td-main">
+                                    {displayTextOrFallback(
+                                      record.productTitle || record.unscoredType,
+                                      TEXT_NAO_INFORMADO
+                                    )}
+                                  </span>
+                                  <span className="td-sub">{details || TEXT_NAO_INFORMADO}</span>
                                 </td>
-                                <td style={{ whiteSpace: 'normal', minWidth: '180px' }}>
-                                  <span className="micro">{refs || '—'}</span>
+                                <td style={{ whiteSpace: 'normal', minWidth: '170px' }}>
+                                  <OrigemCompactCell
+                                    sistemaOrigem={prodOrigin.sistemaOrigem}
+                                    autor={prodOrigin.autor}
+                                    dataHora={prodOrigin.dataHora}
+                                  />
+                                </td>
+                                <td style={{ whiteSpace: 'normal', minWidth: '165px' }}>
+                                  <div className="micro">
+                                    Proc.: {displayTextOrFallback(record.processRef, TEXT_NAO_INFORMADO)}
+                                  </div>
+                                  <span className="td-sub">
+                                    Doc.: {displayTextOrFallback(record.documentRef, TEXT_NAO_INFORMADO)}
+                                  </span>
                                   {record.kind === 'extra' && (
-                                    <>
-                                      <span className="td-sub">Ordem de serviço: {valueLabel(record.extraOrder)}</span>
-                                      <span className="td-sub">Aprovação prévia: {valueLabel(record.extraApproval)}</span>
-                                    </>
+                                    <span className="td-sub">
+                                      OS: {displayTextOrFallback(record.extraOrder, TEXT_NAO_INFORMADO)} · Aprov.:{' '}
+                                      {displayTextOrFallback(record.extraApproval, TEXT_NAO_INFORMADO)}
+                                    </span>
                                   )}
                                 </td>
-                                <td className="td-main">{points}</td>
                                 <td>
-                                  {record.kind === 'extra' ? (
-                                    record.extraStatus === 'Aprovada' ? (
-                                      <span className="badge green">Extra aprovada</span>
-                                    ) : record.extraStatus === 'Não aprovada' ? (
-                                      <span className="badge red">Extra não aprovada</span>
+                                  <div className="td-main" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                                    {points} pt(s)
+                                  </div>
+                                  <div>
+                                    {record.kind === 'extra' ? (
+                                      record.extraStatus === 'Aprovada' ? (
+                                        <span className="badge green">Extra aprovada</span>
+                                      ) : record.extraStatus === 'Não aprovada' ? (
+                                        <span className="badge red">Extra não aprovada</span>
+                                      ) : (
+                                        <span className="badge amber">Aguardando validação</span>
+                                      )
+                                    ) : record.kind === 'unscored' ? (
+                                      <span className="badge gray">Sem pontuação</span>
                                     ) : (
-                                      <span className="badge amber">Aguardando validação</span>
-                                    )
-                                  ) : record.kind === 'unscored' ? (
-                                    <span className="badge gray">Sem pontuação</span>
-                                  ) : (
-                                    <span className="badge blue">Produto SURH</span>
-                                  )}
-                                  {record.extraStatus === 'Aprovada' && record.coordinator && (
-                                    <span className="td-sub">Validada por {record.coordinator}</span>
-                                  )}
-                                  {record.extraStatus === 'Não aprovada' && record.coordinator && (
-                                    <span className="td-sub">Decisão por {record.coordinator}</span>
+                                      <span className="badge blue">Produto SURH</span>
+                                    )}
+                                  </div>
+                                  {record.coordinator && (
+                                    <span className="td-sub">
+                                      {record.extraStatus === 'Não aprovada' ? 'Decisão por ' : 'Validada por '}
+                                      {record.coordinator}
+                                    </span>
                                   )}
                                 </td>
                                 <td>
@@ -3081,24 +3297,33 @@ export default function App() {
                                     {record.inOfficialSheet ? 'Inserido' : 'Pendente'}
                                   </label>
                                   {record.officialSheetAt && (
-                                    <span className="td-sub">{formatDate(record.officialSheetAt.slice(0, 10))}</span>
+                                    <span className="td-sub" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                                      {formatDatePtBr(record.officialSheetAt.slice(0, 10), TEXT_NAO_REGISTRADO)}
+                                    </span>
                                   )}
                                 </td>
                                 <td>
-                                  {userRole !== 'Visualizador' ? (
-                                    <div className="row-actions">
-                                      {canApprove && (
-                                        <>
-                                          <button className="iconbtn" onClick={() => handleReviewExtra(originalIndex, true)}>Validar</button>
-                                          <button className="iconbtn" onClick={() => handleReviewExtra(originalIndex, false)}>Recusar</button>
-                                        </>
-                                      )}
-                                      <button className="iconbtn" onClick={() => handleOpenProductivityModal(originalIndex)}>Editar</button>
-                                      <button className="iconbtn" onClick={() => handleDeleteProductivity(originalIndex)}>Excluir</button>
-                                    </div>
-                                  ) : (
-                                    <span className="micro muted">Somente leitura</span>
-                                  )}
+                                  <div className="row-actions">
+                                    <button
+                                      type="button"
+                                      className="iconbtn"
+                                      onClick={() => setViewingProdutividade(record)}
+                                    >
+                                      Visualizar
+                                    </button>
+                                    {userRole !== 'Visualizador' && (
+                                      <>
+                                        {canApprove && (
+                                          <>
+                                            <button className="iconbtn" onClick={() => handleReviewExtra(originalIndex, true)}>Validar</button>
+                                            <button className="iconbtn" onClick={() => handleReviewExtra(originalIndex, false)}>Recusar</button>
+                                          </>
+                                        )}
+                                        <button className="iconbtn" onClick={() => handleOpenProductivityModal(originalIndex)}>Editar</button>
+                                        <button className="iconbtn" onClick={() => handleDeleteProductivity(originalIndex)}>Excluir</button>
+                                      </>
+                                    )}
+                                  </div>
                                 </td>
                               </tr>
                             );
@@ -3257,11 +3482,10 @@ export default function App() {
                     <table>
                       <thead>
                         <tr>
-                          <th>Processo</th>
-                          <th>Portaria</th>
-                          <th>Envio</th>
-                          <th>Etapas</th>
-                          <th>Situação</th>
+                          <th>Processo / Portaria</th>
+                          <th>Empreendimento / CAR</th>
+                          <th>Origem</th>
+                          <th>Etapas / Situação</th>
                           <th>Ações</th>
                         </tr>
                       </thead>
@@ -3274,40 +3498,88 @@ export default function App() {
                             const complete = record.secretarySigned && record.extractPublished && record.orderPublished;
                             const status = record.draft ? 'Rascunho' : complete ? 'Concluído' : 'Pendente';
                             const statusClass = record.draft ? 'gray' : complete ? 'green' : 'amber';
+                            const procNorm = String(record.processNumber || '').trim().toLowerCase();
+                            const matchedDam = procNorm
+                              ? (db.barragens || []).find(
+                                  (b: any) => String(b?.processo || '').trim().toLowerCase() === procNorm
+                                )
+                              : undefined;
+                            const originSummary = resolveMasterRecordOriginSummary(record, {
+                              usuarios: db.usuarios,
+                              userRole
+                            });
 
                             return (
                               <tr key={record.id || index}>
-                                <td className="td-main">{valueLabel(record.processNumber)}</td>
-                                <td className="td-main">{valueLabel(record.orderNumber)}</td>
-                                <td>{formatDate(record.sentDate)}</td>
                                 <td>
-                                  <span className={`badge ${record.secretarySigned ? 'green' : 'gray'}`}>
-                                    Assinatura {record.secretarySigned ? '✓' : '—'}
-                                  </span>{' '}
-                                  <span className={`badge ${record.extractPublished ? 'green' : 'gray'}`}>
-                                    Extrato {record.extractPublished ? '✓' : '—'}
-                                  </span>{' '}
-                                  <span className={`badge ${record.orderPublished ? 'green' : 'gray'}`}>
-                                    Portaria {record.orderPublished ? '✓' : '—'}
+                                  <div className="td-main">{displayTextOrFallback(record.processNumber, TEXT_NAO_INFORMADO)}</div>
+                                  <span className="td-sub">
+                                    Portaria: <b>{displayTextOrFallback(record.orderNumber, TEXT_NAO_INFORMADO)}</b>
+                                  </span>
+                                  <span className="td-sub" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                                    Envio: {formatDatePtBr(record.sentDate, TEXT_NAO_INFORMADO)}
+                                    {record.finalDate ? ` · Final.: ${formatDatePtBr(record.finalDate, TEXT_NAO_INFORMADO)}` : ''}
                                   </span>
                                 </td>
-                                <td><span className={`badge ${statusClass}`}>{status}</span></td>
+                                <td style={{ whiteSpace: 'normal', minWidth: '190px' }}>
+                                  <EmpreendimentoCarCompactCell
+                                    empreendimento={matchedDam?.empreendimento || matchedDam?.nome || null}
+                                    car={matchedDam?.car || null}
+                                    municipio={matchedDam?.municipio || null}
+                                    uf={matchedDam?.uf || null}
+                                  />
+                                  {matchedDam?.nome &&
+                                    matchedDam.empreendimento &&
+                                    matchedDam.empreendimento !== matchedDam.nome && (
+                                      <span className="td-sub">Barragem: {matchedDam.nome}</span>
+                                    )}
+                                </td>
+                                <td style={{ whiteSpace: 'normal', minWidth: '165px' }}>
+                                  <OrigemCompactCell
+                                    sistemaOrigem={originSummary.sistemaOrigem}
+                                    autor={originSummary.autor}
+                                    dataHora={originSummary.dataHora}
+                                  />
+                                </td>
                                 <td>
-                                  {userRole !== 'Visualizador' ? (
-                                    <div className="row-actions">
-                                      <button className="iconbtn" onClick={() => handleOpenPortariaModal(originalIndex)}>Editar</button>
-                                      <button className="iconbtn" onClick={() => handleDeletePortaria(originalIndex)}>Excluir</button>
-                                    </div>
-                                  ) : (
-                                    <span className="micro muted">Somente leitura</span>
-                                  )}
+                                  <div style={{ marginBottom: '4px' }}>
+                                    <span className={`badge ${statusClass}`}>{status}</span>
+                                  </div>
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                    <span className={`badge ${record.secretarySigned ? 'green' : 'gray'}`}>
+                                      Assinatura {record.secretarySigned ? '✓' : '—'}
+                                    </span>
+                                    <span className={`badge ${record.extractPublished ? 'green' : 'gray'}`}>
+                                      Extrato {record.extractPublished ? '✓' : '—'}
+                                    </span>
+                                    <span className={`badge ${record.orderPublished ? 'green' : 'gray'}`}>
+                                      Portaria {record.orderPublished ? '✓' : '—'}
+                                    </span>
+                                  </div>
+                                </td>
+                                <td>
+                                  <div className="row-actions">
+                                    <button
+                                      type="button"
+                                      className="iconbtn"
+                                      onClick={() => setViewingPortaria(record)}
+                                    >
+                                      Visualizar
+                                    </button>
+                                    {userRole !== 'Visualizador' && (
+                                      <>
+                                        <button className="iconbtn" onClick={() => handleOpenPortariaModal(originalIndex)}>Editar</button>
+                                        <button className="iconbtn" onClick={() => handleDeletePortaria(originalIndex)}>Excluir</button>
+                                      </>
+                                    )}
+                                  </div>
                                 </td>
                               </tr>
                             );
                           })
                         ) : (
                             <tr>
-                              <td colSpan={6}>
+                              <td colSpan={5}>
                                 <div className="empty">
                                   <div className="empty-icon">▣</div>
                                   <b>Nenhum trâmite de Portaria</b>
@@ -3388,6 +3660,7 @@ export default function App() {
           {/* DOCUMENTOS (CATÁLOGO CENTRAL) */}
           {activeView === 'documentos' && (
             <DocumentosView
+              userRole={userRole}
               commonData={{
                 empreendedores: db.empreendedores,
                 barragens: db.barragens,
@@ -3941,6 +4214,7 @@ export default function App() {
           record={viewingRecord.record}
           index={viewingRecord.index}
           db={db}
+          userRole={userRole}
           canEdit={userRole === 'Administrador' || !viewingRecord.record.createdBy || viewingRecord.record.createdBy === currentAuthUser?.id}
           canSolicitarVistoria={canCreateSolicitacaoVistoriaRole(userRole)}
           onClose={() => setViewingRecord(null)}
@@ -4235,6 +4509,445 @@ export default function App() {
                 <button type="submit" className="btn green">Salvar trâmite</button>
               </div>
             </form>
+          </div>
+        );
+      })()}
+
+      {/* MODAL DE VISUALIZAÇÃO COMPLETA: USUÁRIO */}
+      {viewingUsuario && (() => {
+        const u = viewingUsuario;
+        const sit = u.situacao || 'Ativo';
+        const sitBadge = sit === 'Ativo' ? 'green' : sit === 'Pendente' ? 'amber' : sit === 'Recusado' ? 'red' : 'gray';
+        const createdActor = u.createdBy
+          ? resolveAuditActorDisplay(u.createdBy, { usuarios: db.usuarios, userRole })
+          : null;
+        const updatedActor = resolveAuditActorDisplay(u.updatedBy, {
+          usuarios: db.usuarios,
+          userRole,
+          fallback: TEXT_NAO_REGISTRADO
+        });
+        return (
+          <div
+            className="modal-back"
+            onClick={e => {
+              if (e.target === e.currentTarget) setViewingUsuario(null);
+            }}
+          >
+            <div className="modal" style={{ width: 'min(780px, 100%)' }}>
+              <div className="modal-head">
+                <div>
+                  <h3>{displayTextOrFallback(u.nome, TEXT_NAO_INFORMADO)}</h3>
+                  <span className="micro muted">
+                    ID: {displayTextOrFallback(u.id, TEXT_NAO_REGISTRADO)} · Matrícula: {displayTextOrFallback(u.matricula, TEXT_NAO_INFORMADO)}
+                  </span>
+                </div>
+                <button type="button" className="modal-close" onClick={() => setViewingUsuario(null)} aria-label="Fechar">
+                  ✕
+                </button>
+              </div>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <DetailSection
+                  title="Identificação Funcional e Permissões"
+                  tone="neutral"
+                  rightBadge={
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <span className={`badge ${u.papel === 'Administrador' ? 'blue' : 'gray'}`}>{displayTextOrFallback(u.papel, TEXT_NAO_INFORMADO)}</span>
+                      <span className={`badge ${sitBadge}`}>{sit}</span>
+                    </div>
+                  }
+                >
+                  <DetailFieldGrid>
+                    <DetailFieldItem label="ID do cadastro" value={displayTextOrFallback(u.id, TEXT_NAO_REGISTRADO)} mono />
+                    <DetailFieldItem label="ID de autenticação (auth_user_id)" value={displayTextOrFallback(u.authUserId, TEXT_NAO_REGISTRADO)} mono />
+                    <DetailFieldItem label="Nome completo" value={displayTextOrFallback(u.nome, TEXT_NAO_INFORMADO)} />
+                    <DetailFieldItem label="Matrícula funcional" value={displayTextOrFallback(u.matricula, TEXT_NAO_INFORMADO)} mono />
+                    <DetailFieldItem label="Login de acesso" value={displayTextOrFallback(u.login, TEXT_NAO_INFORMADO)} mono />
+                    <DetailFieldItem
+                      label="E-mail institucional"
+                      value={formatContactByPermission(u.email, userRole, 'email', TEXT_NAO_INFORMADO)}
+                    />
+                    <DetailFieldItem label="Perfil profissional" value={displayTextOrFallback(u.perfilProfissional, TEXT_NAO_INFORMADO)} />
+                    <DetailFieldItem label="Setor de lotação" value={displayTextOrFallback(u.setor, TEXT_NAO_INFORMADO)} />
+                    <DetailFieldItem label="Papel de acesso (RBAC)" value={displayTextOrFallback(u.papel, TEXT_NAO_INFORMADO)} />
+                    <DetailFieldItem label="Situação funcional" value={sit} />
+                    <DetailFieldItem
+                      label="Troca de senha obrigatória no próximo acesso"
+                      value={u.forcePasswordChange ? 'Sim' : 'Não'}
+                    />
+                    <DetailFieldItem label="Observações" value={displayTextOrFallback(u.observacoes, TEXT_NAO_INFORMADO)} fullWidth />
+                  </DetailFieldGrid>
+                </DetailSection>
+
+                <DetailSection
+                  title="Origem e Solicitação de Acesso"
+                  subtitle="Proveniência da conta ou solicitação inicial"
+                  tone="origin"
+                >
+                  <DetailFieldGrid>
+                    <DetailFieldItem
+                      label="Sistema / Fluxo de origem"
+                      value={u.createdBy ? 'Administra (Cadastro administrativo)' : 'Administra (Auto-cadastro / Solicitação de acesso)'}
+                    />
+                    <DetailFieldItem
+                      label="Criado / solicitado por"
+                      value={
+                        createdActor
+                          ? createdActor.displayName
+                          : 'Auto-cadastro / Solicitante não autenticado na criação'
+                      }
+                      subvalue={createdActor?.roleOrProfile}
+                    />
+                    <DetailFieldItem
+                      label="Data e hora da criação / solicitação"
+                      value={formatDateTimePtBr(u.createdAt, TEXT_NAO_REGISTRADO)}
+                      tabularNums
+                    />
+                  </DetailFieldGrid>
+                </DetailSection>
+
+                <DetailSection
+                  title="Aprovação, Recusa e Manutenção no Administra"
+                  subtitle="Alterações administrativas e lacunas de histórico persistido"
+                  tone="admin"
+                >
+                  <DetailFieldGrid>
+                    <DetailFieldItem label="Aprovado ou recusado por" value={TEXT_NAO_REGISTRADO} />
+                    <DetailFieldItem label="Data e hora da aprovação / recusa" value={TEXT_NAO_REGISTRADO} />
+                    <DetailFieldItem
+                      label="Último editor registrado (updated_by)"
+                      value={updatedActor.displayName}
+                      subvalue={updatedActor.roleOrProfile}
+                    />
+                    <DetailFieldItem
+                      label="Data e hora da última atualização"
+                      value={formatDateTimePtBr(u.updatedAt, TEXT_NAO_REGISTRADO)}
+                      tabularNums
+                    />
+                  </DetailFieldGrid>
+                </DetailSection>
+              </div>
+              <div className="modal-foot">
+                <button type="button" className="btn light" onClick={() => setViewingUsuario(null)}>Fechar</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* MODAL DE VISUALIZAÇÃO COMPLETA: PRODUTIVIDADE */}
+      {viewingProdutividade && (() => {
+        const rec = viewingProdutividade;
+        const surhDef = rec.productCode ? SURH_PRODUCTS.find(p => p.code === rec.productCode) : undefined;
+        const prodOrigin = resolveMasterRecordOriginSummary(rec, {
+          usuarios: db.usuarios,
+          userRole,
+          explicitOriginSystem:
+            rec.sourceType === 'system'
+              ? rec.sourceName || 'Sistema integrado'
+              : 'Administra (Lançamento manual)',
+          explicitAuthor: rec.createdBy || rec.serverName
+        });
+        const updatedActor = resolveAuditActorDisplay(rec.updatedBy, {
+          usuarios: db.usuarios,
+          userRole,
+          fallback: TEXT_NAO_REGISTRADO
+        });
+        const kindLabel =
+          rec.kind === 'extra'
+            ? 'Atividade extra de gestão — art. 8º'
+            : rec.kind === 'unscored'
+            ? 'Atividade realizada sem pontuação'
+            : 'Produto pontuável — Anexo I SURH';
+
+        return (
+          <div
+            className="modal-back"
+            onClick={e => {
+              if (e.target === e.currentTarget) setViewingProdutividade(null);
+            }}
+          >
+            <div className="modal" style={{ width: 'min(800px, 100%)' }}>
+              <div className="modal-head">
+                <div>
+                  <h3>{displayTextOrFallback(rec.productTitle || rec.unscoredType, 'Lançamento de Produtividade')}</h3>
+                  <span className="micro muted">
+                    ID: {displayTextOrFallback(rec.id, TEXT_NAO_REGISTRADO)} · {kindLabel}
+                  </span>
+                </div>
+                <button type="button" className="modal-close" onClick={() => setViewingProdutividade(null)} aria-label="Fechar">
+                  ✕
+                </button>
+              </div>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <DetailSection
+                  title="Identificação e Dados da Atividade / Produto"
+                  tone="neutral"
+                  rightBadge={<span className="badge blue">{getProductivityPoints(rec)} ponto(s) contabilizado(s)</span>}
+                >
+                  <DetailFieldGrid>
+                    <DetailFieldItem label="ID do lançamento" value={displayTextOrFallback(rec.id, TEXT_NAO_REGISTRADO)} mono />
+                    <DetailFieldItem label="Tipo de lançamento" value={kindLabel} />
+                    <DetailFieldItem label="Data de realização" value={formatDatePtBr(rec.date, TEXT_NAO_INFORMADO)} tabularNums />
+                    <DetailFieldItem label="Servidor responsável" value={displayTextOrFallback(rec.serverName, TEXT_NAO_INFORMADO)} />
+                    <DetailFieldItem label="Unidade / setor" value={displayTextOrFallback(rec.unit, TEXT_NAO_INFORMADO)} />
+                    <DetailFieldItem
+                      label="Código do produto SURH"
+                      value={rec.kind === 'scored' ? displayTextOrFallback(rec.productCode, TEXT_NAO_INFORMADO) : TEXT_NAO_SE_APLICA}
+                      mono
+                    />
+                    <DetailFieldItem
+                      label="Título do produto SURH"
+                      value={rec.kind === 'scored' ? displayTextOrFallback(rec.productTitle, TEXT_NAO_INFORMADO) : TEXT_NAO_SE_APLICA}
+                      fullWidth
+                    />
+                    <DetailFieldItem
+                      label="Nível / Pontuação unitária / Quantidade"
+                      value={
+                        rec.kind === 'scored'
+                          ? `Nível ${surhDef?.level ?? TEXT_NAO_INFORMADO} · ${rec.unitPoints ?? TEXT_NAO_INFORMADO} pt/un · Qtd: ${rec.quantity ?? 1}`
+                          : TEXT_NAO_SE_APLICA
+                      }
+                    />
+                    <DetailFieldItem
+                      label="Atividade sem pontuação (tipo / descrição)"
+                      value={
+                        rec.kind === 'unscored'
+                          ? `${displayTextOrFallback(rec.unscoredType, TEXT_NAO_INFORMADO)}${rec.unscoredDescription ? ` — ${rec.unscoredDescription}` : ''}`
+                          : TEXT_NAO_SE_APLICA
+                      }
+                    />
+                    <DetailFieldItem
+                      label="Pontos solicitados / aprovados (extra)"
+                      value={
+                        rec.kind === 'extra'
+                          ? `Solicitado: ${rec.requestedPoints ?? TEXT_NAO_INFORMADO} · Aprovado: ${rec.approvedPoints ?? TEXT_NAO_REGISTRADO}`
+                          : TEXT_NAO_SE_APLICA
+                      }
+                    />
+                    <DetailFieldItem
+                      label="Ordem de serviço / Aprovação prévia (extra)"
+                      value={
+                        rec.kind === 'extra'
+                          ? `OS: ${displayTextOrFallback(rec.extraOrder, TEXT_NAO_INFORMADO)} · Aprovação: ${displayTextOrFallback(rec.extraApproval, TEXT_NAO_INFORMADO)}`
+                          : TEXT_NAO_SE_APLICA
+                      }
+                    />
+                    <DetailFieldItem label="Processo de referência" value={displayTextOrFallback(rec.processRef, TEXT_NAO_INFORMADO)} mono />
+                    <DetailFieldItem label="Documento de referência" value={displayTextOrFallback(rec.documentRef, TEXT_NAO_INFORMADO)} mono />
+                    <DetailFieldItem label="Descrição da atividade" value={displayTextOrFallback(rec.description, TEXT_NAO_INFORMADO)} fullWidth />
+                    <DetailFieldItem label="Observações" value={displayTextOrFallback(rec.notes, TEXT_NAO_INFORMADO)} fullWidth />
+                  </DetailFieldGrid>
+                </DetailSection>
+
+                <DetailSection
+                  title="Lançamento e Origem"
+                  subtitle="Fonte declarada e registro inicial de autoria"
+                  tone="origin"
+                >
+                  <DetailFieldGrid>
+                    <DetailFieldItem
+                      label="Tipo de origem"
+                      value={rec.sourceType === 'system' ? 'Sistema integrado (informado)' : 'Lançamento manual no Administra'}
+                    />
+                    <DetailFieldItem
+                      label="Sistema / Fonte informada"
+                      value={formatSystemLabel(rec.sourceName || (rec.sourceType === 'manual' ? 'administra' : ''))}
+                    />
+                    <DetailFieldItem
+                      label="Registrado por"
+                      value={prodOrigin.autor}
+                      subvalue={prodOrigin.autorPerfil}
+                    />
+                    <DetailFieldItem
+                      label="Data e hora do registro"
+                      value={prodOrigin.dataHora}
+                      tabularNums
+                    />
+                  </DetailFieldGrid>
+                </DetailSection>
+
+                <DetailSection
+                  title="Validação e Planilha Oficial no Administra"
+                  subtitle="Decisão da coordenação e controle de consolidação"
+                  tone="admin"
+                >
+                  <DetailFieldGrid>
+                    <DetailFieldItem
+                      label="Situação da validação (atividade extra)"
+                      value={rec.kind === 'extra' ? displayTextOrFallback(rec.extraStatus, 'Pendente') : TEXT_NAO_SE_APLICA}
+                    />
+                    <DetailFieldItem
+                      label="Coordenador / Validador"
+                      value={rec.kind === 'extra' ? displayTextOrFallback(rec.coordinator, TEXT_NAO_REGISTRADO) : TEXT_NAO_SE_APLICA}
+                    />
+                    <DetailFieldItem
+                      label="Data e hora da validação"
+                      value={rec.kind === 'extra' ? formatDateTimePtBr(rec.reviewedAt, TEXT_NAO_REGISTRADO) : TEXT_NAO_SE_APLICA}
+                      tabularNums
+                    />
+                    <DetailFieldItem
+                      label="Marcado na planilha oficial"
+                      value={rec.inOfficialSheet ? 'Sim (Inserido)' : 'Não (Pendente)'}
+                    />
+                    <DetailFieldItem
+                      label="Data e hora da marcação na planilha"
+                      value={formatDateTimePtBr(rec.officialSheetAt, TEXT_NAO_REGISTRADO)}
+                      tabularNums
+                    />
+                    <DetailFieldItem
+                      label="Responsável pela marcação na planilha"
+                      value={TEXT_NAO_REGISTRADO}
+                    />
+                    <DetailFieldItem
+                      label="Último editor registrado (updated_by)"
+                      value={updatedActor.displayName}
+                      subvalue={updatedActor.roleOrProfile}
+                    />
+                    <DetailFieldItem
+                      label="Última atualização"
+                      value={formatDateTimePtBr(rec.updatedAt, TEXT_NAO_REGISTRADO)}
+                      tabularNums
+                    />
+                  </DetailFieldGrid>
+                </DetailSection>
+              </div>
+              <div className="modal-foot">
+                <button type="button" className="btn light" onClick={() => setViewingProdutividade(null)}>Fechar</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* MODAL DE VISUALIZAÇÃO COMPLETA: PORTARIA */}
+      {viewingPortaria && (() => {
+        const rec = viewingPortaria;
+        const complete = Boolean(rec.secretarySigned && rec.extractPublished && rec.orderPublished);
+        const status = rec.draft ? 'Rascunho' : complete ? 'Concluído' : 'Pendente';
+        const statusClass = rec.draft ? 'gray' : complete ? 'green' : 'amber';
+        const procNorm = String(rec.processNumber || '').trim().toLowerCase();
+        const matchedDam = procNorm
+          ? (db.barragens || []).find(
+              (b: any) => String(b?.processo || '').trim().toLowerCase() === procNorm
+            )
+          : undefined;
+        const matchedEmpInfo = matchedDam
+          ? resolveDamEntrepreneur(matchedDam.empreendedorId || matchedDam.empreendedor, db.empreendedores)
+          : null;
+        const matchedEmpRecord = matchedEmpInfo?.id
+          ? (db.empreendedores || []).find((e: any) => String(e.id) === String(matchedEmpInfo.id))
+          : undefined;
+        const originSummary = resolveMasterRecordOriginSummary(rec, {
+          usuarios: db.usuarios,
+          userRole
+        });
+        const updatedActor = resolveAuditActorDisplay(rec.updatedBy, {
+          usuarios: db.usuarios,
+          userRole,
+          fallback: TEXT_NAO_REGISTRADO
+        });
+
+        return (
+          <div
+            className="modal-back"
+            onClick={e => {
+              if (e.target === e.currentTarget) setViewingPortaria(null);
+            }}
+          >
+            <div className="modal" style={{ width: 'min(780px, 100%)' }}>
+              <div className="modal-head">
+                <div>
+                  <h3>Portaria {displayTextOrFallback(rec.orderNumber, TEXT_NAO_INFORMADO)}</h3>
+                  <span className="micro muted">
+                    ID: {displayTextOrFallback(rec.id, TEXT_NAO_REGISTRADO)} · Processo: {displayTextOrFallback(rec.processNumber, TEXT_NAO_INFORMADO)}
+                  </span>
+                </div>
+                <button type="button" className="modal-close" onClick={() => setViewingPortaria(null)} aria-label="Fechar">
+                  ✕
+                </button>
+              </div>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <DetailSection
+                  title="Identificação e Vínculos da Portaria"
+                  tone="neutral"
+                  rightBadge={<span className={`badge ${statusClass}`}>{status}</span>}
+                >
+                  <DetailFieldGrid>
+                    <DetailFieldItem label="ID do registro" value={displayTextOrFallback(rec.id, TEXT_NAO_REGISTRADO)} mono />
+                    <DetailFieldItem label="Número do processo" value={displayTextOrFallback(rec.processNumber, TEXT_NAO_INFORMADO)} mono />
+                    <DetailFieldItem label="Número da Portaria" value={displayTextOrFallback(rec.orderNumber, TEXT_NAO_INFORMADO)} mono />
+                    <DetailFieldItem label="Data de envio" value={formatDatePtBr(rec.sentDate, TEXT_NAO_INFORMADO)} tabularNums />
+                    <DetailFieldItem label="Data de finalização" value={formatDatePtBr(rec.finalDate, TEXT_NAO_INFORMADO)} tabularNums />
+                    <DetailFieldItem label="Rascunho" value={rec.draft ? 'Sim (Rascunho)' : 'Não (Trâmite oficial)'} />
+                    <DetailFieldItem
+                      label="Barragem / Empreendimento correspondente (por processo)"
+                      value={
+                        matchedDam
+                          ? `${displayTextOrFallback(matchedDam.empreendimento || matchedDam.nome)} (${displayTextOrFallback(matchedDam.nome)})`
+                          : 'Sem correspondência cadastral por número de processo'
+                      }
+                      subvalue={
+                        matchedDam
+                          ? `CAR: ${displayTextOrFallback(matchedDam.car)} · Município: ${displayTextOrFallback(matchedDam.municipio)}`
+                          : undefined
+                      }
+                    />
+                    <DetailFieldItem
+                      label="Empreendedor correspondente"
+                      value={matchedEmpInfo ? matchedEmpInfo.displayName : TEXT_NAO_INFORMADO}
+                      subvalue={
+                        matchedEmpRecord
+                          ? `CPF/CNPJ: ${formatDocumentByPermission(matchedEmpRecord.cpfCnpj, userRole, TEXT_NAO_INFORMADO)}`
+                          : undefined
+                      }
+                    />
+                    <DetailFieldItem label="Observações internas" value={displayTextOrFallback(rec.notes, TEXT_NAO_INFORMADO)} fullWidth />
+                  </DetailFieldGrid>
+                </DetailSection>
+
+                <DetailSection
+                  title="Origem e Envio"
+                  subtitle="Registro de autoria inicial e inclusão no sistema"
+                  tone="origin"
+                >
+                  <DetailFieldGrid>
+                    <DetailFieldItem label="Sistema de origem" value={originSummary.sistemaOrigem} />
+                    <DetailFieldItem
+                      label="Registrado por"
+                      value={originSummary.autor}
+                      subvalue={originSummary.autorPerfil}
+                    />
+                    <DetailFieldItem label="Data e hora de criação" value={originSummary.dataHora} tabularNums />
+                  </DetailFieldGrid>
+                </DetailSection>
+
+                <DetailSection
+                  title="Tramitação e Etapas no Administra"
+                  subtitle="Controle de assinatura, publicações e última manutenção"
+                  tone="admin"
+                >
+                  <DetailFieldGrid>
+                    <DetailFieldItem label="Assinatura da Secretaria" value={rec.secretarySigned ? 'Assinada' : 'Pendente'} />
+                    <DetailFieldItem label="Extrato publicado" value={rec.extractPublished ? 'Publicado' : 'Pendente'} />
+                    <DetailFieldItem label="Portaria publicada" value={rec.orderPublished ? 'Publicada' : 'Pendente'} />
+                    <DetailFieldItem label="Autor e data/hora por etapa individual" value={TEXT_NAO_REGISTRADO} />
+                    <DetailFieldItem
+                      label="Último editor registrado (updated_by)"
+                      value={updatedActor.displayName}
+                      subvalue={updatedActor.roleOrProfile}
+                    />
+                    <DetailFieldItem
+                      label="Última atualização"
+                      value={formatDateTimePtBr(rec.updatedAt, TEXT_NAO_REGISTRADO)}
+                      tabularNums
+                    />
+                  </DetailFieldGrid>
+                </DetailSection>
+              </div>
+              <div className="modal-foot">
+                <button type="button" className="btn light" onClick={() => setViewingPortaria(null)}>Fechar</button>
+              </div>
+            </div>
           </div>
         );
       })()}
