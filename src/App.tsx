@@ -62,6 +62,7 @@ import {
 import { PendenciasView } from './components/PendenciasView';
 import { SolicitacoesVistoriaView } from './components/SolicitacoesVistoriaView';
 import { IntegracaoPoliticaClassificaPanel } from './components/IntegracaoPoliticaClassificaPanel';
+import { SolicitacoesS2sAdminPanel } from './components/SolicitacoesS2sAdminPanel';
 import { canManageS2sPoliticasClient } from './services/s2sPoliticasAdminService';
 import {
   SolicitacaoCreatePreFillDraft,
@@ -4028,6 +4029,18 @@ export default function App() {
 
               {/* POLÍTICA S2S · CLASSIFICA (SOMENTE ADMINISTRADOR ATIVO) */}
               <IntegracaoPoliticaClassificaPanel
+                canManage={canManageS2sPoliticasClient({
+                  hasValidAuthenticatedAccess,
+                  userRole,
+                  situacao: currentUserProfile?.situacao,
+                  forcePasswordChange: currentUserProfile?.forcePasswordChange
+                })}
+                supabaseConfigured={isSupabaseConfigured()}
+                onNotify={showToast}
+              />
+
+              {/* FILA DE SOLICITAÇÕES S2S (ALTERAÇÃO E INATIVAÇÃO CONTROLADA) */}
+              <SolicitacoesS2sAdminPanel
                 canManage={canManageS2sPoliticasClient({
                   hasValidAuthenticatedAccess,
                   userRole,

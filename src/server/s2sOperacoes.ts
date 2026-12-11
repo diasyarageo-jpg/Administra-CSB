@@ -6,7 +6,15 @@ import {
   JsonBodyReaderError,
   type StreamReadableLike
 } from './jsonBodyReader.js';
-import { sendV2Json, sendV2Unavailable, type VercelLikeResponse } from './apiV2Catalog.js';
+import {
+  maskCpfCnpjStrict,
+  maskEmailStrict,
+  maskTelefoneStrict,
+  sanitizeDisplayText,
+  sendV2Json,
+  sendV2Unavailable,
+  type VercelLikeResponse
+} from './apiV2Catalog.js';
 import {
   authenticateS2sRequest,
   parseStrictUtf8JsonObject,
@@ -20,6 +28,7 @@ import {
 } from './semaAudit.js';
 
 export const S2S_OPERACOES_WRITE_SCOPE = 'operacoes:write' as const;
+export const S2S_SOLICITACOES_READ_SCOPE = 'solicitacoes:read' as const;
 export const S2S_OPERACOES_MAX_BODY_BYTES = 64 * 1024;
 export const ADMIN_JSON_MAX_BODY_BYTES = 64 * 1024;
 
@@ -32,8 +41,13 @@ export type S2sOperacaoNome =
   | 'cadastrar_rt'
   | 'propor_alteracao_empreendedor'
   | 'propor_alteracao_empreendimento'
+  | 'propor_alteracao_empreendimento_vinculado'
   | 'propor_alteracao_barragem'
   | 'propor_alteracao_rt'
+  | 'propor_exclusao_empreendedor'
+  | 'propor_exclusao_empreendimento'
+  | 'propor_exclusao_barragem'
+  | 'propor_exclusao_rt'
   | 'registrar_documento'
   | 'cancelar_solicitacao_pendente'
   | 'desativar_cadastro'
@@ -41,7 +55,7 @@ export type S2sOperacaoNome =
   | 'transferir_titularidade'
   | 'reverter_ato';
 
-export type S2sEntidadeTipo = 'empreendedor' | 'barragem' | 'rt';
+export type S2sEntidadeTipo = 'empreendedor' | 'empreendimento' | 'barragem' | 'rt';
 
 export interface S2sOperationSpec {
   operacao: S2sOperacaoNome;
@@ -56,20 +70,17 @@ export interface S2sOperationSpec {
  * Allowlist tipada de operações S2S.
  *
  * LACUNAS DE CONTRATO IDENTIFICADAS NO REPOSITÓRIO (bloqueadas por padrão):
- * 1. `cadastrar_empreendimento` e `propor_alteracao_empreendimento`:
+ * 1. `cadastrar_empreendimento` e `propor_alteracao_empreendimento` (legado):
  *    Não há migration/DDL para tabela `public.empreendimentos` neste repositório;
- *    o esquema versionado usa o array JSONB `empreendedores.empreendimentos` e o
- *    campo textual `barragens.empreendimento`. Sem tabela e FK oficiais definidas,
- *    a operação permanece bloqueada sem inventar schema.
+ *    empreendimentos são persistidos em `empreendedores.empreendimentos` (JSONB).
+ *    Para alteração/inativação controlada do item vinculado ao empreendedor, utilize
+ *    `propor_alteracao_empreendimento_vinculado` e `propor_exclusao_empreendimento`
+ *    informando `entidadePaiId` (empreendedor_id) + `registroId`.
  * 2. `registrar_documento`:
- *    Embora `src/services/documentosService.ts` e o trigger condicional de
- *    `20261116_historico_alteracoes_e_integracao_externa.sql` mencionem
- *    `public.documentos_catalogo`, não existe `CREATE TABLE` nem constraint
- *    única `(origem_sistema, origem_documento_id)` nas migrations do repositório
- *    para garantir contrato e idempotência no banco. Permanece bloqueada até
- *    migration dedicada do catálogo de documentos.
+ *    Permanece bloqueada até migration dedicada do catálogo de documentos.
  * 3. `desativar_cadastro`, `cancelar_ato_aplicado`, `transferir_titularidade`,
- *    `reverter_ato`: bloqueadas nesta etapa por decisão arquitetural.
+ *    `reverter_ato`: bloqueadas nesta etapa; pedidos de inativação controlada
+ *    devem usar `propor_exclusao_*` em modo obrigatório `proposta_aprovacao`.
  */
 export const S2S_OPERATIONS_REGISTRY: Record<S2sOperacaoNome, S2sOperationSpec> = {
   cadastrar_empreendedor: {
@@ -114,6 +125,13 @@ export const S2S_OPERATIONS_REGISTRY: Record<S2sOperacaoNome, S2sOperationSpec> 
     blockedReason:
       'Operação bloqueada: tabela public.empreendimentos e contrato de vínculo não possuem migration definida neste repositório.'
   },
+  propor_alteracao_empreendimento_vinculado: {
+    operacao: 'propor_alteracao_empreendimento_vinculado',
+    status: 'liberada',
+    requiredMode: 'proposta_aprovacao',
+    entidadeTipo: 'empreendimento',
+    tabelaNome: 'empreendedores'
+  },
   propor_alteracao_barragem: {
     operacao: 'propor_alteracao_barragem',
     status: 'liberada',
@@ -123,6 +141,34 @@ export const S2S_OPERATIONS_REGISTRY: Record<S2sOperacaoNome, S2sOperationSpec> 
   },
   propor_alteracao_rt: {
     operacao: 'propor_alteracao_rt',
+    status: 'liberada',
+    requiredMode: 'proposta_aprovacao',
+    entidadeTipo: 'rt',
+    tabelaNome: 'rts'
+  },
+  propor_exclusao_empreendedor: {
+    operacao: 'propor_exclusao_empreendedor',
+    status: 'liberada',
+    requiredMode: 'proposta_aprovacao',
+    entidadeTipo: 'empreendedor',
+    tabelaNome: 'empreendedores'
+  },
+  propor_exclusao_empreendimento: {
+    operacao: 'propor_exclusao_empreendimento',
+    status: 'liberada',
+    requiredMode: 'proposta_aprovacao',
+    entidadeTipo: 'empreendimento',
+    tabelaNome: 'empreendedores'
+  },
+  propor_exclusao_barragem: {
+    operacao: 'propor_exclusao_barragem',
+    status: 'liberada',
+    requiredMode: 'proposta_aprovacao',
+    entidadeTipo: 'barragem',
+    tabelaNome: 'barragens'
+  },
+  propor_exclusao_rt: {
+    operacao: 'propor_exclusao_rt',
     status: 'liberada',
     requiredMode: 'proposta_aprovacao',
     entidadeTipo: 'rt',
@@ -144,7 +190,7 @@ export const S2S_OPERATIONS_REGISTRY: Record<S2sOperacaoNome, S2sOperationSpec> 
     operacao: 'desativar_cadastro',
     status: 'bloqueada_etapa',
     requiredMode: null,
-    blockedReason: 'Desativação cadastral via S2S bloqueada nesta etapa.'
+    blockedReason: 'Desativação cadastral direta via S2S bloqueada nesta etapa.'
   },
   cancelar_ato_aplicado: {
     operacao: 'cancelar_ato_aplicado',
@@ -197,7 +243,13 @@ const FORBIDDEN_TOP_LEVEL_KEYS = new Set([
   'situacaoAprovacao',
   'situacao_aprovacao',
   'analisadoPor',
-  'analisado_por'
+  'analisado_por',
+  'semVinculos',
+  'sem_vinculos',
+  'ignorarVinculos',
+  'ignorar_vinculos',
+  'forcarExclusao',
+  'forcar_exclusao'
 ]);
 
 const FORBIDDEN_ENTITY_DATA_KEYS = new Set([
@@ -224,6 +276,7 @@ const ALLOWED_TOP_LEVEL_KEYS = new Set([
   'idempotencyKey',
   'autorOrigem',
   'registroId',
+  'entidadePaiId',
   'solicitacaoId',
   'justificativa',
   'motivo',
@@ -243,6 +296,18 @@ const EMPREENDEDOR_ALLOWED_FIELDS = new Set([
   'municipio',
   'municipio_ibge',
   'observacoes'
+]);
+
+const EMPREENDIMENTO_ALLOWED_FIELDS = new Set([
+  'nome',
+  'tipo',
+  'car',
+  'uf',
+  'municipio',
+  'municipio_ibge',
+  'municipioIbge',
+  'barragem_id',
+  'barragemId'
 ]);
 
 const BARRAGEM_ALLOWED_FIELDS = new Set([
@@ -402,6 +467,8 @@ function validateEntityFields(
   const allowedSet =
     entidadeTipo === 'empreendedor'
       ? EMPREENDEDOR_ALLOWED_FIELDS
+      : entidadeTipo === 'empreendimento'
+      ? EMPREENDIMENTO_ALLOWED_FIELDS
       : entidadeTipo === 'barragem'
       ? BARRAGEM_ALLOWED_FIELDS
       : RT_ALLOWED_FIELDS;
@@ -506,6 +573,64 @@ function validateEntityFields(
       out.telefone = tel.value;
     }
 
+    return { ok: true, dados: out };
+  }
+
+  if (entidadeTipo === 'empreendimento') {
+    if (input.nome !== undefined) {
+      const nome = sanitizeCleanString(input.nome, { minLen: 2, maxLen: 200, fieldName: 'dados.nome' });
+      if (nome.ok === false) return nome;
+      out.nome = nome.value;
+    }
+
+    for (const optText of ['tipo', 'car', 'municipio'] as const) {
+      if (input[optText] !== undefined && input[optText] !== null) {
+        const res = sanitizeCleanString(input[optText], {
+          minLen: 1,
+          maxLen: 200,
+          fieldName: `dados.${optText}`
+        });
+        if (res.ok === false) return res;
+        out[optText] = res.value;
+      }
+    }
+
+    const rawIbge = input.municipioIbge ?? input.municipio_ibge;
+    if (rawIbge !== undefined && rawIbge !== null) {
+      const res = sanitizeCleanString(rawIbge, {
+        minLen: 2,
+        maxLen: 30,
+        fieldName: 'dados.municipioIbge'
+      });
+      if (res.ok === false) return res;
+      out.municipioIbge = res.value;
+    }
+
+    if (input.uf !== undefined && input.uf !== null) {
+      const uf = sanitizeCleanString(input.uf, { minLen: 2, maxLen: 2, fieldName: 'dados.uf' });
+      if (uf.ok === false) return uf;
+      const upperUf = uf.value.toUpperCase();
+      if (!UF_REGEX.test(upperUf)) return { ok: false, error: 'Campo "dados.uf" inválido.' };
+      out.uf = upperUf;
+    }
+
+    const rawBarId = input.barragemId ?? input.barragem_id;
+    if (rawBarId !== undefined && rawBarId !== null) {
+      const res = sanitizeCleanString(rawBarId, {
+        minLen: 2,
+        maxLen: 120,
+        fieldName: 'dados.barragemId'
+      });
+      if (res.ok === false) return res;
+      if (!SAFE_ID_REGEX.test(res.value)) {
+        return { ok: false, error: 'Campo "dados.barragemId" inválido.' };
+      }
+      out.barragemId = res.value;
+    }
+
+    if (Object.keys(out).length === 0) {
+      return { ok: false, error: 'Nenhum campo válido proposto para alteração do empreendimento.' };
+    }
     return { ok: true, dados: out };
   }
 
@@ -713,13 +838,76 @@ function sendOperacaoRejection(
   res: VercelLikeResponse,
   httpStatus: number,
   code: string,
-  error: string
+  error: string,
+  extra?: Record<string, any>
 ): void {
   sendV2Json(res, httpStatus, {
     success: false,
     code,
-    error: scrubSensitiveTextForServerLog(error)
+    error: scrubSensitiveTextForServerLog(error),
+    ...(extra || {})
   });
+}
+
+function sanitizeBlockingLinksSummary(raw: any): Record<string, any> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const linksRaw = Array.isArray(raw.links) ? raw.links : [];
+  const links = linksRaw
+    .filter((entry: any) => entry && typeof entry === 'object')
+    .map((entry: any) => ({
+      tipo: String(entry.tipo || 'vinculo'),
+      tabela: String(entry.tabela || ''),
+      quantidade: Number(entry.quantidade || 0),
+      ids: Array.isArray(entry.ids)
+        ? entry.ids.map((v: any) => scrubSensitiveTextForServerLog(String(v || ''))).slice(0, 50)
+        : []
+    }));
+  return {
+    hasBlockingLinks: Boolean(raw.has_blocking_links ?? raw.hasBlockingLinks ?? links.length > 0),
+    totalLinks: Number(raw.total_links ?? raw.totalLinks ?? 0),
+    links
+  };
+}
+
+function sanitizePayloadValuesForView(
+  raw: unknown,
+  opts?: { maskPii?: boolean }
+): Record<string, any> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const maskPii = opts?.maskPii !== false;
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, any>)) {
+    if (v === undefined) continue;
+    if (k === 'created_at' || k === 'createdAt' || k === 'created_by' || k === 'createdBy' || k === 'updated_by' || k === 'updatedBy' || k === 'empreendimentos') {
+      continue;
+    }
+    if (v === null) {
+      out[k] = null;
+      continue;
+    }
+    if (k === 'cpf_cnpj' || k === 'cpf') {
+      out[k] = maskPii ? maskCpfCnpjStrict(v) : String(v);
+      continue;
+    }
+    if (k === 'email') {
+      out[k] = maskPii ? maskEmailStrict(v) : String(v);
+      continue;
+    }
+    if (k === 'telefone') {
+      out[k] = maskPii ? maskTelefoneStrict(v) : String(v);
+      continue;
+    }
+    if (typeof v === 'string') {
+      out[k] = maskPii
+        ? sanitizeDisplayText(v) ?? ''
+        : scrubSensitiveTextForServerLog(v);
+      continue;
+    }
+    if (typeof v === 'number' || typeof v === 'boolean') {
+      out[k] = v;
+    }
+  }
+  return out;
 }
 
 function evaluatePolicyRestrictions(
@@ -830,7 +1018,7 @@ export async function handleS2sOperacoesRequest(
     return;
   }
 
-  // Rejeita tentativa de forjar modo, papel, aprovação ou sistema no payload
+  // Rejeita tentativa de forjar modo, papel, aprovação, bypass de vínculos ou sistema no payload
   for (const key of Object.keys(body)) {
     if (FORBIDDEN_TOP_LEVEL_KEYS.has(key)) {
       await recordRejectedS2sAuditBestEffort(supabaseAdmin, {
@@ -878,6 +1066,17 @@ export async function handleS2sOperacoesRequest(
     }
   }
 
+  // Exigir x-consumer-user-id assinado na requisição
+  if (!context.consumer.consumerUserId) {
+    sendOperacaoRejection(
+      res,
+      401,
+      'ACTOR_REQUIRED',
+      'Cabeçalho assinado x-consumer-user-id é obrigatório para operações S2S.'
+    );
+    return;
+  }
+
   // Validar idempotencyKey (header e/ou body)
   const headerIdem = getHeaderSingle(req.headers, 'x-idempotency-key');
   const bodyIdem = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : null;
@@ -918,7 +1117,7 @@ export async function handleS2sOperacoesRequest(
     return;
   }
 
-  // Validar autor de origem
+  // Validar autor de origem e derivar da identidade autenticada
   const rawAutor = body.autorOrigem;
   if (!rawAutor || typeof rawAutor !== 'object' || Array.isArray(rawAutor)) {
     await recordRejectedS2sAuditBestEffort(supabaseAdmin, {
@@ -942,8 +1141,7 @@ export async function handleS2sOperacoesRequest(
     );
     return;
   }
-  const autorKeys = Object.keys(rawAutor);
-  for (const k of autorKeys) {
+  for (const k of Object.keys(rawAutor)) {
     if (k !== 'usuario' && k !== 'matricula') {
       sendOperacaoRejection(
         res,
@@ -955,9 +1153,9 @@ export async function handleS2sOperacoesRequest(
     }
   }
 
-  const usuarioOrigem =
+  const bodyUsuarioOrigem =
     typeof rawAutor.usuario === 'string' ? rawAutor.usuario.trim() : '';
-  if (!SAFE_ACTOR_REGEX.test(usuarioOrigem)) {
+  if (!SAFE_ACTOR_REGEX.test(bodyUsuarioOrigem)) {
     sendOperacaoRejection(
       res,
       400,
@@ -967,10 +1165,7 @@ export async function handleS2sOperacoesRequest(
     return;
   }
 
-  if (
-    context.consumer.consumerUserId &&
-    context.consumer.consumerUserId.toLowerCase() !== usuarioOrigem.toLowerCase()
-  ) {
+  if (context.consumer.consumerUserId.toLowerCase() !== bodyUsuarioOrigem.toLowerCase()) {
     sendOperacaoRejection(
       res,
       400,
@@ -980,6 +1175,9 @@ export async function handleS2sOperacoesRequest(
     return;
   }
 
+  // Identidade oficial do solicitante derivada exclusivamente do cabeçalho S2S autenticado
+  const usuarioOrigem = context.consumer.consumerUserId;
+
   let matriculaOrigem: string | null = null;
   if (rawAutor.matricula !== undefined && rawAutor.matricula !== null) {
     const mat = typeof rawAutor.matricula === 'string' ? rawAutor.matricula.trim() : '';
@@ -987,6 +1185,7 @@ export async function handleS2sOperacoesRequest(
       sendOperacaoRejection(res, 400, 'INVALID_PAYLOAD', 'Campo "autorOrigem.matricula" inválido.');
       return;
     }
+    // Preservada estritamente como texto (preserva zeros à esquerda)
     matriculaOrigem = mat;
   }
 
@@ -1099,7 +1298,7 @@ export async function handleS2sOperacoesRequest(
   if (politica.modo !== spec.requiredMode) {
     const msg =
       spec.requiredMode === 'proposta_aprovacao'
-        ? 'Alteração direta proibida: operação exige política no modo proposta_aprovacao.'
+        ? 'Alteração ou exclusão direta proibida: operação exige política no modo proposta_aprovacao.'
         : 'Modo da política incompatível com a operação solicitada.';
     await recordRejectedS2sAuditBestEffort(supabaseAdmin, {
       sistema: context.sistema,
@@ -1120,7 +1319,7 @@ export async function handleS2sOperacoesRequest(
     return;
   }
 
-  // Validar payload específico da operação
+  // 1. CADASTRO NOVO (EXECUÇÃO DIRETA APENAS SE INEXISTENTE)
   if (
     spec.operacao === 'cadastrar_empreendedor' ||
     spec.operacao === 'cadastrar_barragem' ||
@@ -1281,8 +1480,10 @@ export async function handleS2sOperacoesRequest(
     }
   }
 
+  // 2. PROPOSTAS DE ALTERAÇÃO (INCLUI EMPREENDIMENTO VINCULADO)
   if (
     spec.operacao === 'propor_alteracao_empreendedor' ||
+    spec.operacao === 'propor_alteracao_empreendimento_vinculado' ||
     spec.operacao === 'propor_alteracao_barragem' ||
     spec.operacao === 'propor_alteracao_rt'
   ) {
@@ -1299,6 +1500,25 @@ export async function handleS2sOperacoesRequest(
         'Campo "registroId" válido é obrigatório para propor alteração.'
       );
       return;
+    }
+
+    let entidadePaiId: string | null = null;
+    if (spec.operacao === 'propor_alteracao_empreendimento_vinculado') {
+      const paiCheck = sanitizeCleanString(body.entidadePaiId, {
+        minLen: 2,
+        maxLen: 120,
+        fieldName: 'entidadePaiId'
+      });
+      if (paiCheck.ok === false || !SAFE_ID_REGEX.test(paiCheck.value)) {
+        sendOperacaoRejection(
+          res,
+          400,
+          'INVALID_PAYLOAD',
+          'Campo "entidadePaiId" (ID do empreendedor titular) é obrigatório para alteração de empreendimento.'
+        );
+        return;
+      }
+      entidadePaiId = paiCheck.value;
     }
 
     const justCheck = sanitizeCleanString(body.justificativa, {
@@ -1359,7 +1579,7 @@ export async function handleS2sOperacoesRequest(
     }
 
     try {
-      const { data, error } = await supabaseAdmin.rpc('s2s_criar_solicitacao_alteracao', {
+      const rpcParams: Record<string, any> = {
         p_sistema_origem: context.sistema,
         p_kid: context.kid,
         p_jti: context.jti,
@@ -1372,7 +1592,12 @@ export async function handleS2sOperacoesRequest(
         p_dados_propostos: entityCheck.dados,
         p_justificativa: justCheck.value,
         p_referencia_externa: referenciaExterna
-      });
+      };
+      if (entidadePaiId !== null) {
+        rpcParams.p_entidade_pai_id = entidadePaiId;
+      }
+
+      const { data, error } = await supabaseAdmin.rpc('s2s_criar_solicitacao_alteracao', rpcParams);
 
       if (error || !data || typeof data !== 'object') {
         await recordRejectedS2sAuditBestEffort(supabaseAdmin, {
@@ -1427,10 +1652,12 @@ export async function handleS2sOperacoesRequest(
         apiVersion: '2.0',
         operacao: spec.operacao,
         modo: 'proposta_aprovacao',
+        tipoSolicitacao: 'ALTERACAO',
         idempotentReplay: Boolean(data.idempotent_replay),
         solicitacaoId: data.solicitacao_id,
         status: data.status || 'Pendente',
         entidadeTipo: data.entidade_tipo,
+        entidadePaiId: data.entidade_pai_id ?? entidadePaiId,
         tabelaNome: data.tabela_nome,
         registroId: data.registro_id,
         sistemaOrigem: context.sistema,
@@ -1445,7 +1672,206 @@ export async function handleS2sOperacoesRequest(
     }
   }
 
-  // cancelar_solicitacao_pendente
+  // 3. PROPOSTAS DE EXCLUSÃO/INATIVAÇÃO CONTROLADA (EXIGE VERIFICAÇÃO DE VÍNCULOS NO SERVIDOR)
+  if (
+    spec.operacao === 'propor_exclusao_empreendedor' ||
+    spec.operacao === 'propor_exclusao_empreendimento' ||
+    spec.operacao === 'propor_exclusao_barragem' ||
+    spec.operacao === 'propor_exclusao_rt'
+  ) {
+    if (body.dados !== undefined) {
+      sendOperacaoRejection(
+        res,
+        400,
+        'INVALID_PAYLOAD',
+        'Solicitações de exclusão controlada não aceitam campo "dados" nem declarações de ausência de vínculos.'
+      );
+      return;
+    }
+
+    const regCheck = sanitizeCleanString(body.registroId, {
+      minLen: 2,
+      maxLen: 120,
+      fieldName: 'registroId'
+    });
+    if (regCheck.ok === false || !SAFE_ID_REGEX.test(regCheck.value)) {
+      sendOperacaoRejection(
+        res,
+        400,
+        'INVALID_PAYLOAD',
+        'Campo "registroId" válido é obrigatório para solicitar exclusão controlada.'
+      );
+      return;
+    }
+
+    let entidadePaiId: string | null = null;
+    if (spec.operacao === 'propor_exclusao_empreendimento') {
+      const paiCheck = sanitizeCleanString(body.entidadePaiId, {
+        minLen: 2,
+        maxLen: 120,
+        fieldName: 'entidadePaiId'
+      });
+      if (paiCheck.ok === false || !SAFE_ID_REGEX.test(paiCheck.value)) {
+        sendOperacaoRejection(
+          res,
+          400,
+          'INVALID_PAYLOAD',
+          'Campo "entidadePaiId" (ID do empreendedor titular) é obrigatório para exclusão controlada de empreendimento.'
+        );
+        return;
+      }
+      entidadePaiId = paiCheck.value;
+    }
+
+    const justCheck = sanitizeCleanString(body.justificativa, {
+      minLen: 5,
+      maxLen: 1000,
+      fieldName: 'justificativa'
+    });
+    if (justCheck.ok === false) {
+      sendOperacaoRejection(res, 400, 'INVALID_PAYLOAD', justCheck.error);
+      return;
+    }
+
+    let referenciaExterna: string | null = null;
+    if (body.referenciaExterna !== undefined && body.referenciaExterna !== null) {
+      const ref = sanitizeCleanString(body.referenciaExterna, {
+        minLen: 1,
+        maxLen: 160,
+        fieldName: 'referenciaExterna'
+      });
+      if (ref.ok === false) {
+        sendOperacaoRejection(res, 400, 'INVALID_PAYLOAD', ref.error);
+        return;
+      }
+      referenciaExterna = ref.value;
+    }
+
+    const restrCheck = evaluatePolicyRestrictions(politica, {
+      usuarioOrigem,
+      matriculaOrigem
+    });
+    if (restrCheck.ok === false) {
+      await recordRejectedS2sAuditBestEffort(supabaseAdmin, {
+        sistema: context.sistema,
+        kid: context.kid,
+        jti: context.jti,
+        operacao: spec.operacao,
+        politicaId: politica.id,
+        modoAplicado: politica.modo,
+        idempotencyKey,
+        requestHashSha256,
+        usuarioOrigem,
+        matriculaOrigem,
+        entidadeTipo: spec.entidadeTipo,
+        registroId: regCheck.value,
+        httpStatus: 403,
+        errorCode: restrCheck.code,
+        errorMessage: restrCheck.error
+      });
+      sendOperacaoRejection(res, 403, restrCheck.code, restrCheck.error);
+      return;
+    }
+
+    try {
+      const { data, error } = await supabaseAdmin.rpc('s2s_criar_solicitacao_exclusao', {
+        p_sistema_origem: context.sistema,
+        p_kid: context.kid,
+        p_jti: context.jti,
+        p_operacao: spec.operacao,
+        p_idempotency_key: idempotencyKey,
+        p_request_hash_sha256: requestHashSha256,
+        p_usuario_origem: usuarioOrigem,
+        p_matricula_origem: matriculaOrigem,
+        p_registro_id: regCheck.value,
+        p_justificativa: justCheck.value,
+        p_referencia_externa: referenciaExterna,
+        p_entidade_pai_id: entidadePaiId
+      });
+
+      if (error || !data || typeof data !== 'object') {
+        await recordRejectedS2sAuditBestEffort(supabaseAdmin, {
+          sistema: context.sistema,
+          kid: context.kid,
+          jti: context.jti,
+          operacao: spec.operacao,
+          politicaId: politica.id,
+          modoAplicado: politica.modo,
+          idempotencyKey,
+          requestHashSha256,
+          usuarioOrigem,
+          matriculaOrigem,
+          entidadeTipo: spec.entidadeTipo,
+          registroId: regCheck.value,
+          httpStatus: 503,
+          errorCode: 'TRANSACTION_FAILED',
+          errorMessage: 'Falha transacional ao registrar solicitação de exclusão controlada S2S.'
+        });
+        sendV2Unavailable(res);
+        return;
+      }
+
+      if (data.success !== true) {
+        const status = Number(data.http_status) || 400;
+        const code = String(data.code || 'OPERATION_REJECTED');
+        const msg = String(data.error || 'Solicitação de exclusão controlada S2S rejeitada.');
+        const vinculos = sanitizeBlockingLinksSummary(data.vinculos_bloqueantes);
+        await recordRejectedS2sAuditBestEffort(supabaseAdmin, {
+          sistema: context.sistema,
+          kid: context.kid,
+          jti: context.jti,
+          operacao: spec.operacao,
+          politicaId: politica.id,
+          modoAplicado: politica.modo,
+          idempotencyKey,
+          requestHashSha256,
+          usuarioOrigem,
+          matriculaOrigem,
+          entidadeTipo: spec.entidadeTipo,
+          registroId: regCheck.value,
+          httpStatus: status,
+          errorCode: code,
+          errorMessage: msg
+        });
+        sendOperacaoRejection(
+          res,
+          status,
+          code,
+          msg,
+          vinculos ? { vinculosBloqueantes: vinculos } : undefined
+        );
+        return;
+      }
+
+      const status = data.idempotent_replay ? 200 : Number(data.http_status) || 202;
+      const vinculos = sanitizeBlockingLinksSummary(data.vinculos_verificados);
+      sendV2Json(res, status, {
+        success: true,
+        apiVersion: '2.0',
+        operacao: spec.operacao,
+        modo: 'proposta_aprovacao',
+        tipoSolicitacao: 'EXCLUSAO',
+        idempotentReplay: Boolean(data.idempotent_replay),
+        solicitacaoId: data.solicitacao_id,
+        status: data.status || 'Pendente',
+        entidadeTipo: data.entidade_tipo,
+        entidadePaiId: data.entidade_pai_id ?? entidadePaiId,
+        tabelaNome: data.tabela_nome,
+        registroId: data.registro_id,
+        vinculosVerificados: vinculos,
+        sistemaOrigem: context.sistema,
+        usuarioOrigem,
+        matriculaOrigem,
+        idempotencyKey
+      });
+      return;
+    } catch {
+      sendV2Unavailable(res);
+      return;
+    }
+  }
+
+  // 4. CANCELAMENTO DE SOLICITAÇÃO AINDA PENDENTE
   const solicIdRaw = typeof body.solicitacaoId === 'string' ? body.solicitacaoId.trim() : '';
   if (!UUID_REGEX.test(solicIdRaw)) {
     sendOperacaoRejection(
@@ -1563,12 +1989,41 @@ async function readAdminJsonBody(
   });
 }
 
-function sanitizeSolicitacaoSummaryForAdmin(row: Record<string, any>): Record<string, any> {
+function sanitizeSolicitacaoHistoricoEntry(entry: Record<string, any>, maskPii: boolean) {
+  return {
+    id: entry.id,
+    solicitacaoId: entry.solicitacao_id,
+    evento: entry.evento,
+    statusAnterior: entry.status_anterior ?? null,
+    statusNovo: entry.status_novo,
+    atorTipo: entry.ator_tipo,
+    sistemaOrigem: entry.sistema_origem ?? null,
+    atorLogin: scrubSensitiveTextForServerLog(String(entry.ator_login || '')),
+    atorMatricula: entry.ator_matricula ?? null,
+    justificativa: entry.justificativa
+      ? maskPii
+        ? sanitizeDisplayText(entry.justificativa)
+        : scrubSensitiveTextForServerLog(String(entry.justificativa))
+      : null,
+    createdAt: entry.created_at
+  };
+}
+
+function sanitizeSolicitacaoSummaryForAdmin(
+  row: Record<string, any>,
+  historicoRows: Array<Record<string, any>> = []
+): Record<string, any> {
+  const tipoSolicitacao =
+    row.tipo_solicitacao ||
+    (String(row.operacao || '').startsWith('propor_exclusao_') ? 'EXCLUSAO' : 'ALTERACAO');
+
   return {
     id: row.id,
     sistemaOrigem: row.sistema_origem,
     operacao: row.operacao,
+    tipoSolicitacao,
     entidadeTipo: row.entidade_tipo,
+    entidadePaiId: row.entidade_pai_id ?? null,
     tabelaNome: row.tabela_nome,
     registroId: row.registro_id,
     usuarioOrigem: scrubSensitiveTextForServerLog(String(row.usuario_origem || '')),
@@ -1581,9 +2036,13 @@ function sanitizeSolicitacaoSummaryForAdmin(row: Record<string, any>): Record<st
       row.dados_propostos && typeof row.dados_propostos === 'object'
         ? Object.keys(row.dados_propostos)
         : [],
+    dadosPropostos: sanitizePayloadValuesForView(row.dados_propostos, { maskPii: true }),
+    dadosAtuaisResumo: sanitizePayloadValuesForView(row.dados_atuais_snapshot, { maskPii: true }),
+    vinculosVerificados: sanitizeBlockingLinksSummary(row.vinculos_verificados),
     status: row.status,
     solicitadoEm: row.solicitado_em,
     canceladoEm: row.cancelado_em ?? null,
+    canceladoPorOrigem: row.cancelado_por_origem ?? null,
     motivoCancelamento: row.motivo_cancelamento
       ? scrubSensitiveTextForServerLog(String(row.motivo_cancelamento))
       : null,
@@ -1592,8 +2051,223 @@ function sanitizeSolicitacaoSummaryForAdmin(row: Record<string, any>): Record<st
     observacaoAnalise: row.observacao_analise
       ? scrubSensitiveTextForServerLog(String(row.observacao_analise))
       : null,
-    historicoId: row.historico_id ?? null
+    historicoId: row.historico_id ?? null,
+    historico: historicoRows.map(h => sanitizeSolicitacaoHistoricoEntry(h, false))
   };
+}
+
+function sanitizeSolicitacaoSummaryForS2s(
+  row: Record<string, any>,
+  historicoRows: Array<Record<string, any>> = []
+): Record<string, any> {
+  const tipoSolicitacao =
+    row.tipo_solicitacao ||
+    (String(row.operacao || '').startsWith('propor_exclusao_') ? 'EXCLUSAO' : 'ALTERACAO');
+
+  return {
+    id: row.id,
+    sistemaOrigem: row.sistema_origem,
+    operacao: row.operacao,
+    tipoSolicitacao,
+    entidadeTipo: row.entidade_tipo,
+    entidadePaiId: row.entidade_pai_id ?? null,
+    tabelaNome: row.tabela_nome,
+    registroId: row.registro_id,
+    usuarioOrigem: scrubSensitiveTextForServerLog(String(row.usuario_origem || '')),
+    matriculaOrigem: row.matricula_origem || null,
+    referenciaExterna: row.referencia_externa
+      ? scrubSensitiveTextForServerLog(String(row.referencia_externa))
+      : null,
+    justificativa: sanitizeDisplayText(row.justificativa) ?? '',
+    camposPropostos:
+      row.dados_propostos && typeof row.dados_propostos === 'object'
+        ? Object.keys(row.dados_propostos)
+        : [],
+    dadosPropostos: sanitizePayloadValuesForView(row.dados_propostos, { maskPii: true }),
+    vinculosVerificados: sanitizeBlockingLinksSummary(row.vinculos_verificados),
+    status: row.status,
+    solicitadoEm: row.solicitado_em,
+    canceladoEm: row.cancelado_em ?? null,
+    motivoCancelamento: row.motivo_cancelamento
+      ? sanitizeDisplayText(row.motivo_cancelamento)
+      : null,
+    analisadoEm: row.analisado_em ?? null,
+    analisadoPorLogin: row.analisado_por_login ?? null,
+    observacaoAnalise: row.observacao_analise
+      ? sanitizeDisplayText(row.observacao_analise)
+      : null,
+    historicoId: row.historico_id ?? null,
+    historico: historicoRows.map(h => sanitizeSolicitacaoHistoricoEntry(h, true))
+  };
+}
+
+interface SolicitacoesQueryFilters {
+  id: string | null;
+  status: 'Pendente' | 'Aprovada' | 'Rejeitada' | 'Cancelada' | null;
+  entidadeTipo: S2sEntidadeTipo | null;
+  tipoSolicitacao: 'ALTERACAO' | 'EXCLUSAO' | null;
+  sistemaOrigem: S2sSistema | null;
+  limit: number;
+}
+
+function parseSolicitacoesQueryFilters(
+  req: S2sRequestLike
+): { ok: true; filters: SolicitacoesQueryFilters } | { ok: false; error: string } {
+  const rawUrl = String(req?.originalUrl || req?.url || '/').trim();
+  if (!rawUrl || CONTROL_CHARS_REGEX.test(rawUrl) || rawUrl.includes('#')) {
+    return { ok: false, error: 'Parâmetros de consulta inválidos.' };
+  }
+
+  const qIdx = rawUrl.indexOf('?');
+  if (qIdx === -1) {
+    return {
+      ok: true,
+      filters: {
+        id: null,
+        status: null,
+        entidadeTipo: null,
+        tipoSolicitacao: null,
+        sistemaOrigem: null,
+        limit: 100
+      }
+    };
+  }
+
+  const rawQuery = rawUrl.slice(qIdx + 1);
+  if (!rawQuery) {
+    return {
+      ok: true,
+      filters: {
+        id: null,
+        status: null,
+        entidadeTipo: null,
+        tipoSolicitacao: null,
+        sistemaOrigem: null,
+        limit: 100
+      }
+    };
+  }
+
+  const filters: SolicitacoesQueryFilters = {
+    id: null,
+    status: null,
+    entidadeTipo: null,
+    tipoSolicitacao: null,
+    sistemaOrigem: null,
+    limit: 100
+  };
+
+  for (const part of rawQuery.split('&')) {
+    if (!part) return { ok: false, error: 'Parâmetros de consulta inválidos.' };
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) return { ok: false, error: 'Parâmetros de consulta inválidos.' };
+
+    let key: string;
+    let val: string;
+    try {
+      key = decodeURIComponent(part.slice(0, eqIdx));
+      val = decodeURIComponent(part.slice(eqIdx + 1));
+    } catch {
+      return { ok: false, error: 'Parâmetros de consulta inválidos.' };
+    }
+
+    if (CONTROL_CHARS_REGEX.test(key) || CONTROL_CHARS_REGEX.test(val)) {
+      return { ok: false, error: 'Parâmetros de consulta inválidos.' };
+    }
+
+    if (key === 'id') {
+      if (!UUID_REGEX.test(val.trim())) {
+        return { ok: false, error: 'Parâmetro id inválido (UUID esperado).' };
+      }
+      filters.id = val.trim().toLowerCase();
+      continue;
+    }
+
+    if (key === 'status') {
+      const s = val.trim();
+      if (s !== 'Pendente' && s !== 'Aprovada' && s !== 'Rejeitada' && s !== 'Cancelada') {
+        return { ok: false, error: 'Parâmetro status inválido.' };
+      }
+      filters.status = s;
+      continue;
+    }
+
+    if (key === 'entidadeTipo') {
+      const et = val.trim().toLowerCase();
+      if (et !== 'empreendedor' && et !== 'empreendimento' && et !== 'barragem' && et !== 'rt') {
+        return { ok: false, error: 'Parâmetro entidadeTipo inválido.' };
+      }
+      filters.entidadeTipo = et;
+      continue;
+    }
+
+    if (key === 'tipoSolicitacao') {
+      const ts = val.trim().toUpperCase();
+      if (ts !== 'ALTERACAO' && ts !== 'EXCLUSAO') {
+        return { ok: false, error: 'Parâmetro tipoSolicitacao inválido.' };
+      }
+      filters.tipoSolicitacao = ts;
+      continue;
+    }
+
+    if (key === 'sistemaOrigem') {
+      const so = val.trim().toLowerCase();
+      if (so !== 'notifica' && so !== 'classifica' && so !== 'fiscaliza') {
+        return { ok: false, error: 'Parâmetro sistemaOrigem inválido.' };
+      }
+      filters.sistemaOrigem = so;
+      continue;
+    }
+
+    if (key === 'limit') {
+      if (!/^\d+$/.test(val.trim())) {
+        return { ok: false, error: 'Parâmetro limit inválido.' };
+      }
+      const n = Number(val.trim());
+      if (!Number.isSafeInteger(n) || n < 1 || n > 100) {
+        return { ok: false, error: 'Parâmetro limit fora do intervalo permitido (1 a 100).' };
+      }
+      filters.limit = n;
+      continue;
+    }
+
+    return { ok: false, error: `Parâmetro de consulta "${key}" não suportado.` };
+  }
+
+  return { ok: true, filters };
+}
+
+async function fetchHistoricoBySolicitacaoIds(
+  supabaseAdmin: SupabaseClient<any, any, any>,
+  solicIds: string[]
+): Promise<{ ok: true; bySolicId: Map<string, Array<Record<string, any>>> } | { ok: false }> {
+  const bySolicId = new Map<string, Array<Record<string, any>>>();
+  if (solicIds.length === 0) return { ok: true, bySolicId };
+
+  try {
+    const { data, error } = await supabaseAdmin
+      .from('integracao_s2s_solicitacoes_historico')
+      .select(
+        'id, solicitacao_id, evento, status_anterior, status_novo, ator_tipo, sistema_origem, ator_login, ator_matricula, justificativa, created_at'
+      )
+      .in('solicitacao_id', solicIds)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      return { ok: false };
+    }
+
+    for (const row of Array.isArray(data) ? data : []) {
+      const sid = String((row as any).solicitacao_id || '');
+      if (!sid) continue;
+      const list = bySolicId.get(sid) || [];
+      list.push(row as Record<string, any>);
+      bySolicId.set(sid, list);
+    }
+    return { ok: true, bySolicId };
+  } catch {
+    return { ok: false };
+  }
 }
 
 export async function handleAdminPoliticasRequest(
@@ -1791,7 +2465,139 @@ export async function handleAdminPoliticasRequest(
   }
 }
 
-export async function handleAdminSolicitacoesRequest(
+async function handleS2sSolicitacoesRead(
+  req: S2sRequestLike,
+  res: VercelLikeResponse
+): Promise<void> {
+  const auth = await authenticateS2sRequest(req, {
+    requiredScope: S2S_SOLICITACOES_READ_SCOPE
+  });
+
+  if (auth.ok === false) {
+    if (auth.httpStatus === 503) {
+      sendV2Unavailable(res);
+      return;
+    }
+    sendOperacaoRejection(res, auth.httpStatus, auth.code, auth.error);
+    return;
+  }
+
+  const { context, supabaseAdmin } = auth;
+  if (!context.consumer.consumerUserId) {
+    sendOperacaoRejection(
+      res,
+      401,
+      'ACTOR_REQUIRED',
+      'Cabeçalho assinado x-consumer-user-id é obrigatório para consultar solicitações.'
+    );
+    return;
+  }
+
+  const queryParsed = parseSolicitacoesQueryFilters(req);
+  if (queryParsed.ok === false) {
+    sendOperacaoRejection(res, 400, 'INVALID_QUERY', queryParsed.error);
+    return;
+  }
+
+  const { filters } = queryParsed;
+  if (filters.sistemaOrigem && filters.sistemaOrigem !== context.sistema) {
+    sendOperacaoRejection(
+      res,
+      403,
+      'ORIGIN_MISMATCH',
+      'Sistema consumidor só pode consultar solicitações abertas por sua própria origem.'
+    );
+    return;
+  }
+
+  try {
+    let query: any = supabaseAdmin
+      .from('integracao_s2s_solicitacoes')
+      .select(
+        'id, sistema_origem, operacao, tipo_solicitacao, entidade_tipo, entidade_pai_id, tabela_nome, registro_id, usuario_origem, matricula_origem, referencia_externa, justificativa, dados_propostos, vinculos_verificados, status, solicitado_em, cancelado_em, motivo_cancelamento, analisado_em, analisado_por_login, observacao_analise, historico_id'
+      );
+
+    if (filters.id) {
+      query = query.eq('id', filters.id);
+    } else {
+      query = query.eq('sistema_origem', context.sistema);
+      if (filters.status) query = query.eq('status', filters.status);
+      if (filters.entidadeTipo) query = query.eq('entidade_tipo', filters.entidadeTipo);
+      if (filters.tipoSolicitacao) query = query.eq('tipo_solicitacao', filters.tipoSolicitacao);
+    }
+
+    const { data, error } = await query
+      .order('solicitado_em', { ascending: false })
+      .limit(filters.id ? 2 : 500);
+
+    if (error || !Array.isArray(data)) {
+      sendV2Unavailable(res);
+      return;
+    }
+
+    if (filters.id) {
+      if (data.length === 0) {
+        sendOperacaoRejection(res, 404, 'SOLICITATION_NOT_FOUND', 'Solicitação não encontrada.');
+        return;
+      }
+      const row = data[0] as Record<string, any>;
+      if (String(row.sistema_origem || '').toLowerCase() !== context.sistema) {
+        sendOperacaoRejection(
+          res,
+          403,
+          'ORIGIN_MISMATCH',
+          'Solicitação pertence a outro sistema de origem.'
+        );
+        return;
+      }
+      if (
+        String(row.usuario_origem || '').trim().toLowerCase() !==
+        context.consumer.consumerUserId.toLowerCase()
+      ) {
+        sendOperacaoRejection(
+          res,
+          403,
+          'ACTOR_FORBIDDEN',
+          'Solicitante autenticado só pode consultar suas próprias solicitações.'
+        );
+        return;
+      }
+    }
+
+    const ownedRows = (data as Array<Record<string, any>>).filter(
+      r =>
+        String(r.sistema_origem || '').toLowerCase() === context.sistema &&
+        String(r.usuario_origem || '').trim().toLowerCase() ===
+          context.consumer.consumerUserId!.toLowerCase()
+    );
+
+    const slicedRows = ownedRows.slice(0, filters.limit);
+    const histRes = await fetchHistoricoBySolicitacaoIds(
+      supabaseAdmin,
+      slicedRows.map(r => String(r.id))
+    );
+    if (histRes.ok === false) {
+      sendV2Unavailable(res);
+      return;
+    }
+
+    const items = slicedRows.map(r =>
+      sanitizeSolicitacaoSummaryForS2s(r, histRes.bySolicId.get(String(r.id)) || [])
+    );
+
+    sendV2Json(res, 200, {
+      success: true,
+      apiVersion: '2.0',
+      solicitacao: filters.id ? items[0] || null : undefined,
+      solicitacoes: items,
+      maskingPolicy: 'masked'
+    });
+  } catch {
+    sendV2Unavailable(res);
+  }
+}
+
+export async function handleSolicitacoesRequest(
   req: S2sRequestLike & { body?: any },
   res: VercelLikeResponse
 ): Promise<void> {
@@ -1806,8 +2612,12 @@ export async function handleAdminSolicitacoesRequest(
     return;
   }
 
-  // Sistemas S2S ou chamadas externas nunca podem aprovar/decidir solicitações
+  // Chamadas S2S: leitura autenticada estritamente isolada por sistema+solicitante; decisão sempre proibida
   if (hasAnyS2sHeader(req?.headers)) {
+    if (method === 'GET') {
+      await handleS2sSolicitacoesRead(req, res);
+      return;
+    }
     sendOperacaoRejection(
       res,
       403,
@@ -1846,24 +2656,85 @@ export async function handleAdminSolicitacoesRequest(
   }
 
   if (method === 'GET') {
+    const queryParsed = parseSolicitacoesQueryFilters(req);
+    if (queryParsed.ok === false) {
+      sendOperacaoRejection(res, 400, 'INVALID_QUERY', queryParsed.error);
+      return;
+    }
+    const { filters } = queryParsed;
+
     try {
-      const { data, error } = await auth.supabaseAdmin
+      let query: any = auth.supabaseAdmin
         .from('integracao_s2s_solicitacoes')
         .select(
-          'id, sistema_origem, operacao, entidade_tipo, tabela_nome, registro_id, usuario_origem, matricula_origem, referencia_externa, justificativa, dados_propostos, status, solicitado_em, cancelado_em, motivo_cancelamento, analisado_em, analisado_por_login, observacao_analise, historico_id'
-        )
+          'id, sistema_origem, operacao, tipo_solicitacao, entidade_tipo, entidade_pai_id, tabela_nome, registro_id, usuario_origem, matricula_origem, referencia_externa, justificativa, dados_propostos, dados_atuais_snapshot, vinculos_verificados, status, solicitado_em, cancelado_em, cancelado_por_origem, motivo_cancelamento, analisado_em, analisado_por_login, observacao_analise, historico_id'
+        );
+
+      if (filters.id) query = query.eq('id', filters.id);
+      if (filters.status) query = query.eq('status', filters.status);
+      if (filters.entidadeTipo) query = query.eq('entidade_tipo', filters.entidadeTipo);
+      if (filters.tipoSolicitacao) query = query.eq('tipo_solicitacao', filters.tipoSolicitacao);
+      if (filters.sistemaOrigem) query = query.eq('sistema_origem', filters.sistemaOrigem);
+
+      const { data, error } = await query
         .order('solicitado_em', { ascending: false })
-        .limit(100);
+        .limit(filters.limit);
 
       if (error || !Array.isArray(data)) {
         sendV2Unavailable(res);
         return;
       }
 
+      const rows = data as Array<Record<string, any>>;
+      if (filters.id && rows.length === 0) {
+        sendOperacaoRejection(res, 404, 'SOLICITATION_NOT_FOUND', 'Solicitação S2S não encontrada.');
+        return;
+      }
+
+      const histRes = await fetchHistoricoBySolicitacaoIds(
+        auth.supabaseAdmin,
+        rows.map(r => String(r.id))
+      );
+      if (histRes.ok === false) {
+        sendV2Unavailable(res);
+        return;
+      }
+
+      // Em consulta de detalhe de exclusão ainda pendente, re-executa verificação ao vivo de vínculos
+      let liveVinculos: Record<string, any> | null = null;
+      if (filters.id && rows.length === 1) {
+        const detailRow = rows[0];
+        const isExclusao =
+          detailRow.tipo_solicitacao === 'EXCLUSAO' ||
+          String(detailRow.operacao || '').startsWith('propor_exclusao_');
+        if (isExclusao && detailRow.status === 'Pendente') {
+          const checkRes = await auth.supabaseAdmin.rpc('s2s_verificar_vinculos_bloqueantes', {
+            p_entidade_tipo: detailRow.entidade_tipo,
+            p_registro_id: detailRow.registro_id,
+            p_entidade_pai_id: detailRow.entidade_pai_id ?? null
+          });
+          if (!checkRes.error && checkRes.data) {
+            liveVinculos = sanitizeBlockingLinksSummary(checkRes.data);
+          }
+        }
+      }
+
+      const solicitacoes = rows.map((row, idx) => {
+        const mapped = sanitizeSolicitacaoSummaryForAdmin(
+          row,
+          histRes.bySolicId.get(String(row.id)) || []
+        );
+        if (idx === 0 && liveVinculos) {
+          mapped.vinculosVerificados = liveVinculos;
+        }
+        return mapped;
+      });
+
       sendV2Json(res, 200, {
         success: true,
         apiVersion: '2.0',
-        solicitacoes: data.map(row => sanitizeSolicitacaoSummaryForAdmin(row as Record<string, any>))
+        solicitacao: filters.id ? solicitacoes[0] || null : undefined,
+        solicitacoes
       });
     } catch {
       sendV2Unavailable(res);
@@ -1884,7 +2755,7 @@ export async function handleAdminSolicitacoesRequest(
   const solicitacaoId = typeof body.solicitacaoId === 'string' ? body.solicitacaoId.trim() : '';
   const decisao = typeof body.decisao === 'string' ? body.decisao.trim().toLowerCase() : '';
   const observacao =
-    body.observacao !== undefined && body.observacao !== null ? String(body.observacao).trim() : null;
+    body.observacao !== undefined && body.observacao !== null ? String(body.observacao).trim() : '';
 
   if (!UUID_REGEX.test(solicitacaoId)) {
     sendOperacaoRejection(res, 400, 'INVALID_PAYLOAD', 'Campo "solicitacaoId" (UUID válido) é obrigatório.');
@@ -1897,6 +2768,16 @@ export async function handleAdminSolicitacoesRequest(
       400,
       'INVALID_DECISION',
       'Campo "decisao" deve ser "aprovar" ou "rejeitar".'
+    );
+    return;
+  }
+
+  if (CONTROL_CHARS_REGEX.test(observacao) || observacao.length < 5 || observacao.length > 1000) {
+    sendOperacaoRejection(
+      res,
+      400,
+      'OBSERVATION_REQUIRED',
+      'Justificativa/observação administrativa (5 a 1000 caracteres) é obrigatória para aprovar ou rejeitar.'
     );
     return;
   }
@@ -1915,11 +2796,13 @@ export async function handleAdminSolicitacoesRequest(
     }
 
     if (data.success !== true) {
+      const vinculos = sanitizeBlockingLinksSummary(data.vinculos_bloqueantes);
       sendOperacaoRejection(
         res,
         Number(data.http_status) || 400,
         String(data.code || 'DECISION_FAILED'),
-        String(data.error || 'Não foi possível registrar decisão administrativa.')
+        String(data.error || 'Não foi possível registrar decisão administrativa.'),
+        vinculos ? { vinculosBloqueantes: vinculos } : undefined
       );
       return;
     }
@@ -1936,3 +2819,5 @@ export async function handleAdminSolicitacoesRequest(
     sendV2Unavailable(res);
   }
 }
+
+export const handleAdminSolicitacoesRequest = handleSolicitacoesRequest;

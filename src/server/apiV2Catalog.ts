@@ -5,7 +5,11 @@ import { decodeStrictUtf8 } from './jsonBodyReader.js';
 import { sanitizePendenciaTextForResponse } from './pendenciaSanitizer.js';
 import type { S2sRequestLike } from './s2sAuth.js';
 
-export type V2CatalogResource = 'barragens' | 'empreendedores';
+export type V2CatalogResource =
+  | 'barragens'
+  | 'empreendedores'
+  | 'empreendimentos'
+  | 'rts';
 
 export interface VercelLikeResponse extends ServerResponse {
   status?: (code: number) => VercelLikeResponse;
@@ -54,6 +58,36 @@ export const EMPREENDEDORES_SELECT_COLUMNS = [
   'situacao',
   'created_at',
   'updated_at'
+] as const;
+
+export const RTS_SELECT_COLUMNS = [
+  'id',
+  'nome',
+  'cpf',
+  'conselho',
+  'uf_conselho',
+  'registro',
+  'especialidades',
+  'telefone',
+  'email',
+  'situacao',
+  'created_at',
+  'updated_at'
+] as const;
+
+export const RT_VINCULOS_SELECT_COLUMNS = [
+  'id',
+  'rt_id',
+  'barragem_id',
+  'art',
+  'art_rrt',
+  'situacao'
+] as const;
+
+export const BARRAGENS_RELATIONS_SELECT_COLUMNS = [
+  'id',
+  'empreendedor_id',
+  'empreendimento'
 ] as const;
 
 export interface BarragemV2Dto {
@@ -110,8 +144,58 @@ export interface EmpreendedorV2Dto {
   updatedAt: string | null;
 }
 
+export interface EmpreendimentoCatalogV2Dto {
+  id: string;
+  cursorId: string;
+  empreendedorId: string;
+  empreendedorNome: string;
+  empreendedorCpfCnpj: string | null;
+  empreendedorSituacao: string | null;
+  nome: string | null;
+  tipo: string | null;
+  car: string | null;
+  uf: string | null;
+  municipio: string | null;
+  municipioIbge: string | null;
+  situacao: string | null;
+  barragemId: string | null;
+  barragensVinculadasIds: string[];
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface RtVinculoOficialV2Dto {
+  id: string;
+  barragemId: string;
+  art: string | null;
+  situacao: string | null;
+}
+
+export interface RtV2Dto {
+  id: string;
+  nome: string;
+  cpf: string | null;
+  conselho: string | null;
+  ufConselho: string | null;
+  registro: string | null;
+  especialidades: string | null;
+  email: string | null;
+  telefone: string | null;
+  situacao: string | null;
+  barragensVinculadasIds: string[];
+  vinculosOficiais: RtVinculoOficialV2Dto[];
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
 export type ParsePaginationResult =
-  | { ok: true; limit: number; cursorLastId: string | null }
+  | {
+      ok: true;
+      limit: number;
+      cursorLastId: string | null;
+      q: string | null;
+      situacao: string | null;
+    }
   | { ok: false; error: string };
 
 const SAFE_RECORD_ID_REGEX = /^[A-Za-z0-9._:-]{1,200}$/;
@@ -259,18 +343,22 @@ export function parseV2PaginationParams(
 
   const qIdx = pathAndQuery.indexOf('?');
   if (qIdx === -1) {
-    return { ok: true, limit: V2_DEFAULT_LIMIT, cursorLastId: null };
+    return { ok: true, limit: V2_DEFAULT_LIMIT, cursorLastId: null, q: null, situacao: null };
   }
 
   const rawQuery = pathAndQuery.slice(qIdx + 1);
   if (!rawQuery) {
-    return { ok: true, limit: V2_DEFAULT_LIMIT, cursorLastId: null };
+    return { ok: true, limit: V2_DEFAULT_LIMIT, cursorLastId: null, q: null, situacao: null };
   }
 
   let limit = V2_DEFAULT_LIMIT;
   let hasLimit = false;
   let cursorLastId: string | null = null;
   let hasCursor = false;
+  let q: string | null = null;
+  let hasQ = false;
+  let situacao: string | null = null;
+  let hasSituacao = false;
 
   for (const part of rawQuery.split('&')) {
     if (!part) {
@@ -331,10 +419,46 @@ export function parseV2PaginationParams(
       continue;
     }
 
+    if (key === 'q') {
+      if (hasQ) {
+        return { ok: false, error: 'Parâmetro q duplicado.' };
+      }
+      const trimmedQ = val.trim();
+      if (!trimmedQ || trimmedQ.length > 120) {
+        return { ok: false, error: 'Parâmetro q deve conter entre 1 e 120 caracteres.' };
+      }
+      const safeQ = trimmedQ.replace(/[,()\\*%"]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!safeQ) {
+        return { ok: false, error: 'Parâmetro q inválido.' };
+      }
+      hasQ = true;
+      q = safeQ;
+      continue;
+    }
+
+    if (
+      key === 'situacao' &&
+      (expectedResource === 'rts' || expectedResource === 'empreendimentos')
+    ) {
+      if (hasSituacao) {
+        return { ok: false, error: 'Parâmetro situacao duplicado.' };
+      }
+      const normSit = val.trim().toLowerCase();
+      if (normSit === 'ativo') situacao = 'Ativo';
+      else if (normSit === 'inativo') situacao = 'Inativo';
+      else if (normSit === 'aguardando confirmação' || normSit === 'aguardando confirmacao') {
+        situacao = 'Aguardando confirmação';
+      } else {
+        return { ok: false, error: 'Parâmetro situacao inválido.' };
+      }
+      hasSituacao = true;
+      continue;
+    }
+
     return { ok: false, error: 'Parâmetro de consulta não suportado.' };
   }
 
-  return { ok: true, limit, cursorLastId };
+  return { ok: true, limit, cursorLastId, q, situacao };
 }
 
 function normalizeNullableString(raw: unknown): string | null {
@@ -437,7 +561,7 @@ function maskEmbeddedBrazilianPhones(text: string): string {
   return result;
 }
 
-function sanitizeDisplayText(raw: unknown): string | null {
+export function sanitizeDisplayText(raw: unknown): string | null {
   const trimmed = normalizeNullableString(raw);
   if (!trimmed) return null;
 
@@ -519,4 +643,148 @@ export function mapEmpreendedorRowToV2Dto(row: Record<string, any>): Empreendedo
     createdAt: normalizeNullableString(row?.created_at),
     updatedAt: normalizeNullableString(row?.updated_at)
   };
+}
+
+export function mapRtRowToV2Dto(
+  row: Record<string, any>,
+  vinculoRows: Array<Record<string, any>> = []
+): RtV2Dto {
+  const id = normalizeNullableString(row?.id) || '';
+  const vinculosOficiais: RtVinculoOficialV2Dto[] = [];
+  const barragensSet = new Set<string>();
+
+  for (const v of vinculoRows) {
+    const rtId = normalizeNullableString(v?.rt_id);
+    const barragemId = normalizeNullableString(v?.barragem_id);
+    const vId = normalizeNullableString(v?.id);
+    if (!rtId || rtId !== id || !barragemId || !vId) {
+      continue;
+    }
+    barragensSet.add(barragemId);
+    vinculosOficiais.push({
+      id: vId,
+      barragemId,
+      art: sanitizeDisplayText(v?.art_rrt ?? v?.art),
+      situacao: normalizeNullableString(v?.situacao)
+    });
+  }
+
+  return {
+    id,
+    nome: sanitizeDisplayText(row?.nome) ?? '',
+    cpf: maskCpfCnpjStrict(row?.cpf),
+    conselho: normalizeNullableString(row?.conselho),
+    ufConselho: normalizeNullableString(row?.uf_conselho),
+    registro: normalizeNullableString(row?.registro),
+    especialidades: sanitizeDisplayText(row?.especialidades),
+    email: maskEmailStrict(row?.email),
+    telefone: maskTelefoneStrict(row?.telefone),
+    situacao: normalizeNullableString(row?.situacao),
+    barragensVinculadasIds: Array.from(barragensSet).sort(),
+    vinculosOficiais,
+    createdAt: normalizeNullableString(row?.created_at),
+    updatedAt: normalizeNullableString(row?.updated_at)
+  };
+}
+
+export function extractEmpreendimentosCatalogFromEmpreendedores(
+  empreendedorRows: Array<Record<string, any>>,
+  barragemRows: Array<Record<string, any>> = [],
+  filters?: { q?: string | null; situacao?: string | null }
+): EmpreendimentoCatalogV2Dto[] {
+  const validBarragemIds = new Set<string>();
+  const barragensByEmpAndItem = new Map<string, Set<string>>();
+
+  for (const b of barragemRows) {
+    const bId = normalizeNullableString(b?.id);
+    if (!bId) continue;
+    validBarragemIds.add(bId);
+    const bEmpId = normalizeNullableString(b?.empreendedor_id);
+    const bEmprId = normalizeNullableString(b?.empreendimento);
+    if (bEmpId && bEmprId) {
+      const k = `${bEmpId}::${bEmprId}`;
+      const set = barragensByEmpAndItem.get(k) || new Set<string>();
+      set.add(bId);
+      barragensByEmpAndItem.set(k, set);
+    }
+  }
+
+  const normalizedQ = filters?.q ? filters.q.trim().toLowerCase() : '';
+  const filterSituacao = filters?.situacao ? filters.situacao.trim().toLowerCase() : '';
+  const items: EmpreendimentoCatalogV2Dto[] = [];
+
+  for (const emp of empreendedorRows) {
+    const empId = normalizeNullableString(emp?.id);
+    if (!empId || !SAFE_RECORD_ID_REGEX.test(empId)) continue;
+    const rawList = Array.isArray(emp?.empreendimentos) ? emp.empreendimentos : [];
+
+    for (const entry of rawList) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const item = entry as Record<string, unknown>;
+      const itemId = normalizeNullableString(item.id);
+      if (!itemId || !SAFE_RECORD_ID_REGEX.test(itemId)) continue;
+
+      const cursorId = `${empId}::${itemId}`;
+      if (!SAFE_RECORD_ID_REGEX.test(cursorId)) continue;
+
+      const itemSituacao = normalizeNullableString(item.situacao) || 'Ativo';
+      if (filterSituacao && itemSituacao.toLowerCase() !== filterSituacao) {
+        continue;
+      }
+
+      const rawItemBarragemId = normalizeNullableString(item.barragemId ?? item.barragem_id);
+      const linkedSet = new Set<string>(
+        barragensByEmpAndItem.get(cursorId) ? Array.from(barragensByEmpAndItem.get(cursorId)!) : []
+      );
+      const verifiedBarragemId =
+        rawItemBarragemId && validBarragemIds.has(rawItemBarragemId) ? rawItemBarragemId : null;
+      if (verifiedBarragemId) {
+        linkedSet.add(verifiedBarragemId);
+      }
+
+      const dto: EmpreendimentoCatalogV2Dto = {
+        id: itemId,
+        cursorId,
+        empreendedorId: empId,
+        empreendedorNome: sanitizeDisplayText(emp?.nome) ?? '',
+        empreendedorCpfCnpj: maskCpfCnpjStrict(emp?.cpf_cnpj),
+        empreendedorSituacao: normalizeNullableString(emp?.situacao),
+        nome: sanitizeDisplayText(item.nome),
+        tipo: normalizeNullableString(item.tipo),
+        car: normalizeNullableString(item.car),
+        uf: normalizeNullableString(item.uf) ?? normalizeNullableString(emp?.uf),
+        municipio:
+          normalizeNullableString(item.municipio) ?? normalizeNullableString(emp?.municipio),
+        municipioIbge:
+          normalizeNullableString(item.municipioIbge ?? item.municipio_ibge) ??
+          normalizeNullableString(emp?.municipio_ibge),
+        situacao: itemSituacao,
+        barragemId: verifiedBarragemId,
+        barragensVinculadasIds: Array.from(linkedSet).sort(),
+        createdAt: normalizeNullableString(item.createdAt ?? item.created_at),
+        updatedAt: normalizeNullableString(item.updatedAt ?? item.updated_at)
+      };
+
+      if (normalizedQ) {
+        const haystack = [
+          dto.id,
+          dto.nome || '',
+          dto.car || '',
+          dto.municipio || '',
+          dto.empreendedorId,
+          dto.empreendedorNome
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(normalizedQ)) {
+          continue;
+        }
+      }
+
+      items.push(dto);
+    }
+  }
+
+  items.sort((a, b) => a.cursorId.localeCompare(b.cursorId, 'en'));
+  return items;
 }
