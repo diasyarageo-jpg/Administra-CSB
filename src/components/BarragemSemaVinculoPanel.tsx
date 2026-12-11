@@ -581,10 +581,10 @@ export function BarragemSemaVinculoPanel({
         }}
       >
         <div>
-          <strong style={{ fontSize: '13.5px', color: '#92400e', display: 'block' }}>
+          <strong style={{ fontSize: '15px', color: '#92400e', display: 'block' }}>
             Localizar e vincular empreendedor via Base Pública SEMA-MT
           </strong>
-          <span style={{ fontSize: '11.5px', color: '#78350f' }}>
+          <span style={{ fontSize: '13.5px', color: '#78350f', lineHeight: 1.45 }}>
             Esta barragem ainda não possui empreendedor vinculado. Consulte primeiro pelo CAR/MT cadastrado ou pelas coordenadas cadastradas e revise antes de confirmar qualquer vínculo.
           </span>
         </div>
@@ -593,7 +593,7 @@ export function BarragemSemaVinculoPanel({
           <button
             type="button"
             className="btn light small"
-            style={{ fontSize: '11px', padding: '4px 10px' }}
+            style={{ fontSize: '13px', padding: '6px 12px' }}
             onClick={handleClearConsulta}
           >
             Limpar consulta
@@ -618,7 +618,7 @@ export function BarragemSemaVinculoPanel({
           <label
             style={{
               display: 'block',
-              fontSize: '11px',
+              fontSize: '13px',
               fontWeight: 700,
               color: '#0f172a',
               marginBottom: '4px'
@@ -633,7 +633,7 @@ export function BarragemSemaVinculoPanel({
               value={carQuery}
               onChange={e => setCarQuery(e.target.value)}
               placeholder="Ex: MT47798/2017 ou código SICAR"
-              style={{ fontSize: '12px', padding: '6px 9px', flex: 1 }}
+              style={{ fontSize: '14px', padding: '8px 10px', flex: 1 }}
             />
             <button
               type="button"
@@ -644,9 +644,9 @@ export function BarragemSemaVinculoPanel({
                 backgroundColor: '#0369a1',
                 color: '#ffffff',
                 border: 'none',
-                fontSize: '12px',
+                fontSize: '13.5px',
                 fontWeight: 600,
-                padding: '6px 12px',
+                padding: '8px 14px',
                 cursor: isLoading ? 'wait' : 'pointer',
                 opacity: carQuery.trim().length < 3 ? 0.55 : 1
               }}
@@ -655,7 +655,7 @@ export function BarragemSemaVinculoPanel({
             </button>
           </div>
           {!currentBarragem.car.trim() && (
-            <span style={{ display: 'block', fontSize: '10.5px', color: '#b45309', marginTop: '3px' }}>
+            <span style={{ display: 'block', fontSize: '12.5px', color: '#b45309', marginTop: '4px' }}>
               CAR ausente nesta barragem — utilize a consulta por coordenadas ao lado ou informe um CAR acima.
             </span>
           )}
@@ -666,7 +666,7 @@ export function BarragemSemaVinculoPanel({
           <label
             style={{
               display: 'block',
-              fontSize: '11px',
+              fontSize: '13px',
               fontWeight: 700,
               color: '#0f172a',
               marginBottom: '4px'
@@ -681,12 +681,12 @@ export function BarragemSemaVinculoPanel({
               disabled={isLoading || !hasValidCoords}
               onClick={handleConsultarPorCoordenadas}
               style={{
-                backgroundColor: hasValidCoords ? '#0f766e' : '#cbd5e1',
+                backgroundColor: hasValidCoords ? '#0f766e' : '#64748b',
                 color: '#ffffff',
                 border: 'none',
-                fontSize: '12px',
+                fontSize: '13.5px',
                 fontWeight: 600,
-                padding: '6px 12px',
+                padding: '8px 14px',
                 cursor: hasValidCoords && !isLoading ? 'pointer' : 'not-allowed'
               }}
             >
@@ -694,7 +694,7 @@ export function BarragemSemaVinculoPanel({
                 ? 'Consultando...'
                 : 'Consultar por coordenadas'}
             </button>
-            <span style={{ fontSize: '11px', color: '#475569' }}>
+            <span style={{ fontSize: '13px', color: '#475569' }}>
               {hasValidCoords
                 ? `${latParse.gms} · ${lngParse.gms}`
                 : 'Coordenadas GMS ausentes ou inválidas no formulário abaixo.'}
@@ -712,7 +712,7 @@ export function BarragemSemaVinculoPanel({
             border: '1px solid #fecaca',
             borderRadius: '6px',
             color: '#991b1b',
-            fontSize: '12px'
+            fontSize: '13.5px'
           }}
         >
           <strong>Aviso na consulta SEMA-MT:</strong> {errorMsg}
@@ -729,7 +729,7 @@ export function BarragemSemaVinculoPanel({
               applyFeedback.type === 'success' ? '1px solid #86efac' : '1px solid #fecaca',
             borderRadius: '6px',
             color: applyFeedback.type === 'success' ? '#166534' : '#991b1b',
-            fontSize: '12px',
+            fontSize: '13.5px',
             fontWeight: 600
           }}
         >
@@ -743,13 +743,13 @@ export function BarragemSemaVinculoPanel({
           {/* Aviso obrigatório sobre correspondência espacial */}
           <div
             style={{
-              padding: '8px 10px',
+              padding: '9px 11px',
               backgroundColor: '#fff7ed',
               border: '1px solid #fdba74',
               borderRadius: '6px',
-              fontSize: '11.5px',
+              fontSize: '13px',
               color: '#9a3412',
-              lineHeight: 1.45
+              lineHeight: 1.5
             }}
           >
             <strong>Regra de vínculo e correspondência espacial:</strong> Uma coordenada dentro de um imóvel identifica o imóvel que contém o ponto, mas <b>não comprova, por si só, que a barragem pertence ao titular indicado pelo CAR</b>. Correspondências espaciais ou textuais nunca geram vínculo automático sem conferência humana.
@@ -763,14 +763,14 @@ export function BarragemSemaVinculoPanel({
               alignItems: 'center',
               flexWrap: 'wrap',
               gap: '8px',
-              fontSize: '11.5px',
+              fontSize: '13.5px',
               color: '#334155'
             }}
           >
             <span>
               <strong>Resultados exibidos:</strong> {carCards.length} imóvel(is) CAR ·{' '}
               {otherDocs.length} documento(s) / licença(s) ·{' '}
-              <span style={{ color: '#64748b' }}>
+              <span style={{ color: '#475569' }}>
                 Consulta em {formatConsultadoEmBr(consultadoEm)} (mantida até nova solicitação)
               </span>
             </span>
@@ -785,7 +785,7 @@ export function BarragemSemaVinculoPanel({
                   color: '#0369a1',
                   textDecoration: 'underline',
                   cursor: 'pointer',
-                  fontSize: '11px',
+                  fontSize: '13px',
                   fontWeight: 600
                 }}
               >
@@ -802,10 +802,10 @@ export function BarragemSemaVinculoPanel({
                 backgroundColor: '#ffffff',
                 border: '1px solid #cbd5e1',
                 borderRadius: '6px',
-                padding: '8px 10px',
+                padding: '9px 11px',
                 display: 'grid',
-                gap: '4px',
-                fontSize: '11px'
+                gap: '5px',
+                fontSize: '13px'
               }}
             >
               {camadasConsultadas.map((c, idx) => (
@@ -817,12 +817,12 @@ export function BarragemSemaVinculoPanel({
                     gap: '8px',
                     flexWrap: 'wrap',
                     borderBottom: idx < camadasConsultadas.length - 1 ? '1px solid #f1f5f9' : 'none',
-                    paddingBottom: '3px'
+                    paddingBottom: '4px'
                   }}
                 >
                   <span style={{ color: '#0f172a', fontWeight: 600 }}>
                     {c.titulo || c.camada}{' '}
-                    <span style={{ color: '#64748b', fontWeight: 400 }}>({c.status})</span>
+                    <span style={{ color: '#475569', fontWeight: 400 }}>({c.status})</span>
                   </span>
                   <span style={{ color: '#475569' }}>{c.mensagem}</span>
                 </div>
@@ -837,7 +837,7 @@ export function BarragemSemaVinculoPanel({
                 border: '1px solid #cbd5e1',
                 borderRadius: '6px',
                 padding: '10px 12px',
-                fontSize: '12px',
+                fontSize: '13.5px',
                 color: '#475569'
               }}
             >
@@ -909,22 +909,22 @@ export function BarragemSemaVinculoPanel({
                       <polyline points="9 18 15 12 9 6" />
                     </svg>
 
-                    <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f172a' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
                       CAR {card.carExibicao}
                     </span>
 
-                    <span style={{ fontSize: '12px', color: '#334155' }}>
+                    <span style={{ fontSize: '13.5px', color: '#334155' }}>
                       · {card.nomePropriedade} ({card.municipioExibicao})
                     </span>
 
                     {hasMatches && (
                       <span
                         style={{
-                          fontSize: '10.5px',
+                          fontSize: '12px',
                           fontWeight: 700,
                           color: '#065f46',
                           backgroundColor: '#d1fae5',
-                          padding: '2px 7px',
+                          padding: '3px 8px',
                           borderRadius: '4px'
                         }}
                       >
@@ -933,7 +933,7 @@ export function BarragemSemaVinculoPanel({
                     )}
                   </div>
 
-                  <span style={{ fontSize: '11px', fontWeight: 600, color: '#0369a1', flexShrink: 0 }}>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: '#0369a1', flexShrink: 0 }}>
                     {isExpanded ? 'Recolher' : 'Expandir'}
                   </span>
                 </button>
@@ -946,38 +946,38 @@ export function BarragemSemaVinculoPanel({
                         display: 'grid',
                         gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
                         gap: '8px',
-                        fontSize: '12px'
+                        fontSize: '13.5px'
                       }}
                     >
-                      <div style={{ backgroundColor: '#f8fafc', padding: '7px 9px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                        <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>CAR/MT</span>
+                      <div style={{ backgroundColor: '#f8fafc', padding: '8px 10px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                        <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>CAR/MT</span>
                         <strong style={{ color: '#0f172a' }}>{card.carExibicao}</strong>
                         {card.carFederalExibicao && (
-                          <span style={{ display: 'block', fontSize: '10.5px', color: '#475569' }}>
+                          <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>
                             SICAR: {card.carFederalExibicao}
                           </span>
                         )}
                       </div>
 
-                      <div style={{ backgroundColor: '#f8fafc', padding: '7px 9px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                        <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Propriedade / Imóvel</span>
+                      <div style={{ backgroundColor: '#f8fafc', padding: '8px 10px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                        <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Propriedade / Imóvel</span>
                         <strong style={{ color: '#0f172a' }}>{card.nomePropriedade}</strong>
                       </div>
 
-                      <div style={{ backgroundColor: '#f8fafc', padding: '7px 9px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                        <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Município</span>
+                      <div style={{ backgroundColor: '#f8fafc', padding: '8px 10px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                        <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Município</span>
                         <strong style={{ color: '#0f172a' }}>{card.municipioExibicao}</strong>
                       </div>
 
-                      <div style={{ backgroundColor: '#f8fafc', padding: '7px 9px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                        <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Titular retornado (SEMA-MT)</span>
+                      <div style={{ backgroundColor: '#f8fafc', padding: '8px 10px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                        <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Titular retornado (SEMA-MT)</span>
                         <strong style={{ color: '#0f172a' }}>{card.titularExibicao}</strong>
                       </div>
 
-                      <div style={{ backgroundColor: '#f8fafc', padding: '7px 9px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                        <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Origem e data da consulta</span>
-                        <strong style={{ color: '#0f172a', fontSize: '11px' }}>{card.camadaOrigem}</strong>
-                        <span style={{ display: 'block', fontSize: '10.5px', color: '#64748b' }}>
+                      <div style={{ backgroundColor: '#f8fafc', padding: '8px 10px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                        <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Origem e data da consulta</span>
+                        <strong style={{ color: '#0f172a', fontSize: '13px' }}>{card.camadaOrigem}</strong>
+                        <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>
                           {formatConsultadoEmBr(card.consultadoEm || consultadoEm)}
                         </span>
                       </div>
@@ -987,11 +987,11 @@ export function BarragemSemaVinculoPanel({
                     {card.matchedBarragens.length > 0 && (
                       <div
                         style={{
-                          padding: '9px 11px',
+                          padding: '10px 12px',
                           backgroundColor: '#ecfdf5',
                           border: '1px solid #34d399',
                           borderRadius: '6px',
-                          fontSize: '12px',
+                          fontSize: '13.5px',
                           color: '#065f46'
                         }}
                       >
@@ -1006,14 +1006,14 @@ export function BarragemSemaVinculoPanel({
                                 backgroundColor: '#ffffff',
                                 border: '1px solid #a7f3d0',
                                 borderRadius: '5px',
-                                padding: '5px 8px',
-                                fontSize: '11.5px',
+                                padding: '6px 9px',
+                                fontSize: '13px',
                                 color: '#064e3b'
                               }}
                             >
                               <strong>{barragem.nome || 'Barragem sem nome'}</strong>
                               {isCurrentBarragem && (
-                                <span style={{ marginLeft: '6px', fontSize: '10px', fontWeight: 700, color: '#0369a1' }}>
+                                <span style={{ marginLeft: '6px', fontSize: '12px', fontWeight: 700, color: '#0369a1' }}>
                                   [Esta barragem]
                                 </span>
                               )}
@@ -1039,12 +1039,12 @@ export function BarragemSemaVinculoPanel({
                             width: '100%',
                             background: '#f8fafc',
                             border: 'none',
-                            padding: '6px 10px',
+                            padding: '8px 10px',
                             cursor: 'pointer',
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            fontSize: '11px',
+                            fontSize: '13px',
                             fontWeight: 600,
                             color: '#0369a1'
                           }}
@@ -1069,13 +1069,13 @@ export function BarragemSemaVinculoPanel({
                                 key={entry.key}
                                 style={{
                                   backgroundColor: '#f8fafc',
-                                  padding: '5px 7px',
+                                  padding: '6px 8px',
                                   borderRadius: '4px',
                                   border: '1px solid #e2e8f0',
-                                  fontSize: '11px'
+                                  fontSize: '13px'
                                 }}
                               >
-                                <span style={{ display: 'block', fontSize: '9.5px', color: '#64748b' }}>
+                                <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>
                                   {entry.label}
                                 </span>
                                 {entry.isLink ? (
@@ -1107,7 +1107,7 @@ export function BarragemSemaVinculoPanel({
                           className="btn light small"
                           disabled={isLoading}
                           onClick={() => handleConsultarPorCar(card.carExibicao, true)}
-                          style={{ fontSize: '11.5px', padding: '5px 10px', borderColor: '#0369a1', color: '#0369a1' }}
+                          style={{ fontSize: '13px', padding: '7px 12px', borderColor: '#0369a1', color: '#0369a1' }}
                         >
                           Consultar registros completos deste CAR na SEMA-MT
                         </button>
@@ -1121,9 +1121,9 @@ export function BarragemSemaVinculoPanel({
                           backgroundColor: isSelected ? '#0284c7' : '#0f766e',
                           color: '#ffffff',
                           border: 'none',
-                          fontSize: '11.5px',
+                          fontSize: '13px',
                           fontWeight: 600,
-                          padding: '6px 12px'
+                          padding: '7px 14px'
                         }}
                       >
                         {isSelected ? 'Selecionado para revisão' : 'Analisar e vincular com este registro'}
@@ -1138,7 +1138,7 @@ export function BarragemSemaVinculoPanel({
           {/* Outros registros retornados pela SEMA-MT (Licenças, Notificações, Autos, Termos) */}
           {otherDocs.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <strong style={{ fontSize: '11.5px', color: '#334155' }}>
+              <strong style={{ fontSize: '13.5px', color: '#334155' }}>
                 Outros registros retornados na SEMA-MT ({otherDocs.length}):
               </strong>
               {otherDocs.map((doc, idx) => {
@@ -1176,7 +1176,7 @@ export function BarragemSemaVinculoPanel({
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         gap: '8px',
-                        fontSize: '12px'
+                        fontSize: '13.5px'
                       }}
                     >
                       <span style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
@@ -1202,30 +1202,30 @@ export function BarragemSemaVinculoPanel({
                         {cleanDocNum && <span style={{ color: '#334155' }}>· Nº {cleanDocNum}</span>}
                         {cleanTitular && <span style={{ color: '#475569' }}>· {cleanTitular}</span>}
                       </span>
-                      <span style={{ fontSize: '11px', color: '#0369a1', fontWeight: 600 }}>
+                      <span style={{ fontSize: '13px', color: '#0369a1', fontWeight: 600 }}>
                         {isDocExpanded ? 'Recolher' : 'Expandir'}
                       </span>
                     </button>
 
                     {isDocExpanded && (
-                      <div style={{ padding: '10px 12px', borderTop: '1px solid #e2e8f0', fontSize: '12px' }}>
+                      <div style={{ padding: '10px 12px', borderTop: '1px solid #e2e8f0', fontSize: '13.5px' }}>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px', marginBottom: '10px' }}>
                           <div>
-                            <span style={{ fontSize: '10px', color: '#64748b', display: 'block' }}>Descrição / Tipo</span>
+                            <span style={{ fontSize: '12px', color: '#475569', display: 'block' }}>Descrição / Tipo</span>
                             <strong>{cleanTitle || 'Não informado'}</strong>
                           </div>
                           <div>
-                            <span style={{ fontSize: '10px', color: '#64748b', display: 'block' }}>Titular / Interessado</span>
+                            <span style={{ fontSize: '12px', color: '#475569', display: 'block' }}>Titular / Interessado</span>
                             <strong>{cleanTitular || 'Não informado'}</strong>
                           </div>
                           <div>
-                            <span style={{ fontSize: '10px', color: '#64748b', display: 'block' }}>Processo</span>
+                            <span style={{ fontSize: '12px', color: '#475569', display: 'block' }}>Processo</span>
                             <strong>{cleanProc || 'Não informado'}</strong>
                           </div>
                           <div>
-                            <span style={{ fontSize: '10px', color: '#64748b', display: 'block' }}>Origem / Consulta</span>
+                            <span style={{ fontSize: '12px', color: '#475569', display: 'block' }}>Origem / Consulta</span>
                             <strong>{doc.camadaOrigem}</strong>
-                            <span style={{ display: 'block', fontSize: '10.5px', color: '#64748b' }}>
+                            <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>
                               {formatConsultadoEmBr(doc.consultadoEm || consultadoEm)}
                             </span>
                           </div>
@@ -1240,9 +1240,9 @@ export function BarragemSemaVinculoPanel({
                               backgroundColor: isSelected ? '#0284c7' : '#0f766e',
                               color: '#ffffff',
                               border: 'none',
-                              fontSize: '11.5px',
+                              fontSize: '13px',
                               fontWeight: 600,
-                              padding: '5px 12px'
+                              padding: '7px 14px'
                             }}
                           >
                             {isSelected ? 'Selecionado para revisão' : 'Analisar e vincular com este documento'}
@@ -1270,13 +1270,13 @@ export function BarragemSemaVinculoPanel({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                <strong style={{ fontSize: '13px', color: '#0369a1' }}>
+                <strong style={{ fontSize: '14.5px', color: '#0369a1' }}>
                   Revisão analítica: vínculo de empreendedor e campos compatíveis
                 </strong>
                 <button
                   type="button"
                   onClick={resetDecisionOnly}
-                  style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '11.5px', textDecoration: 'underline' }}
+                  style={{ background: 'none', border: 'none', color: '#475569', cursor: 'pointer', fontSize: '13px', textDecoration: 'underline' }}
                 >
                   Fechar revisão
                 </button>
@@ -1292,7 +1292,7 @@ export function BarragemSemaVinculoPanel({
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '8px',
-                  fontSize: '12px'
+                  fontSize: '13.5px'
                 }}
               >
                 <strong style={{ color: '#0f172a' }}>
@@ -1300,7 +1300,7 @@ export function BarragemSemaVinculoPanel({
                 </strong>
 
                 {cpfInspection.status === 'completo' ? (
-                  <div style={{ fontSize: '11.5px', color: '#0f172a' }}>
+                  <div style={{ fontSize: '13px', color: '#0f172a' }}>
                     <span>
                       CPF/CNPJ completo retornado pela camada (campo confirmado{' '}
                       <code>{cpfInspection.campoOrigem}</code>):{' '}
@@ -1379,7 +1379,7 @@ export function BarragemSemaVinculoPanel({
                       border: '1px solid #fde68a',
                       borderRadius: '6px',
                       color: '#92400e',
-                      fontSize: '11.5px'
+                      fontSize: '13px'
                     }}
                   >
                     <strong>CPF/CNPJ completo não disponível nesta camada:</strong>{' '}
@@ -1400,7 +1400,7 @@ export function BarragemSemaVinculoPanel({
                       borderRadius: '6px'
                     }}
                   >
-                    <strong style={{ fontSize: '11px', color: '#334155', display: 'block', marginBottom: '4px' }}>
+                    <strong style={{ fontSize: '13px', color: '#334155', display: 'block', marginBottom: '4px' }}>
                       Candidatos por nome para revisão manual (não vinculados automaticamente):
                     </strong>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -1413,8 +1413,8 @@ export function BarragemSemaVinculoPanel({
                             alignItems: 'center',
                             gap: '8px',
                             flexWrap: 'wrap',
-                            fontSize: '11.5px',
-                            padding: '4px 6px',
+                            fontSize: '13px',
+                            padding: '5px 8px',
                             backgroundColor: '#f8fafc',
                             borderRadius: '4px'
                           }}
@@ -1422,12 +1422,12 @@ export function BarragemSemaVinculoPanel({
                           <span>
                             <strong>{empreendedor.nome}</strong>
                             {empreendedor.cpfCnpj ? ` (${empreendedor.cpfCnpj})` : ''} ·{' '}
-                            <span style={{ color: '#64748b' }}>{motivo}</span>
+                            <span style={{ color: '#475569' }}>{motivo}</span>
                           </span>
                           <button
                             type="button"
                             className="btn light small"
-                            style={{ fontSize: '11px', padding: '3px 8px' }}
+                            style={{ fontSize: '12.5px', padding: '4px 10px' }}
                             onClick={() => {
                               setEmpAction('existente');
                               setManualEmpId(String(empreendedor.id));
@@ -1480,7 +1480,7 @@ export function BarragemSemaVinculoPanel({
                       className="select"
                       value={manualEmpId}
                       onChange={e => setManualEmpId(e.target.value)}
-                      style={{ fontSize: '12px', padding: '6px 8px', backgroundColor: '#ffffff' }}
+                      style={{ fontSize: '14px', padding: '7px 10px', backgroundColor: '#ffffff' }}
                     >
                       <option value="">Selecione o empreendedor existente...</option>
                       {sortedActiveEmpreendedores.map(emp => (
@@ -1507,7 +1507,7 @@ export function BarragemSemaVinculoPanel({
                     }}
                   >
                     <div>
-                      <label style={{ fontSize: '10.5px', fontWeight: 600, display: 'block', marginBottom: '2px' }}>
+                      <label style={{ fontSize: '12.5px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>
                         Tipo de pessoa
                       </label>
                       <select
@@ -1519,7 +1519,7 @@ export function BarragemSemaVinculoPanel({
                             tipoPessoa: e.target.value as 'Pessoa física' | 'Pessoa jurídica'
                           }))
                         }
-                        style={{ fontSize: '12px', padding: '5px 8px' }}
+                        style={{ fontSize: '14px', padding: '6px 9px' }}
                       >
                         <option value="Pessoa jurídica">Pessoa jurídica</option>
                         <option value="Pessoa física">Pessoa física</option>
@@ -1527,7 +1527,7 @@ export function BarragemSemaVinculoPanel({
                     </div>
 
                     <div>
-                      <label style={{ fontSize: '10.5px', fontWeight: 600, display: 'block', marginBottom: '2px' }}>
+                      <label style={{ fontSize: '12.5px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>
                         Nome / Razão social · obrigatório
                       </label>
                       <input
@@ -1535,12 +1535,12 @@ export function BarragemSemaVinculoPanel({
                         className="input"
                         value={newEmpDraft.nome}
                         onChange={e => setNewEmpDraft(prev => ({ ...prev, nome: e.target.value }))}
-                        style={{ fontSize: '12px', padding: '5px 8px' }}
+                        style={{ fontSize: '14px', padding: '6px 9px' }}
                       />
                     </div>
 
                     <div>
-                      <label style={{ fontSize: '10.5px', fontWeight: 600, display: 'block', marginBottom: '2px' }}>
+                      <label style={{ fontSize: '12.5px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>
                         CPF/CNPJ completo (11 ou 14 dígitos) · obrigatório
                       </label>
                       <input
@@ -1554,17 +1554,17 @@ export function BarragemSemaVinculoPanel({
                           }))
                         }
                         placeholder="Informe CPF ou CNPJ completo"
-                        style={{ fontSize: '12px', padding: '5px 8px' }}
+                        style={{ fontSize: '14px', padding: '6px 9px' }}
                       />
                       {duplicateCheckForNewEmp.hasDuplicate && duplicateCheckForNewEmp.existing && (
-                        <span style={{ display: 'block', fontSize: '11px', color: '#dc2626', fontWeight: 600, marginTop: '3px' }}>
+                        <span style={{ display: 'block', fontSize: '12.5px', color: '#dc2626', fontWeight: 600, marginTop: '3px' }}>
                           Duplicidade detectada: já existe "{duplicateCheckForNewEmp.existing.nome}" com este CPF/CNPJ. Selecione-o como empreendedor existente em vez de duplicar.
                         </span>
                       )}
                     </div>
 
                     <div>
-                      <label style={{ fontSize: '10.5px', fontWeight: 600, display: 'block', marginBottom: '2px' }}>
+                      <label style={{ fontSize: '12.5px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>
                         UF
                       </label>
                       <input
@@ -1579,12 +1579,12 @@ export function BarragemSemaVinculoPanel({
                           }))
                         }
                         placeholder="MT"
-                        style={{ fontSize: '12px', padding: '5px 8px' }}
+                        style={{ fontSize: '14px', padding: '6px 9px' }}
                       />
                     </div>
 
                     <div>
-                      <label style={{ fontSize: '10.5px', fontWeight: 600, display: 'block', marginBottom: '2px' }}>
+                      <label style={{ fontSize: '12.5px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>
                         Município
                       </label>
                       <input
@@ -1603,12 +1603,12 @@ export function BarragemSemaVinculoPanel({
                           }));
                         }}
                         placeholder="Município"
-                        style={{ fontSize: '12px', padding: '5px 8px' }}
+                        style={{ fontSize: '14px', padding: '6px 9px' }}
                       />
                     </div>
 
                     <div>
-                      <label style={{ fontSize: '10.5px', fontWeight: 600, display: 'block', marginBottom: '2px' }}>
+                      <label style={{ fontSize: '12.5px', fontWeight: 600, display: 'block', marginBottom: '3px' }}>
                         Código IBGE
                       </label>
                       <input
@@ -1622,7 +1622,7 @@ export function BarragemSemaVinculoPanel({
                           }))
                         }
                         placeholder="Ex: 5103403"
-                        style={{ fontSize: '12px', padding: '5px 8px' }}
+                        style={{ fontSize: '14px', padding: '6px 9px' }}
                       />
                     </div>
                   </div>
@@ -1639,20 +1639,20 @@ export function BarragemSemaVinculoPanel({
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '8px',
-                  fontSize: '12px'
+                  fontSize: '13.5px'
                 }}
               >
                 <div>
                   <strong style={{ color: '#0f172a', display: 'block' }}>
                     Passo B · Seleção por campo compatível da barragem
                   </strong>
-                  <span style={{ fontSize: '11px', color: '#475569' }}>
+                  <span style={{ fontSize: '13px', color: '#475569' }}>
                     Coordenadas (latitude/longitude), altura, volume, DPA, CRI e situação cadastral são protegidos e nunca são sobrescritos por consultas SEMA-MT.
                   </span>
                 </div>
 
                 {fieldComparisons.length === 0 ? (
-                  <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                  <div style={{ fontSize: '13px', color: '#475569' }}>
                     Nenhum campo compatível adicional foi retornado por esta camada.
                   </div>
                 ) : (
@@ -1666,21 +1666,21 @@ export function BarragemSemaVinculoPanel({
                             backgroundColor: '#ffffff',
                             border: '1px solid #cbd5e1',
                             borderRadius: '6px',
-                            padding: '8px 10px'
+                            padding: '9px 11px'
                           }}
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '5px' }}>
                             <strong style={{ color: '#0f172a' }}>{comp.label}</strong>
                             {comp.isEqual ? (
-                              <span style={{ fontSize: '11px', color: '#059669', fontWeight: 600 }}>
+                              <span style={{ fontSize: '12.5px', color: '#059669', fontWeight: 600 }}>
                                 ✓ Igual ao cadastro atual
                               </span>
                             ) : comp.isEmptyCurrent ? (
-                              <span style={{ fontSize: '11px', color: '#0369a1', fontWeight: 600 }}>
+                              <span style={{ fontSize: '12.5px', color: '#0369a1', fontWeight: 600 }}>
                                 Campo vazio no sistema
                               </span>
                             ) : (
-                              <span style={{ fontSize: '11px', color: '#b45309', fontWeight: 600 }}>
+                              <span style={{ fontSize: '12.5px', color: '#b45309', fontWeight: 600 }}>
                                 Divergente do cadastro atual
                               </span>
                             )}
@@ -1691,22 +1691,22 @@ export function BarragemSemaVinculoPanel({
                               display: 'grid',
                               gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
                               gap: '8px',
-                              fontSize: '11.5px',
+                              fontSize: '13.5px',
                               marginBottom: comp.isEqual ? '0' : '6px'
                             }}
                           >
                             <div>
-                              <span style={{ color: '#64748b', display: 'block', fontSize: '10px' }}>Atual no sistema</span>
+                              <span style={{ color: '#475569', display: 'block', fontSize: '12px' }}>Atual no sistema</span>
                               <span style={{ color: '#334155' }}>{comp.currentDisplay}</span>
                             </div>
                             <div>
-                              <span style={{ color: '#64748b', display: 'block', fontSize: '10px' }}>Retornado pela SEMA-MT</span>
+                              <span style={{ color: '#475569', display: 'block', fontSize: '12px' }}>Retornado pela SEMA-MT</span>
                               <strong style={{ color: '#0369a1' }}>{comp.semaDisplay}</strong>
                             </div>
                           </div>
 
                           {!comp.isEqual && (
-                            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', fontSize: '11.5px', paddingTop: '5px', borderTop: '1px dashed #e2e8f0' }}>
+                            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', fontSize: '13px', paddingTop: '6px', borderTop: '1px dashed #e2e8f0' }}>
                               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
                                 <input
                                   type="radio"
@@ -1760,7 +1760,7 @@ export function BarragemSemaVinculoPanel({
                     type="button"
                     className="btn light"
                     onClick={resetDecisionOnly}
-                    style={{ fontSize: '12px', padding: '6px 12px' }}
+                    style={{ fontSize: '13.5px', padding: '7px 14px' }}
                   >
                     Cancelar revisão
                   </button>
@@ -1770,8 +1770,8 @@ export function BarragemSemaVinculoPanel({
                     disabled={!canProceedToConfirm}
                     onClick={() => setAwaitingFinalConfirm(true)}
                     style={{
-                      fontSize: '12px',
-                      padding: '6px 14px',
+                      fontSize: '13.5px',
+                      padding: '7px 14px',
                       opacity: canProceedToConfirm ? 1 : 0.55
                     }}
                   >
@@ -1784,8 +1784,8 @@ export function BarragemSemaVinculoPanel({
                     backgroundColor: '#eff6ff',
                     border: '1.5px solid #2563eb',
                     borderRadius: '7px',
-                    padding: '10px 12px',
-                    fontSize: '12px',
+                    padding: '11px 13px',
+                    fontSize: '13.5px',
                     color: '#1e3a8a',
                     display: 'flex',
                     flexDirection: 'column',
@@ -1828,7 +1828,7 @@ export function BarragemSemaVinculoPanel({
                       className="btn light"
                       disabled={isSaving}
                       onClick={() => setAwaitingFinalConfirm(false)}
-                      style={{ fontSize: '12px', padding: '6px 12px' }}
+                      style={{ fontSize: '13.5px', padding: '7px 14px' }}
                     >
                       Cancelar
                     </button>
@@ -1837,7 +1837,7 @@ export function BarragemSemaVinculoPanel({
                       className="btn green"
                       disabled={isSaving}
                       onClick={handleFinalConfirm}
-                      style={{ fontSize: '12px', padding: '6px 14px' }}
+                      style={{ fontSize: '13.5px', padding: '7px 14px' }}
                     >
                       {isSaving ? 'Gravando...' : 'Confirmar vínculo e gravar dados selecionados'}
                     </button>

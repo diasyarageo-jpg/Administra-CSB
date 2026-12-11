@@ -128,14 +128,14 @@ export function LoginPage({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '4px 12px',
-            fontSize: '11px',
-            color: '#64748b'
+            fontSize: '12px',
+            color: '#475569'
           }}
         >
           <span style={{ fontWeight: 700, color: '#0f172a', letterSpacing: '0.02em' }}>
             ADMINISTRA-CSB
           </span>
-          <span style={{ fontSize: '10px', letterSpacing: '0.04em' }}>
+          <span style={{ fontSize: '12px', letterSpacing: '0.03em' }}>
             SEMA-MT · SURH · SEGURANÇA DE BARRAGENS
           </span>
         </div>
@@ -157,14 +157,14 @@ export function LoginPage({
             }}
             style={{
               flex: 1,
-              padding: '12px 16px',
+              padding: '13px 16px',
               border: 'none',
               background: tab === 'login' ? '#ffffff' : '#f8fafc',
               borderBottom: tab === 'login' ? '2.5px solid #00875a' : '1px solid transparent',
-              fontWeight: tab === 'login' ? 700 : 500,
-              color: tab === 'login' ? '#00875a' : '#64748b',
+              fontWeight: tab === 'login' ? 700 : 600,
+              color: tab === 'login' ? '#00875a' : '#475569',
               cursor: 'pointer',
-              fontSize: '13px',
+              fontSize: '14px',
               transition: 'all 0.15s ease'
             }}
           >
@@ -180,14 +180,14 @@ export function LoginPage({
             }}
             style={{
               flex: 1,
-              padding: '12px 16px',
+              padding: '13px 16px',
               border: 'none',
               background: tab === 'forgot' ? '#ffffff' : '#f8fafc',
               borderBottom: tab === 'forgot' ? '2.5px solid #00875a' : '1px solid transparent',
-              fontWeight: tab === 'forgot' ? 700 : 500,
-              color: tab === 'forgot' ? '#00875a' : '#64748b',
+              fontWeight: tab === 'forgot' ? 700 : 600,
+              color: tab === 'forgot' ? '#00875a' : '#475569',
               cursor: 'pointer',
-              fontSize: '13px',
+              fontSize: '14px',
               transition: 'all 0.15s ease'
             }}
           >
@@ -222,9 +222,9 @@ export function LoginPage({
             <h1
               style={{
                 margin: '0 0 6px 0',
-                fontSize: '20px',
+                fontSize: '22px',
                 fontWeight: 800,
-                letterSpacing: '0.08em',
+                letterSpacing: '0.07em',
                 color: '#0a192f',
                 textTransform: 'uppercase'
               }}
@@ -235,10 +235,10 @@ export function LoginPage({
             <p
               style={{
                 margin: 0,
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 700,
-                letterSpacing: '0.12em',
-                color: '#7b91a7',
+                letterSpacing: '0.1em',
+                color: '#475569',
                 textTransform: 'uppercase'
               }}
             >
@@ -249,9 +249,9 @@ export function LoginPage({
           <div
             style={{
               marginBottom: '22px',
-              padding: '10px 14px',
+              padding: '11px 14px',
               background: '#fef9c3',
-              border: '1px solid #fef08a',
+              border: '1px solid #fde047',
               borderRadius: '8px',
               textAlign: 'center'
             }}
@@ -260,9 +260,9 @@ export function LoginPage({
               style={{
                 margin: 0,
                 fontStyle: 'italic',
-                fontSize: '11.5px',
-                color: '#a16207',
-                lineHeight: '1.45',
+                fontSize: '13px',
+                color: '#854d0e',
+                lineHeight: '1.5',
                 fontWeight: 500
               }}
             >
@@ -280,9 +280,9 @@ export function LoginPage({
                 border: '1px solid #ef4444',
                 color: '#991b1b',
                 borderRadius: '8px',
-                fontSize: '12px',
+                fontSize: '13.5px',
                 fontWeight: 600,
-                lineHeight: '1.45'
+                lineHeight: '1.5'
               }}
             >
               Serviço de autenticação indisponível: verifique a configuração de ambiente (VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY). Acesso bloqueado por segurança.
@@ -299,9 +299,9 @@ export function LoginPage({
                 border: '1px solid #f59e0b',
                 color: '#92400e',
                 borderRadius: '8px',
-                fontSize: '12px',
+                fontSize: '13.5px',
                 fontWeight: 600,
-                lineHeight: '1.45'
+                lineHeight: '1.5'
               }}
             >
               {pendingNotice}
@@ -318,9 +318,9 @@ export function LoginPage({
                 border: '1px solid #ef4444',
                 color: '#b91c1c',
                 borderRadius: '8px',
-                fontSize: '12px',
+                fontSize: '13.5px',
                 fontWeight: 600,
-                lineHeight: '1.45'
+                lineHeight: '1.5'
               }}
             >
               {errorMsg}
@@ -336,9 +336,9 @@ export function LoginPage({
                 border: '1px solid #10b981',
                 color: '#166534',
                 borderRadius: '8px',
-                fontSize: '12px',
+                fontSize: '13.5px',
                 fontWeight: 600,
-                lineHeight: '1.45'
+                lineHeight: '1.5'
               }}
             >
               {successMsg}
@@ -352,9 +352,9 @@ export function LoginPage({
                   htmlFor="login-email-input"
                   style={{
                     display: 'block',
-                    fontSize: '13px',
+                    fontSize: '14px',
                     fontWeight: 600,
-                    color: '#334155',
+                    color: '#1e293b',
                     marginBottom: '6px'
                   }}
                 >
@@ -367,7 +367,7 @@ export function LoginPage({
                       left: '14px',
                       top: '50%',
                       transform: 'translateY(-50%)',
-                      color: '#94a3b8',
+                      color: '#64748b',
                       display: 'flex',
                       alignItems: 'center',
                       pointerEvents: 'none'
@@ -402,8 +402,8 @@ export function LoginPage({
                       padding: '10px 14px 10px 42px',
                       borderRadius: '10px',
                       border: '1.5px solid #cbd5e1',
-                      fontSize: '13.5px',
-                      color: '#1e293b',
+                      fontSize: '14.5px',
+                      color: '#0f172a',
                       boxSizing: 'border-box',
                       outline: 'none',
                       transition: 'border-color 0.15s ease'
@@ -425,7 +425,7 @@ export function LoginPage({
                 >
                   <label
                     htmlFor="login-password-input"
-                    style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}
+                    style={{ fontSize: '14px', fontWeight: 600, color: '#1e293b' }}
                   >
                     Senha *
                   </label>
@@ -441,7 +441,7 @@ export function LoginPage({
                       background: 'none',
                       border: 'none',
                       color: '#00875a',
-                      fontSize: '11.5px',
+                      fontSize: '13px',
                       fontWeight: 600,
                       cursor: 'pointer',
                       padding: 0
@@ -457,7 +457,7 @@ export function LoginPage({
                       left: '14px',
                       top: '50%',
                       transform: 'translateY(-50%)',
-                      color: '#94a3b8',
+                      color: '#64748b',
                       display: 'flex',
                       alignItems: 'center',
                       pointerEvents: 'none'
@@ -492,8 +492,8 @@ export function LoginPage({
                       padding: '10px 42px 10px 42px',
                       borderRadius: '10px',
                       border: '1.5px solid #cbd5e1',
-                      fontSize: '13.5px',
-                      color: '#1e293b',
+                      fontSize: '14.5px',
+                      color: '#0f172a',
                       boxSizing: 'border-box',
                       outline: 'none',
                       transition: 'border-color 0.15s ease'
@@ -512,7 +512,7 @@ export function LoginPage({
                       background: 'none',
                       border: 'none',
                       cursor: 'pointer',
-                      color: showLoginPassword ? '#00875a' : '#94a3b8',
+                      color: showLoginPassword ? '#00875a' : '#64748b',
                       display: 'flex',
                       alignItems: 'center',
                       padding: '4px'
@@ -550,7 +550,7 @@ export function LoginPage({
                   border: 'none',
                   borderRadius: '10px',
                   fontWeight: 700,
-                  fontSize: '14px',
+                  fontSize: '15px',
                   cursor: loading || !authConfigured ? 'not-allowed' : 'pointer',
                   opacity: loading || !authConfigured ? 0.65 : 1,
                   display: 'flex',
@@ -568,9 +568,9 @@ export function LoginPage({
                 style={{
                   margin: '4px 0 0',
                   textAlign: 'center',
-                  fontSize: '11.5px',
-                  color: '#64748b',
-                  lineHeight: '1.45'
+                  fontSize: '13px',
+                  color: '#475569',
+                  lineHeight: '1.5'
                 }}
               >
                 Cadastro público desativado. Novos acessos são habilitados exclusivamente pela Administração da CSB.
@@ -580,14 +580,14 @@ export function LoginPage({
 
           {tab === 'forgot' && (
             <form onSubmit={handleForgotSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <p style={{ fontSize: '12.5px', color: '#475569', margin: 0, lineHeight: '1.45' }}>
+              <p style={{ fontSize: '14px', color: '#334155', margin: 0, lineHeight: '1.5' }}>
                 Informe seu e-mail institucional cadastrado. Enviaremos um link de recuperação para redefinir sua senha.
               </p>
 
               <div>
                 <label
                   htmlFor="forgot-email-input"
-                  style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}
+                  style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}
                 >
                   E-mail institucional cadastrado *
                 </label>
@@ -598,7 +598,7 @@ export function LoginPage({
                       left: '14px',
                       top: '50%',
                       transform: 'translateY(-50%)',
-                      color: '#94a3b8',
+                      color: '#64748b',
                       display: 'flex',
                       alignItems: 'center',
                       pointerEvents: 'none'
@@ -632,8 +632,8 @@ export function LoginPage({
                       padding: '10px 14px 10px 42px',
                       borderRadius: '10px',
                       border: '1.5px solid #cbd5e1',
-                      fontSize: '13.5px',
-                      color: '#1e293b',
+                      fontSize: '14.5px',
+                      color: '#0f172a',
                       boxSizing: 'border-box',
                       outline: 'none'
                     }}
@@ -649,10 +649,10 @@ export function LoginPage({
                   style={{
                     padding: '11px 18px',
                     background: '#f1f5f9',
-                    color: '#334155',
+                    color: '#1e293b',
                     border: '1px solid #cbd5e1',
                     borderRadius: '8px',
-                    fontSize: '13px',
+                    fontSize: '14px',
                     fontWeight: 600,
                     cursor: 'pointer'
                   }}
@@ -669,7 +669,7 @@ export function LoginPage({
                     color: '#ffffff',
                     border: 'none',
                     borderRadius: '8px',
-                    fontSize: '13px',
+                    fontSize: '14px',
                     fontWeight: 700,
                     cursor: loading || !authConfigured ? 'not-allowed' : 'pointer',
                     opacity: loading || !authConfigured ? 0.65 : 1,
@@ -690,8 +690,8 @@ export function LoginPage({
             padding: '12px 28px',
             borderTop: '1px solid #e2e8f0',
             textAlign: 'center',
-            fontSize: '11.5px',
-            color: '#64748b'
+            fontSize: '12.5px',
+            color: '#475569'
           }}
         >
           Acesso restrito a servidores autorizados

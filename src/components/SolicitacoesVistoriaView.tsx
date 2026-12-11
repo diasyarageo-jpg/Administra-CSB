@@ -1121,7 +1121,7 @@ const SolicitacoesVistoriaContent: React.FC<SolicitacoesVistoriaViewProps> = ({
                             />
                           </td>
                           <td>
-                            <div className="td-main" style={{ fontSize: '11.5px', fontWeight: 600 }}>
+                            <div className="td-main" style={{ fontWeight: 700 }}>
                               {relatoTexto.length > 125
                                 ? `${relatoTexto.slice(0, 125)}...`
                                 : relatoTexto || TEXT_NAO_INFORMADO}

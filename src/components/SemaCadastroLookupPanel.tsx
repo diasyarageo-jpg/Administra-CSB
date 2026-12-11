@@ -443,10 +443,10 @@ export function SemaCadastroLookupPanel({
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
         <div>
-          <strong style={{ fontSize: '13px', color: '#0369a1', display: 'block' }}>
+          <strong style={{ fontSize: '15px', color: '#0369a1', display: 'block', marginBottom: '2px' }}>
             Consulta na Base da SEMA-MT · {entityLabel}
           </strong>
-          <span style={{ fontSize: '11.5px', color: '#475569' }}>
+          <span style={{ fontSize: '13px', color: '#475569', lineHeight: 1.45 }}>
             {isNew
               ? `Consulte por ${allowCar ? 'CPF, CNPJ ou CAR/MT' : 'CPF ou CNPJ'} para importar dados já existentes na SEMA-MT.`
               : `Consulte por ${allowCar ? 'CPF, CNPJ ou CAR/MT' : 'CPF ou CNPJ'} para conferir divergências em relação à base da SEMA-MT.`}
@@ -457,7 +457,7 @@ export function SemaCadastroLookupPanel({
           <button
             type="button"
             className="btn light small"
-            style={{ fontSize: '11px', padding: '4px 10px' }}
+            style={{ fontSize: '12.5px', padding: '6px 12px' }}
             onClick={() => {
               clearPersistedSemaLookup(resolvedPersistKey);
               setResult(null);
@@ -478,16 +478,16 @@ export function SemaCadastroLookupPanel({
       </div>
 
       {/* Controles de Busca */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'flex-end' }}>
-        <div style={{ minWidth: '140px' }}>
-          <label style={{ display: 'block', fontSize: '11px', color: '#334155', fontWeight: 600, marginBottom: '3px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'flex-end' }}>
+        <div style={{ minWidth: '145px' }}>
+          <label style={{ display: 'block', fontSize: '13px', color: '#334155', fontWeight: 600, marginBottom: '5px' }}>
             Pesquisar por
           </label>
           <select
             className="select"
             value={mode}
             onChange={e => handleModeChange(e.target.value as SemaLookupMode)}
-            style={{ fontSize: '12px', padding: '7px 8px', backgroundColor: '#ffffff' }}
+            style={{ fontSize: '14px', padding: '9px 10px', backgroundColor: '#ffffff' }}
           >
             <option value="cpf">CPF</option>
             <option value="cnpj">CNPJ</option>
@@ -496,7 +496,7 @@ export function SemaCadastroLookupPanel({
         </div>
 
         <div style={{ flex: '1 1 240px' }}>
-          <label style={{ display: 'block', fontSize: '11px', color: '#334155', fontWeight: 600, marginBottom: '3px' }}>
+          <label style={{ display: 'block', fontSize: '13px', color: '#334155', fontWeight: 600, marginBottom: '5px' }}>
             {mode === 'cpf'
               ? 'CPF (11 dígitos)'
               : mode === 'cnpj'
@@ -521,7 +521,7 @@ export function SemaCadastroLookupPanel({
                 ? '00.000.000/0000-00'
                 : 'Ex: MT19852/2018 ou MT-5103403-...'
             }
-            style={{ fontSize: '12.5px', padding: '7px 10px', backgroundColor: '#ffffff' }}
+            style={{ fontSize: '14px', padding: '9px 12px', backgroundColor: '#ffffff' }}
           />
         </div>
 
@@ -534,8 +534,8 @@ export function SemaCadastroLookupPanel({
             backgroundColor: '#0369a1',
             color: '#ffffff',
             border: 'none',
-            padding: '8px 14px',
-            fontSize: '12.5px',
+            padding: '10px 16px',
+            fontSize: '13.5px',
             fontWeight: 600,
             cursor: isLoading ? 'wait' : 'pointer'
           }}
@@ -545,25 +545,25 @@ export function SemaCadastroLookupPanel({
       </div>
 
       {validationError && (
-        <div style={{ marginTop: '8px', fontSize: '11.5px', color: '#b45309', backgroundColor: '#fffbeb', padding: '6px 10px', borderRadius: '6px', border: '1px solid #fde68a' }}>
+        <div style={{ marginTop: '8px', fontSize: '13px', color: '#b45309', backgroundColor: '#fffbeb', padding: '8px 12px', borderRadius: '6px', border: '1px solid #fde68a' }}>
           {validationError}
         </div>
       )}
 
       {apiError && (
-        <div style={{ marginTop: '10px', fontSize: '12px', color: '#991b1b', backgroundColor: '#fef2f2', padding: '8px 12px', borderRadius: '6px', border: '1px solid #fecaca' }}>
+        <div style={{ marginTop: '10px', fontSize: '13.5px', color: '#991b1b', backgroundColor: '#fef2f2', padding: '10px 12px', borderRadius: '6px', border: '1px solid #fecaca' }}>
           <strong>Erro na consulta SEMA-MT:</strong> {apiError}
         </div>
       )}
 
       {decisionStatus && (
-        <div style={{ marginTop: '10px', fontSize: '12px', color: '#166534', backgroundColor: '#dcfce7', padding: '8px 12px', borderRadius: '6px', border: '1px solid #bbf7d0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+        <div style={{ marginTop: '10px', fontSize: '13.5px', color: '#166534', backgroundColor: '#dcfce7', padding: '10px 12px', borderRadius: '6px', border: '1px solid #bbf7d0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
           <span>✓ {decisionStatus}</span>
           {panelDismissed && allItems.length > 0 && (
             <button
               type="button"
               onClick={() => setPanelDismissed(false)}
-              style={{ background: 'none', border: 'none', color: '#166534', textDecoration: 'underline', cursor: 'pointer', fontSize: '11px', fontWeight: 600 }}
+              style={{ background: 'none', border: 'none', color: '#166534', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}
             >
               Revisar seleção
             </button>
@@ -576,20 +576,20 @@ export function SemaCadastroLookupPanel({
         <div
           style={{
             marginTop: '10px',
-            padding: '10px 12px',
+            padding: '12px 14px',
             backgroundColor: '#ffffff',
             border: '1px solid #cbd5e1',
             borderRadius: '6px',
-            fontSize: '12px',
+            fontSize: '13.5px',
             color: '#475569'
           }}
         >
-          <strong style={{ color: '#0f172a', display: 'block', marginBottom: '3px' }}>
+          <strong style={{ color: '#0f172a', display: 'block', marginBottom: '4px' }}>
             Nenhum registro encontrado na base da SEMA-MT para este critério.
           </strong>
           <span>{result.mensagemStatus}</span>
           {allowCar && (mode === 'cpf' || mode === 'cnpj') && (
-            <div style={{ marginTop: '5px', fontSize: '11px', color: '#92400e' }}>
+            <div style={{ marginTop: '6px', fontSize: '12.5px', color: '#92400e' }}>
               Dica: caso não retorne o imóvel rural pelo CPF/CNPJ, tente consultar diretamente pelo número do <strong>CAR/MT</strong>.
             </div>
           )}
@@ -601,7 +601,7 @@ export function SemaCadastroLookupPanel({
         <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {/* Seletor de registros retornados */}
           <div>
-            <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#0369a1', marginBottom: '6px' }}>
+            <div style={{ fontSize: '13px', fontWeight: 600, color: '#0369a1', marginBottom: '8px' }}>
               {allItems.length === 1
                 ? '1 registro encontrado na base da SEMA-MT:'
                 : `${allItems.length} registros encontrados na base da SEMA-MT — selecione qual deseja usar:`}
@@ -624,7 +624,7 @@ export function SemaCadastroLookupPanel({
                     key={item.id ?? `${item.camadaOrigem}-${idx}`}
                     onClick={() => handleSelectItem(idx)}
                     style={{
-                      padding: '8px 10px',
+                      padding: '10px 12px',
                       borderRadius: '6px',
                       border: hasBarragem
                         ? isSelected
@@ -642,7 +642,7 @@ export function SemaCadastroLookupPanel({
                         ? '#e0f2fe'
                         : '#ffffff',
                       cursor: 'pointer',
-                      fontSize: '12px',
+                      fontSize: '13.5px',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
@@ -660,9 +660,9 @@ export function SemaCadastroLookupPanel({
                         {hasBarragem && (
                           <span
                             style={{
-                              fontSize: '10px',
+                              fontSize: '12px',
                               fontWeight: 700,
-                              padding: '1px 7px',
+                              padding: '2px 8px',
                               borderRadius: '4px',
                               backgroundColor: '#059669',
                               color: '#ffffff'
@@ -671,14 +671,14 @@ export function SemaCadastroLookupPanel({
                             BARRAGEM NO NOSSO CADASTRO ({matchedBarragens.length})
                           </span>
                         )}
-                        <span style={{ fontSize: '10.5px', fontWeight: 600, padding: '1px 6px', borderRadius: '4px', backgroundColor: hasBarragem ? '#d1fae5' : '#f1f5f9', color: hasBarragem ? '#065f46' : '#334155' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 600, padding: '2px 8px', borderRadius: '4px', backgroundColor: hasBarragem ? '#d1fae5' : '#f1f5f9', color: hasBarragem ? '#065f46' : '#334155' }}>
                           {item.camadaTitulo || item.camadaOrigem.replace('Geoportal:', '')}
                         </span>
-                        <strong style={{ color: '#0f172a' }}>
+                        <strong style={{ color: '#0f172a', fontSize: '14px' }}>
                           {cleanTitle}
                         </strong>
                       </div>
-                      <div style={{ fontSize: '11.5px', color: '#475569', marginTop: '4px', paddingLeft: '20px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                      <div style={{ fontSize: '13px', color: '#475569', marginTop: '5px', paddingLeft: '20px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                         {cleanCpfCnpj && <span>CPF/CNPJ: <b style={{ fontFamily: 'monospace', color: '#0f172a' }}>{cleanCpfCnpj}</b></span>}
                         {cleanDocNum && <span>Doc/CAR: <b>{cleanDocNum}</b></span>}
                         {cleanCarFed && <span>CAR Federal: <b>{cleanCarFed}</b></span>}
@@ -686,12 +686,12 @@ export function SemaCadastroLookupPanel({
                         {cleanStatus && <span>Situação: <b>{cleanStatus}</b></span>}
                       </div>
                       {hasBarragem && (
-                        <div style={{ fontSize: '11px', color: '#065f46', marginTop: '4px', paddingLeft: '20px', fontWeight: 600 }}>
+                        <div style={{ fontSize: '12.5px', color: '#065f46', marginTop: '4px', paddingLeft: '20px', fontWeight: 600 }}>
                           Barragem(ns) vinculada(s) ao CAR: {matchedBarragens.map(b => b.nome || b.nomeBarragem || 'Barragem').join(', ')}
                         </div>
                       )}
                     </div>
-                    <span style={{ fontSize: '11px', fontWeight: 600, color: hasBarragem ? '#065f46' : isSelected ? '#0369a1' : '#64748b' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: hasBarragem ? '#065f46' : isSelected ? '#0369a1' : '#475569' }}>
                       {isSelected ? 'Selecionado' : 'Selecionar'}
                     </span>
                   </div>
@@ -738,19 +738,19 @@ export function SemaCadastroLookupPanel({
                 return (
                   <div
                     style={{
-                      marginBottom: '10px',
-                      padding: '10px 12px',
+                      marginBottom: '12px',
+                      padding: '12px 14px',
                       backgroundColor: '#ecfdf5',
                       border: '1.5px solid #059669',
                       borderRadius: '8px',
-                      fontSize: '12px',
+                      fontSize: '13.5px',
                       color: '#065f46'
                     }}
                   >
-                    <strong style={{ display: 'block', marginBottom: '6px', fontSize: '12px' }}>
+                    <strong style={{ display: 'block', marginBottom: '8px', fontSize: '13.5px' }}>
                       CAR correspondente a barragem(ns) no nosso cadastro ({selectedMatchedBarragens.length}):
                     </strong>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {selectedMatchedBarragens.map((bar: any, bIdx: number) => {
                         const barrIdKey = String(bar.id || `barr_${bIdx}`);
                         const expandKey = `${selectedItem.id ?? selectedItemIdx}::${barrIdKey}::${bIdx}`;
@@ -768,22 +768,22 @@ export function SemaCadastroLookupPanel({
                               backgroundColor: '#ffffff',
                               border: isDamExpanded ? '1.5px solid #059669' : '1px solid #a7f3d0',
                               borderRadius: '6px',
-                              padding: '8px 10px',
+                              padding: '10px 12px',
                               color: '#064e3b'
                             }}
                           >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                                <strong style={{ fontSize: '12.5px', color: '#064e3b' }}>
+                                <strong style={{ fontSize: '14px', color: '#064e3b' }}>
                                   {bar.nome || bar.nomeBarragem || 'Barragem cadastrada'}
                                 </strong>
                                 {bar.situacao && (
-                                  <span style={{ padding: '1px 6px', borderRadius: '4px', fontSize: '10px', fontWeight: 600, backgroundColor: '#f1f5f9', color: '#334155' }}>
+                                  <span style={{ padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600, backgroundColor: '#f1f5f9', color: '#334155' }}>
                                     {bar.situacao}
                                   </span>
                                 )}
                                 {docsDaBarragem.length > 0 && (
-                                  <span style={{ padding: '1px 6px', borderRadius: '4px', fontSize: '10px', fontWeight: 700, backgroundColor: '#e0f2fe', color: '#0369a1' }}>
+                                  <span style={{ padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 700, backgroundColor: '#e0f2fe', color: '#0369a1' }}>
                                     {docsDaBarragem.length} doc(s) emitido(s)
                                   </span>
                                 )}
@@ -801,10 +801,10 @@ export function SemaCadastroLookupPanel({
                                   background: isDamExpanded ? '#d1fae5' : '#f8fafc',
                                   border: '1px solid #6ee7b7',
                                   borderRadius: '6px',
-                                  padding: '3px 8px',
+                                  padding: '5px 10px',
                                   color: '#065f46',
                                   cursor: 'pointer',
-                                  fontSize: '11px',
+                                  fontSize: '12.5px',
                                   fontWeight: 700
                                 }}
                               >
@@ -828,7 +828,7 @@ export function SemaCadastroLookupPanel({
                               </button>
                             </div>
 
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '4px', fontSize: '11.5px', color: '#334155' }}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '5px', fontSize: '13px', color: '#334155' }}>
                               {bar.car && <span>CAR: <b style={{ fontFamily: 'monospace' }}>{bar.car}</b></span>}
                               {bar.municipio && <span>Município: <b>{bar.municipio}</b></span>}
                               {bar.processo && <span>Processo: <b>{bar.processo}</b></span>}
@@ -841,15 +841,15 @@ export function SemaCadastroLookupPanel({
                               const hasDpaClassificada = Boolean(dpaVal && String(dpaVal).trim() !== '' && String(dpaVal).trim() !== 'Não classificada');
 
                               return (
-                              <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #a7f3d0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '6px' }}>
-                                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '5px 8px' }}>
-                                    <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Altura do Maciço</span>
-                                    <strong style={{ fontSize: '11.5px', color: '#0f172a' }}>{alturaVal}</strong>
+                              <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px dashed #a7f3d0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '8px' }}>
+                                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '7px 10px' }}>
+                                    <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Altura do Maciço</span>
+                                    <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{alturaVal}</strong>
                                   </div>
-                                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '5px 8px' }}>
-                                    <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Volume do Reservatório</span>
-                                    <strong style={{ fontSize: '11.5px', color: '#0f172a' }}>{volumeVal}</strong>
+                                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '7px 10px' }}>
+                                    <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Volume do Reservatório</span>
+                                    <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{volumeVal}</strong>
                                   </div>
                                   <div
                                     style={{
@@ -862,46 +862,46 @@ export function SemaCadastroLookupPanel({
                                         : '#f8fafc',
                                       border: hasDpaClassificada ? '1px solid #94a3b8' : '1px solid #e2e8f0',
                                       borderRadius: '5px',
-                                      padding: '5px 8px'
+                                      padding: '7px 10px'
                                     }}
                                   >
-                                    <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Dano Potencial (DPA)</span>
-                                    <strong style={{ fontSize: '11.5px', color: '#0f172a' }}>
+                                    <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Dano Potencial (DPA)</span>
+                                    <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>
                                       {hasDpaClassificada ? `${dpaVal} (Classificada)` : 'Não classificada'}
                                     </strong>
                                   </div>
-                                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '5px 8px' }}>
-                                    <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Categoria de Risco (CRI)</span>
-                                    <strong style={{ fontSize: '11.5px', color: '#0f172a' }}>{criVal || 'Não classificada'}</strong>
+                                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '7px 10px' }}>
+                                    <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Categoria de Risco (CRI)</span>
+                                    <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{criVal || 'Não classificada'}</strong>
                                   </div>
-                                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '5px 8px' }}>
-                                    <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Empreendimento / Fazenda</span>
-                                    <strong style={{ fontSize: '11px', color: '#0f172a' }}>{bar.empreendimento || 'Não informado'}</strong>
+                                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '7px 10px' }}>
+                                    <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Empreendimento / Fazenda</span>
+                                    <strong style={{ fontSize: '13px', color: '#0f172a' }}>{bar.empreendimento || 'Não informado'}</strong>
                                   </div>
-                                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '5px 8px' }}>
-                                    <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Curso d’Água / Bacia</span>
-                                    <strong style={{ fontSize: '11px', color: '#0f172a' }}>{bar.cursoAgua || bar.cursoDagua || bar.rio || 'Não informado'}</strong>
+                                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '7px 10px' }}>
+                                    <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Curso d’Água / Bacia</span>
+                                    <strong style={{ fontSize: '13px', color: '#0f172a' }}>{bar.cursoAgua || bar.cursoDagua || bar.rio || 'Não informado'}</strong>
                                   </div>
-                                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '5px 8px' }}>
-                                    <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Coordenadas</span>
-                                    <strong style={{ fontSize: '10.5px', color: '#0f172a', fontFamily: 'monospace' }}>
+                                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '7px 10px' }}>
+                                    <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Coordenadas</span>
+                                    <strong style={{ fontSize: '12.5px', color: '#0f172a', fontFamily: 'monospace' }}>
                                       {latFmt || lngFmt ? `${latFmt || '—'} / ${lngFmt || '—'}` : 'Não informadas'}
                                     </strong>
                                   </div>
                                 </div>
 
                                 <div>
-                                  <strong style={{ fontSize: '10.5px', color: '#0369a1', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
+                                  <strong style={{ fontSize: '12.5px', color: '#0369a1', textTransform: 'uppercase', display: 'block', marginBottom: '6px' }}>
                                     Documentos Emitidos (Classificação, Notificação, Ofício, etc.) ({docsDaBarragem.length})
                                   </strong>
                                   {isLoadingDocsBarragem && docsDaBarragem.length === 0 ? (
-                                    <div style={{ fontSize: '11px', color: '#64748b' }}>Consultando documentos emitidos...</div>
+                                    <div style={{ fontSize: '13px', color: '#475569' }}>Consultando documentos emitidos...</div>
                                   ) : docsDaBarragem.length === 0 ? (
-                                    <div style={{ fontSize: '11px', color: '#64748b', backgroundColor: '#f8fafc', padding: '6px 8px', borderRadius: '5px', border: '1px solid #e2e8f0' }}>
+                                    <div style={{ fontSize: '13px', color: '#475569', backgroundColor: '#f8fafc', padding: '8px 10px', borderRadius: '5px', border: '1px solid #e2e8f0' }}>
                                       Nenhum documento emitido registrado para esta barragem até o momento.
                                     </div>
                                   ) : (
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                       {docsDaBarragem.map((doc, dIdx) => (
                                         <div
                                           key={`${doc.id}-${dIdx}`}
@@ -909,8 +909,8 @@ export function SemaCadastroLookupPanel({
                                             backgroundColor: '#f8fafc',
                                             border: '1px solid #e2e8f0',
                                             borderRadius: '5px',
-                                            padding: '6px 8px',
-                                            fontSize: '11px'
+                                            padding: '8px 10px',
+                                            fontSize: '13px'
                                           }}
                                         >
                                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
@@ -925,7 +925,7 @@ export function SemaCadastroLookupPanel({
                                             </span>
                                           </div>
                                           {(doc.situacao || doc.processo || doc.resumo) && (
-                                            <div style={{ marginTop: '2px', color: '#475569', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                            <div style={{ marginTop: '4px', color: '#475569', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                                               {doc.situacao && <span>Situação: <b>{doc.situacao}</b></span>}
                                               {doc.processo && <span>Processo: <b>{doc.processo}</b></span>}
                                               {doc.resumo && <span>{doc.resumo}</span>}
@@ -947,8 +947,8 @@ export function SemaCadastroLookupPanel({
                 );
               })()}
               {divergentFields.length > 0 ? (
-                <div style={{ marginBottom: '10px', padding: '8px 10px', backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px', fontSize: '12px', color: '#92400e' }}>
-                  <strong style={{ display: 'block', marginBottom: '3px' }}>
+                <div style={{ marginBottom: '10px', padding: '10px 12px', backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px', fontSize: '13.5px', color: '#92400e' }}>
+                  <strong style={{ display: 'block', marginBottom: '4px' }}>
                     ⚠️ Dados divergentes encontrados na base da SEMA-MT
                   </strong>
                   <span>
@@ -956,33 +956,33 @@ export function SemaCadastroLookupPanel({
                   </span>
                 </div>
               ) : fillableFields.length > 0 ? (
-                <div style={{ marginBottom: '10px', fontSize: '12px', color: '#0369a1' }}>
+                <div style={{ marginBottom: '10px', fontSize: '13.5px', color: '#0369a1' }}>
                   <strong>Selecione quais dados da base SEMA-MT deseja usar no cadastro:</strong>
                 </div>
               ) : (
-                <div style={{ fontSize: '12px', color: '#166534', padding: '6px 0' }}>
+                <div style={{ fontSize: '13.5px', color: '#166534', padding: '6px 0' }}>
                   ✓ Os dados retornados por este registro já conferem integralmente com os valores preenchidos no sistema.
                 </div>
               )}
 
               {selectableFields.length > 0 && (
                 <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', fontSize: '11px' }}>
-                    <span style={{ color: '#64748b' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', fontSize: '13px' }}>
+                    <span style={{ color: '#475569' }}>
                       {selectedCount} de {selectableFields.length} campo(s) selecionado(s)
                     </span>
-                    <div style={{ display: 'flex', gap: '8px' }}>
+                    <div style={{ display: 'flex', gap: '10px' }}>
                       <button
                         type="button"
                         onClick={() => toggleAllSelectable(true)}
-                        style={{ background: 'none', border: 'none', color: '#0369a1', cursor: 'pointer', textDecoration: 'underline', fontSize: '11px' }}
+                        style={{ background: 'none', border: 'none', color: '#0369a1', cursor: 'pointer', textDecoration: 'underline', fontSize: '13px' }}
                       >
                         Selecionar todos
                       </button>
                       <button
                         type="button"
                         onClick={() => toggleAllSelectable(false)}
-                        style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', textDecoration: 'underline', fontSize: '11px' }}
+                        style={{ background: 'none', border: 'none', color: '#475569', cursor: 'pointer', textDecoration: 'underline', fontSize: '13px' }}
                       >
                         Desmarcar todos
                       </button>
@@ -998,8 +998,8 @@ export function SemaCadastroLookupPanel({
                           style={{
                             display: 'flex',
                             alignItems: 'flex-start',
-                            gap: '8px',
-                            padding: '8px 10px',
+                            gap: '10px',
+                            padding: '10px 12px',
                             borderRadius: '6px',
                             border: isChecked
                               ? '1px solid #38bdf8'
@@ -1012,7 +1012,7 @@ export function SemaCadastroLookupPanel({
                               ? '#fffdf5'
                               : '#f8fafc',
                             cursor: 'pointer',
-                            fontSize: '12px'
+                            fontSize: '13.5px'
                           }}
                         >
                           <input
@@ -1021,37 +1021,37 @@ export function SemaCadastroLookupPanel({
                             onChange={e =>
                               setCheckedKeys(prev => ({ ...prev, [field.key]: e.target.checked }))
                             }
-                            style={{ marginTop: '3px' }}
+                            style={{ marginTop: '4px' }}
                           />
                           <div style={{ flex: 1 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                               <strong style={{ color: '#0f172a' }}>{field.label}</strong>
                               {field.isDivergent ? (
-                                <span style={{ fontSize: '10px', fontWeight: 600, padding: '1px 6px', borderRadius: '4px', backgroundColor: '#fef3c7', color: '#92400e' }}>
+                                <span style={{ fontSize: '12px', fontWeight: 600, padding: '2px 8px', borderRadius: '4px', backgroundColor: '#fef3c7', color: '#92400e' }}>
                                   Divergente
                                 </span>
                               ) : (
-                                <span style={{ fontSize: '10px', fontWeight: 600, padding: '1px 6px', borderRadius: '4px', backgroundColor: '#e0f2fe', color: '#0369a1' }}>
+                                <span style={{ fontSize: '12px', fontWeight: 600, padding: '2px 8px', borderRadius: '4px', backgroundColor: '#e0f2fe', color: '#0369a1' }}>
                                   Novo dado SEMA
                                 </span>
                               )}
                             </div>
 
                             {field.isDivergent ? (
-                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '6px', marginTop: '4px', fontSize: '11.5px' }}>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '6px', marginTop: '5px', fontSize: '13px' }}>
                                 <div style={{ color: '#475569' }}>
-                                  <span style={{ color: '#64748b' }}>Atual no sistema: </span>
+                                  <span style={{ color: '#475569' }}>Atual no sistema: </span>
                                   <span style={{ textDecoration: isChecked ? 'line-through' : 'none' }}>
                                     {field.currentDisplay || field.currentValue}
                                   </span>
                                 </div>
                                 <div style={{ color: '#0369a1' }}>
-                                  <span style={{ color: '#64748b' }}>Base SEMA-MT: </span>
+                                  <span style={{ color: '#475569' }}>Base SEMA-MT: </span>
                                   <strong>{field.semaDisplay || field.semaValue}</strong>
                                 </div>
                               </div>
                             ) : (
-                              <div style={{ marginTop: '2px', fontSize: '11.5px', color: '#0369a1' }}>
+                              <div style={{ marginTop: '3px', fontSize: '13px', color: '#0369a1' }}>
                                 <strong>{field.semaDisplay || field.semaValue}</strong>
                               </div>
                             )}
@@ -1064,7 +1064,7 @@ export function SemaCadastroLookupPanel({
               )}
 
               {matchingFields.length > 0 && (
-                <div style={{ marginTop: '8px', fontSize: '11px', color: '#475569' }}>
+                <div style={{ marginTop: '10px', fontSize: '13px', color: '#475569' }}>
                   <span>Já conferem com o sistema: </span>
                   {matchingFields.map(m => m.label).join(', ')}.
                 </div>
@@ -1077,7 +1077,7 @@ export function SemaCadastroLookupPanel({
                       type="button"
                       className="btn light"
                       onClick={handleKeepCurrent}
-                      style={{ fontSize: '12px', padding: '6px 12px' }}
+                      style={{ fontSize: '13.5px', padding: '8px 14px' }}
                     >
                       Manter dados atuais
                     </button>
@@ -1087,7 +1087,7 @@ export function SemaCadastroLookupPanel({
                     className="btn green"
                     disabled={selectedCount === 0}
                     onClick={handleConfirmReplaceOrFill}
-                    style={{ fontSize: '12px', padding: '6px 14px', opacity: selectedCount === 0 ? 0.55 : 1 }}
+                    style={{ fontSize: '13.5px', padding: '8px 16px', opacity: selectedCount === 0 ? 0.55 : 1 }}
                   >
                     {divergentFields.length > 0
                       ? 'Substituir selecionados pelos dados da SEMA-MT'
@@ -1125,17 +1125,17 @@ export function SemaCadastroLookupPanel({
                         background: showFullSemaDetails ? '#e0f2fe' : '#f8fafc',
                         border: '1px solid #cbd5e1',
                         borderRadius: '6px',
-                        padding: '7px 10px',
+                        padding: '9px 12px',
                         cursor: 'pointer',
                         color: '#0f172a',
-                        fontSize: '12px',
+                        fontSize: '13.5px',
                         fontWeight: 600
                       }}
                     >
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', color: '#0369a1' }}>
                         <svg
-                          width="13"
-                          height="13"
+                          width="14"
+                          height="14"
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="currentColor"
@@ -1153,7 +1153,7 @@ export function SemaCadastroLookupPanel({
                           Dados completos retornados pela SEMA-MT ({filledEntries.length} preenchido(s) · {allEntries.length} total)
                         </span>
                       </span>
-                      <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 500 }}>
+                      <span style={{ fontSize: '12.5px', color: '#475569', fontWeight: 500 }}>
                         {showFullSemaDetails ? 'Suprimir' : 'Expandir'}
                       </span>
                     </button>
@@ -1169,10 +1169,10 @@ export function SemaCadastroLookupPanel({
                                 background: '#ffffff',
                                 border: '1px solid #cbd5e1',
                                 borderRadius: '6px',
-                                padding: '2px 8px',
+                                padding: '4px 10px',
                                 color: '#0369a1',
                                 cursor: 'pointer',
-                                fontSize: '11px',
+                                fontSize: '12.5px',
                                 fontWeight: 600
                               }}
                             >
@@ -1187,7 +1187,7 @@ export function SemaCadastroLookupPanel({
                           style={{
                             display: 'grid',
                             gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                            gap: '7px'
+                            gap: '8px'
                           }}
                         >
                           {visibleEntries.map(entry => (
@@ -1197,11 +1197,11 @@ export function SemaCadastroLookupPanel({
                                 backgroundColor: '#f8fafc',
                                 border: '1px solid #e2e8f0',
                                 borderRadius: '6px',
-                                padding: '6px 9px',
-                                opacity: entry.isEmpty ? 0.7 : 1
+                                padding: '8px 10px',
+                                opacity: entry.isEmpty ? 0.78 : 1
                               }}
                             >
-                              <span style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: '#64748b', marginBottom: '1px' }}>
+                              <span style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '2px' }}>
                                 {entry.label}
                               </span>
                               {entry.isLink ? (
@@ -1209,16 +1209,16 @@ export function SemaCadastroLookupPanel({
                                   href={entry.value}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  style={{ fontSize: '11.5px', color: '#0369a1', fontWeight: 600, textDecoration: 'underline', wordBreak: 'break-all' }}
+                                  style={{ fontSize: '13px', color: '#0369a1', fontWeight: 600, textDecoration: 'underline', wordBreak: 'break-all' }}
                                 >
                                   Acessar documento oficial ↗
                                 </a>
                               ) : (
                                 <span
                                   style={{
-                                    fontSize: '12px',
+                                    fontSize: '13px',
                                     fontWeight: entry.isEmpty ? 400 : 600,
-                                    color: entry.isEmpty ? '#94a3b8' : '#0f172a',
+                                    color: entry.isEmpty ? '#475569' : '#0f172a',
                                     wordBreak: 'break-word',
                                     display: 'block'
                                   }}

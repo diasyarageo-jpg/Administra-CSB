@@ -494,9 +494,9 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                   type="button"
                   className={`btn ${selected ? 'soft' : 'light'} small`}
                   style={{
-                    padding: '4px 10px',
-                    fontSize: '11px',
-                    fontWeight: selected ? 700 : 500,
+                    padding: '7px 12px',
+                    fontSize: '13px',
+                    fontWeight: selected ? 750 : 600,
                     borderColor: selected ? '#047857' : undefined,
                     color: selected ? '#047857' : undefined
                   }}
@@ -510,7 +510,7 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
 
           <select
             className="select"
-            style={{ width: 'auto', minWidth: '150px', fontSize: '12px' }}
+            style={{ width: 'auto', minWidth: '165px', fontSize: '13.5px' }}
             value={situacaoFiltro}
             onChange={e => setSituacaoFiltro(e.target.value as SituacaoFiltro)}
             aria-label="Filtrar por situação cadastral"
@@ -752,7 +752,7 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
           <div className="panel-head">
             <div>
               <h3>Empreendedores sem barragens vinculadas</h3>
-              <small style={{ color: '#64748b' }}>
+              <small style={{ display: 'block', marginTop: '3px', fontSize: '13px', color: '#475569' }}>
                 Clique em “Editar” para atualizar os dados do empreendedor ou em “CAR / SEMA” para consultar imóveis e documentos na SEMA-MT.
               </small>
             </div>
@@ -798,14 +798,14 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                         onClick={() => onViewRecord('empreendedores', record, originalIndex)}
                         title="Clique para visualizar os dados completos do empreendedor"
                       >
-                        <td style={{ whiteSpace: 'normal', minWidth: '195px', maxWidth: '260px' }}>
+                        <td style={{ whiteSpace: 'normal', minWidth: '210px', maxWidth: '360px' }}>
                           <EmpreendedorCompactCell
                             nome={record.nome || 'Sem nome'}
                             cpfCnpj={formatDocumentByPermission(record.cpfCnpj, userRole, TEXT_NAO_INFORMADO)}
                             extraSub={[record.tipoPessoa, record.nomeFantasia].filter(Boolean).join(' · ') || undefined}
                           />
                         </td>
-                        <td style={{ whiteSpace: 'normal', minWidth: '185px', maxWidth: '250px' }}>
+                        <td style={{ whiteSpace: 'normal', minWidth: '205px', maxWidth: '350px' }}>
                           <EmpreendimentoCarCompactCell
                             empreendimento={firstEmpName}
                             car={carText}
@@ -813,15 +813,15 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                             uf={record.uf}
                           />
                         </td>
-                        <td style={{ whiteSpace: 'normal', minWidth: '160px' }}>
+                        <td style={{ whiteSpace: 'normal', minWidth: '165px' }}>
                           <OrigemCompactCell
                             sistemaOrigem={originSummary.sistemaOrigem}
                             autor={originSummary.autor}
                             dataHora={originSummary.dataHora}
                           />
                         </td>
-                        <td style={{ whiteSpace: 'normal', minWidth: '150px' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '11px' }}>
+                        <td style={{ whiteSpace: 'normal', minWidth: '160px' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '14px' }}>
                             <span>{formatContactByPermission(record.telefone, userRole, 'telefone', TEXT_NAO_INFORMADO)}</span>
                             <span className="td-sub" style={{ marginTop: 0 }}>
                               {formatContactByPermission(record.email, userRole, 'email', TEXT_NAO_INFORMADO)}
@@ -921,7 +921,7 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
           <div className="panel-head">
             <div>
               <h3>Barragens sem empreendedor vinculado</h3>
-              <small style={{ color: '#64748b' }}>
+              <small style={{ display: 'block', marginTop: '3px', fontSize: '13px', color: '#475569' }}>
                 Clique em “Editar / Vincular” para associar um empreendedor existente, criar um novo cadastro ou localizar o titular via consulta pública da SEMA-MT.
               </small>
             </div>
@@ -964,7 +964,7 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                         onClick={() => onViewRecord('barragens', record, originalIndex)}
                         title="Clique para visualizar os dados completos da barragem"
                       >
-                        <td className="td-main" style={{ whiteSpace: 'normal', minWidth: '170px', maxWidth: '240px' }}>
+                        <td className="td-main" style={{ whiteSpace: 'normal', minWidth: '190px', maxWidth: '340px' }}>
                           <div>{record.nome || 'Barragem sem nome'}</div>
                           <span className="td-sub">
                             {[
@@ -975,7 +975,7 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                               .join(' · ')}
                           </span>
                         </td>
-                        <td style={{ whiteSpace: 'normal', minWidth: '205px', maxWidth: '280px' }}>
+                        <td style={{ whiteSpace: 'normal', minWidth: '215px', maxWidth: '360px' }}>
                           <EmpreendimentoCarCompactCell
                             empreendimento={record.empreendimento || 'Empreendimento não informado'}
                             car={record.car || TEXT_NAO_INFORMADO}
@@ -986,8 +986,8 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                             className="td-sub"
                             style={{
                               fontFamily: latGms || lngGms ? 'monospace' : undefined,
-                              fontSize: '10px',
-                              color: latGms || lngGms ? '#475569' : '#94a3b8'
+                              fontSize: '12.5px',
+                              color: latGms || lngGms ? '#334155' : '#475569'
                             }}
                           >
                             {latGms || lngGms
@@ -995,10 +995,10 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                               : 'Coordenadas não informadas'}
                           </span>
                           {carInfo.avisoMultiplasBarragens && (
-                            <div style={{ marginTop: '3px' }}>
+                            <div style={{ marginTop: '4px' }}>
                               <span
                                 className="badge amber"
-                                style={{ fontSize: '10px', whiteSpace: 'normal', wordBreak: 'normal', overflowWrap: 'normal' }}
+                                style={{ fontSize: '12px', whiteSpace: 'normal', wordBreak: 'normal', overflowWrap: 'normal' }}
                                 title={carInfo.mensagem}
                               >
                                 {carInfo.totalBarragensNoMesmoCar} barragens neste CAR
@@ -1006,10 +1006,10 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                             </div>
                           )}
                         </td>
-                        <td style={{ whiteSpace: 'normal', maxWidth: '260px' }}>
+                        <td style={{ whiteSpace: 'normal', maxWidth: '340px' }}>
                           {suggestedEmpreendedorId ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                              <span className="badge blue" style={{ width: 'fit-content', whiteSpace: 'normal', wordBreak: 'normal', overflowWrap: 'normal', lineHeight: 1.3 }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                              <span className="badge blue" style={{ width: 'fit-content', whiteSpace: 'normal', wordBreak: 'normal', overflowWrap: 'normal', lineHeight: 1.35 }}>
                                 Correspondência: {suggestedEmpreendedorName}
                               </span>
                               <span className="micro muted">Texto sem ID formal — investigue para confirmar</span>
@@ -1017,8 +1017,8 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                           ) : brokenReference ? (
                             <span className="badge red">ID vinculado ausente na base</span>
                           ) : legacyText ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                              <span style={{ fontSize: '12px', color: '#334155', fontWeight: 600 }}>{legacyText}</span>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                              <span style={{ fontSize: '14px', color: '#0f172a', fontWeight: 600 }}>{legacyText}</span>
                               <span className="micro muted">Sem cadastro correspondente por ID</span>
                             </div>
                           ) : (
@@ -1124,7 +1124,7 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
           <div className="panel-head">
             <div>
               <h3>Conciliação de Pareceres x RTs e ARTs estruturados</h3>
-              <small style={{ color: '#64748b' }}>
+              <small style={{ display: 'block', marginTop: '3px', fontSize: '13px', color: '#475569' }}>
                 Compara RT/ART citados em pareceres técnicos/de classificação com os vínculos em <code>responsaveis_tecnicos_barragens</code>. Ausência de RT em Notificações e Ofícios não é tratada como divergência.
               </small>
             </div>
@@ -1153,7 +1153,7 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                       key={pend.id}
                       className={idx % 2 === 0 ? 'row-even' : 'row-odd'}
                     >
-                      <td style={{ whiteSpace: 'normal', minWidth: '200px', maxWidth: '260px' }}>
+                      <td style={{ whiteSpace: 'normal', minWidth: '210px', maxWidth: '350px' }}>
                         <EmpreendimentoCarCompactCell
                           empreendimento={pend.barragemNome}
                           car={pend.car || TEXT_NAO_INFORMADO}
@@ -1164,14 +1164,14 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                           {pend.processo ? `Proc. ${pend.processo}` : 'Processo não informado'}
                         </span>
                       </td>
-                      <td style={{ whiteSpace: 'normal', maxWidth: '260px', fontSize: '12px' }}>
+                      <td style={{ whiteSpace: 'normal', maxWidth: '340px' }}>
                         <OrigemCompactCell
                           sistemaOrigem={pend.documentoOrigem}
                           autor={`${pend.documentoTipo}${pend.documentoNumero ? ` nº ${pend.documentoNumero}` : ''}`}
                           dataHora={pend.documentoTitulo}
                         />
                       </td>
-                      <td style={{ whiteSpace: 'normal', maxWidth: '240px', fontSize: '12px' }}>
+                      <td style={{ whiteSpace: 'normal', maxWidth: '340px' }}>
                         <div>
                           <b>RT:</b> {pend.citacao.rtNome || TEXT_NAO_INFORMADO}
                         </div>
@@ -1261,7 +1261,7 @@ export const ConciliacaoCadastrosView: React.FC<ConciliacaoCadastrosViewProps> =
                           }
                           title="Clique para expandir detalhes auditados"
                         >
-                          <td className="td-main" style={{ whiteSpace: 'normal', maxWidth: '250px' }}>
+                          <td className="td-main" style={{ whiteSpace: 'normal', minWidth: '200px', maxWidth: '340px' }}>
                             <div>{rev.entidade || rev.identificador || rev.origem || rev.tipo || 'Revisão'}</div>
                             {s && (
                               <span className="td-sub">

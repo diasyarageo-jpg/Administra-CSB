@@ -514,8 +514,8 @@ export function EmpreendedorModal({
           />
 
           {empVinculos.barragensVinculadas.length > 0 && (
-            <div style={{ marginBottom: '16px', padding: '10px 12px', borderRadius: '8px', background: '#f8fafc', border: '1px solid #cbd5e1', fontSize: '11.5px', color: '#334155' }}>
-              <strong style={{ color: '#0f172a', display: 'block', marginBottom: '3px' }}>
+            <div style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '8px', background: '#f8fafc', border: '1px solid #cbd5e1', fontSize: '13px', color: '#334155' }}>
+              <strong style={{ color: '#0f172a', display: 'block', marginBottom: '4px' }}>
                 Barragens vinculadas a este empreendedor ({empVinculos.barragensVinculadas.length}):
               </strong>
               <span>
@@ -530,7 +530,7 @@ export function EmpreendedorModal({
           <div style={{ marginBottom: '22px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
               <span className="badge green">1</span>
-              <strong style={{ fontSize: '13px', color: '#0f172a' }}>Informações pessoais do empreendedor</strong>
+              <strong style={{ fontSize: '15px', color: '#0f172a' }}>Informações pessoais do empreendedor</strong>
             </div>
 
             <div className="form-grid">
@@ -644,7 +644,7 @@ export function EmpreendedorModal({
                   )}
                 </select>
                 {municipioIbge && (
-                  <span style={{ fontSize: '10px', color: '#059669', marginTop: '2px' }}>
+                  <span style={{ fontSize: '12px', color: '#059669', marginTop: '3px' }}>
                     Código IBGE: <b>{municipioIbge}</b>
                   </span>
                 )}
@@ -667,12 +667,12 @@ export function EmpreendedorModal({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span className="badge blue">2</span>
-                <strong style={{ fontSize: '13px', color: '#0f172a' }}>Informações do empreendimento</strong>
+                <strong style={{ fontSize: '15px', color: '#0f172a' }}>Informações do empreendimento</strong>
               </div>
               <span className="badge gray">{empreendimentos.length} cadastrado(s)</span>
             </div>
 
-            <p style={{ fontSize: '11px', color: '#64748b', margin: '0 0 14px' }}>
+            <p style={{ fontSize: '13px', color: '#475569', margin: '0 0 14px', lineHeight: 1.5 }}>
               Permite cadastrar mais de um empreendimento para o mesmo empreendedor. Empreendimentos rurais exigem o número do CAR; empreendimentos urbanos exigem o número da escritura.
             </p>
 
@@ -698,9 +698,9 @@ export function EmpreendedorModal({
                         <span className={`badge ${em.tipo === 'Rural' ? 'green' : 'blue'}`}>
                           {em.tipo}
                         </span>
-                        <strong style={{ fontSize: '13px', color: '#1e293b' }}>{em.nome}</strong>
+                        <strong style={{ fontSize: '14.5px', color: '#1e293b' }}>{em.nome}</strong>
                       </div>
-                      <div style={{ fontSize: '11px', color: '#475569', display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
+                      <div style={{ fontSize: '13px', color: '#475569', display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
                         {em.tipo === 'Rural' && (
                           <span><b>CAR:</b> {em.car || '—'}</span>
                         )}
@@ -731,8 +731,8 @@ export function EmpreendedorModal({
             </div>
 
             {/* Sub-formulário para adicionar empreendimento */}
-            <div style={{ border: '1px dashed #cbd5e1', borderRadius: '12px', padding: '14px', background: '#ffffff' }}>
-              <strong style={{ fontSize: '12px', color: '#0f172a', display: 'block', marginBottom: '10px' }}>
+            <div style={{ border: '1px dashed #cbd5e1', borderRadius: '12px', padding: '16px', background: '#ffffff' }}>
+              <strong style={{ fontSize: '14px', color: '#0f172a', display: 'block', marginBottom: '12px' }}>
                 ＋ Adicionar novo empreendimento
               </strong>
 
@@ -1466,7 +1466,7 @@ export function BarragemModal({
                 )}
               </select>
               {municipioIbge && (
-                <span style={{ fontSize: '10px', color: '#059669', marginTop: '2px' }}>
+                <span style={{ fontSize: '12px', color: '#059669', marginTop: '3px' }}>
                   Código IBGE: <b>{municipioIbge}</b> (Mato Grosso)
                 </span>
               )}
@@ -1548,7 +1548,7 @@ export function BarragemModal({
               </select>
 
               {selectedEmpId && availableEmpreendimentos.length === 0 && (
-                <small style={{ color: '#d97706', marginTop: '4px' }}>
+                <small style={{ color: '#b45309', marginTop: '5px', fontSize: '12.5px', display: 'block' }}>
                   Este empreendedor ainda não possui empreendimentos cadastrados. Cadastre um empreendimento no módulo de Empreendedores.
                 </small>
               )}
@@ -1641,9 +1641,9 @@ export function BarragemModal({
               <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span>Latitude (GMS · DD°MM'SS,SS"S)</span>
                 {latParse.valido ? (
-                  <span style={{ fontSize: '10px', color: '#059669', fontWeight: 600 }}>✓ {latParse.tipo}</span>
+                  <span style={{ fontSize: '12px', color: '#059669', fontWeight: 600 }}>✓ {latParse.tipo}</span>
                 ) : latitude ? (
-                  <span style={{ fontSize: '10px', color: '#d97706' }}>
+                  <span style={{ fontSize: '12px', color: '#b45309' }}>
                     {latParse.tipo === 'UTM_SEM_PARAMETROS' ? 'UTM (sem fuso confirmado)' : latParse.tipo}
                   </span>
                 ) : null}
@@ -1655,7 +1655,7 @@ export function BarragemModal({
                 placeholder="Ex: 15°35'45,00&quot;S"
               />
               {latParse.mensagem && !latParse.valido && (
-                <span style={{ fontSize: '10px', color: '#dc2626', marginTop: '2px' }}>
+                <span style={{ fontSize: '12px', color: '#dc2626', marginTop: '3px' }}>
                   {latParse.mensagem}
                 </span>
               )}
@@ -1665,9 +1665,9 @@ export function BarragemModal({
               <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span>Longitude (GMS · DDD°MM'SS,SS"W)</span>
                 {lngParse.valido ? (
-                  <span style={{ fontSize: '10px', color: '#059669', fontWeight: 600 }}>✓ {lngParse.tipo}</span>
+                  <span style={{ fontSize: '12px', color: '#059669', fontWeight: 600 }}>✓ {lngParse.tipo}</span>
                 ) : longitude ? (
-                  <span style={{ fontSize: '10px', color: '#d97706' }}>
+                  <span style={{ fontSize: '12px', color: '#b45309' }}>
                     {lngParse.tipo === 'UTM_SEM_PARAMETROS' ? 'UTM (sem fuso confirmado)' : lngParse.tipo}
                   </span>
                 ) : null}
@@ -1679,7 +1679,7 @@ export function BarragemModal({
                 placeholder="Ex: 056°05'48,00&quot;W"
               />
               {lngParse.mensagem && !lngParse.valido && (
-                <span style={{ fontSize: '10px', color: '#dc2626', marginTop: '2px' }}>
+                <span style={{ fontSize: '12px', color: '#dc2626', marginTop: '3px' }}>
                   {lngParse.mensagem}
                 </span>
               )}
@@ -1694,7 +1694,7 @@ export function BarragemModal({
                   onClick={handleBuscarCar}
                   disabled={!hasValidCoords || isCarLoading}
                   style={{
-                    backgroundColor: hasValidCoords ? '#0369a1' : '#cbd5e1',
+                    backgroundColor: hasValidCoords ? '#0369a1' : '#64748b',
                     color: '#ffffff',
                     border: 'none',
                     display: 'inline-flex',
@@ -1702,8 +1702,8 @@ export function BarragemModal({
                     gap: '6px',
                     cursor: hasValidCoords && !isCarLoading ? 'pointer' : 'not-allowed',
                     fontWeight: 600,
-                    fontSize: '13px',
-                    padding: '8px 14px'
+                    fontSize: '13.5px',
+                    padding: '9px 16px'
                   }}
                   title={
                     hasValidCoords
@@ -1719,7 +1719,7 @@ export function BarragemModal({
                 </button>
 
                 {!hasValidCoords && (
-                  <span style={{ fontSize: '11px', color: '#64748b' }}>
+                  <span style={{ fontSize: '13px', color: '#475569' }}>
                     {latParse.tipo === 'UTM_SEM_PARAMETROS' || lngParse.tipo === 'UTM_SEM_PARAMETROS'
                       ? 'Coordenadas em UTM sem fuso confirmado. Informe coordenadas em formato GMS para busca espacial.'
                       : 'Informe latitude e longitude válidas no padrão GMS (DD°MM\'SS,SS"S e DDD°MM\'SS,SS"W) para consultar o imóvel no CAR/MT.'}
@@ -1727,7 +1727,7 @@ export function BarragemModal({
                 )}
 
                 {hasValidCoords && !isCarLoading && !showCarPreview && (
-                  <span style={{ fontSize: '11px', color: '#0369a1' }}>
+                  <span style={{ fontSize: '13px', color: '#0369a1' }}>
                     Coordenadas GMS válidas ({latParse.gms}, {lngParse.gms}) · Decimal: {latParse.decimal?.toFixed(6)}°, {lngParse.decimal?.toFixed(6)}° (EPSG:4326)
                   </span>
                 )}
@@ -1742,23 +1742,23 @@ export function BarragemModal({
                   border: '1px solid #fecaca',
                   borderRadius: '6px',
                   color: '#991b1b',
-                  fontSize: '12px',
+                  fontSize: '13.5px',
                   display: 'flex',
                   alignItems: 'flex-start',
                   justifyContent: 'space-between',
                   gap: '8px'
                 }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                    <span style={{ fontSize: '14px', lineHeight: 1 }}>⚠️</span>
+                    <span style={{ fontSize: '15px', lineHeight: 1 }}>⚠️</span>
                     <div>
                       <strong>Não foi possível obter dados do CAR:</strong>
-                      <div style={{ marginTop: '2px' }}>{carLookupError}</div>
+                      <div style={{ marginTop: '3px' }}>{carLookupError}</div>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setCarLookupError(null)}
-                    style={{ background: 'none', border: 'none', color: '#991b1b', cursor: 'pointer', fontSize: '14px', fontWeight: 'bold' }}
+                    style={{ background: 'none', border: 'none', color: '#991b1b', cursor: 'pointer', fontSize: '16px', fontWeight: 'bold' }}
                     title="Fechar aviso"
                   >
                     ×
@@ -1770,27 +1770,27 @@ export function BarragemModal({
               {showCarPreview && carLookupResult && carLookupResult.feicoes.length > 0 && currentFeat && (
                 <div style={{
                   marginTop: '12px',
-                  padding: '14px',
+                  padding: '16px',
                   backgroundColor: '#f0f9ff',
                   border: '1px solid #bae6fd',
                   borderRadius: '8px'
                 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '16px' }}>📍</span>
-                      <strong style={{ color: '#0369a1', fontSize: '14px' }}>
+                      <span style={{ fontSize: '17px' }}>📍</span>
+                      <strong style={{ color: '#0369a1', fontSize: '15px' }}>
                         Dados do Imóvel Rural — Base Pública SEMA-MT (CAR/MT)
                       </strong>
                     </div>
-                    <span style={{ fontSize: '11px', color: '#64748b' }}>
+                    <span style={{ fontSize: '12.5px', color: '#475569' }}>
                       Consulta: {new Date(carLookupResult.consultadoEm).toLocaleString('pt-BR')}
                     </span>
                   </div>
 
                   {/* Seletor de feições se houver mais de uma */}
                   {carLookupResult.feicoes.length > 1 && (
-                    <div style={{ marginBottom: '12px', padding: '8px 10px', backgroundColor: '#e0f2fe', borderRadius: '6px' }}>
-                      <label style={{ fontSize: '12px', fontWeight: 600, color: '#0369a1', display: 'block', marginBottom: '4px' }}>
+                    <div style={{ marginBottom: '12px', padding: '10px 12px', backgroundColor: '#e0f2fe', borderRadius: '6px' }}>
+                      <label style={{ fontSize: '13px', fontWeight: 600, color: '#0369a1', display: 'block', marginBottom: '5px' }}>
                         Foram identificadas {carLookupResult.feicoes.length} feições para esta coordenada. Selecione o imóvel desejado:
                       </label>
                       <select
@@ -1802,7 +1802,7 @@ export function BarragemModal({
                           setOverwriteMunicipio(false);
                           setShowFullCarDetails(false);
                         }}
-                        style={{ fontSize: '12px', padding: '6px 8px' }}
+                        style={{ fontSize: '13.5px', padding: '8px 10px' }}
                       >
                         {carLookupResult.feicoes.map((f, idx) => (
                           <option key={f.id || idx} value={idx}>
@@ -1818,20 +1818,20 @@ export function BarragemModal({
                     display: 'grid',
                     gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
                     gap: '10px',
-                    fontSize: '12px',
+                    fontSize: '13.5px',
                     marginBottom: '12px'
                   }}>
-                    <div style={{ backgroundColor: '#ffffff', padding: '8px 10px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                      <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: 500 }}>Número do CAR/MT</span>
+                    <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                      <span style={{ color: '#475569', display: 'block', fontSize: '12.5px', fontWeight: 500, marginBottom: '2px' }}>Número do CAR/MT</span>
                       <strong style={{ color: '#0f172a', wordBreak: 'break-all' }}>{cleanSemaRawText(currentFeat.car) || '—'}</strong>
                       {currentFeat.carFederal && (
-                        <span style={{ display: 'block', color: '#64748b', fontSize: '10px', marginTop: '2px', wordBreak: 'break-all' }}>
+                        <span style={{ display: 'block', color: '#475569', fontSize: '12px', marginTop: '3px', wordBreak: 'break-all' }}>
                           SICAR: {cleanSemaRawText(currentFeat.carFederal)}
                         </span>
                       )}
                       {Boolean(car.trim()) && currentFeat.car && car.trim() !== currentFeat.car && (
-                        <div style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px dashed #e2e8f0' }}>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: '#b45309' }}>
+                        <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0' }}>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: '#b45309', fontSize: '13px' }}>
                             <input
                               type="checkbox"
                               checked={overwriteCar}
@@ -1843,14 +1843,14 @@ export function BarragemModal({
                       )}
                     </div>
 
-                    <div style={{ backgroundColor: '#ffffff', padding: '8px 10px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                      <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: 500 }}>Município / UF</span>
+                    <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                      <span style={{ color: '#475569', display: 'block', fontSize: '12.5px', fontWeight: 500, marginBottom: '2px' }}>Município / UF</span>
                       <strong style={{ color: '#0f172a' }}>
                         {cleanSemaRawText(currentFeat.municipio) || (currentFeat.municipioCodigo ? `Código IBGE ${currentFeat.municipioCodigo}` : '—')} {currentFeat.uf ? `/ ${cleanSemaRawText(currentFeat.uf)}` : ''}
                       </strong>
                       {Boolean(municipio.trim()) && currentFeat.municipio && municipio.trim().toLowerCase() !== currentFeat.municipio.toLowerCase() && (
-                        <div style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px dashed #e2e8f0' }}>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: '#b45309' }}>
+                        <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0' }}>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: '#b45309', fontSize: '13px' }}>
                             <input
                               type="checkbox"
                               checked={overwriteMunicipio}
@@ -1862,23 +1862,23 @@ export function BarragemModal({
                       )}
                     </div>
 
-                    <div style={{ backgroundColor: '#ffffff', padding: '8px 10px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                      <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: 500 }}>Nome da Propriedade / Imóvel</span>
+                    <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                      <span style={{ color: '#475569', display: 'block', fontSize: '12.5px', fontWeight: 500, marginBottom: '2px' }}>Nome da Propriedade / Imóvel</span>
                       <strong style={{ color: '#0f172a' }}>{cleanSemaRawText(currentFeat.empreendimento) || '—'}</strong>
                       {currentFeat.areaHa && (
-                        <span style={{ display: 'block', color: '#64748b', fontSize: '11px', marginTop: '2px' }}>
+                        <span style={{ display: 'block', color: '#475569', fontSize: '12.5px', marginTop: '3px' }}>
                           Área: {currentFeat.areaHa} ha
                         </span>
                       )}
                     </div>
 
-                    <div style={{ backgroundColor: '#ffffff', padding: '8px 10px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                      <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: 500 }}>Nome dos Proprietários</span>
+                    <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                      <span style={{ color: '#475569', display: 'block', fontSize: '12.5px', fontWeight: 500, marginBottom: '2px' }}>Nome dos Proprietários</span>
                       <strong style={{ color: '#0f172a' }}>
                         {cleanSemaRawText(currentFeat.empreendedor) || 'Não informado pela base'}
                       </strong>
                       {currentFeat.situacaoCar && (
-                        <span style={{ display: 'block', color: '#64748b', fontSize: '11px', marginTop: '2px' }}>
+                        <span style={{ display: 'block', color: '#475569', fontSize: '12.5px', marginTop: '3px' }}>
                           Situação na base: {cleanSemaRawText(currentFeat.situacaoCar)}
                         </span>
                       )}
@@ -1906,20 +1906,20 @@ export function BarragemModal({
                             justifyContent: 'space-between',
                             alignItems: 'center',
                             gap: '8px',
-                            padding: '8px 10px',
+                            padding: '10px 12px',
                             background: showFullCarDetails ? '#e0f2fe' : '#f8fafc',
                             border: 'none',
                             borderBottom: showFullCarDetails ? '1px solid #cbd5e1' : 'none',
                             cursor: 'pointer',
                             color: '#0369a1',
-                            fontSize: '11.5px',
+                            fontSize: '13.5px',
                             fontWeight: 600
                           }}
                         >
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
                             <svg
-                              width="13"
-                              height="13"
+                              width="14"
+                              height="14"
                               viewBox="0 0 24 24"
                               fill="none"
                               stroke="currentColor"
@@ -1935,23 +1935,23 @@ export function BarragemModal({
                             </svg>
                             <span>Ficha Completa Retornada pela SEMA-MT ({allEntries.length} campo(s))</span>
                           </span>
-                          <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 500 }}>
+                          <span style={{ fontSize: '12.5px', color: '#475569', fontWeight: 500 }}>
                             {showFullCarDetails ? 'Suprimir' : 'Expandir'}
                           </span>
                         </button>
                         {showFullCarDetails && (
-                          <div style={{ padding: '10px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '7px' }}>
+                          <div style={{ padding: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '8px' }}>
                             {allEntries.map(entry => (
-                              <div key={entry.key} style={{ backgroundColor: '#f8fafc', padding: '6px 8px', borderRadius: '5px', border: '1px solid #e2e8f0' }}>
-                                <span style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: '#64748b' }}>
+                              <div key={entry.key} style={{ backgroundColor: '#f8fafc', padding: '8px 10px', borderRadius: '5px', border: '1px solid #e2e8f0' }}>
+                                <span style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '2px' }}>
                                   {entry.label}
                                 </span>
                                 {entry.isLink ? (
-                                  <a href={entry.value} target="_blank" rel="noopener noreferrer" style={{ fontSize: '11.5px', color: '#0369a1', fontWeight: 600, textDecoration: 'underline' }}>
+                                  <a href={entry.value} target="_blank" rel="noopener noreferrer" style={{ fontSize: '13px', color: '#0369a1', fontWeight: 600, textDecoration: 'underline' }}>
                                     Acessar documento ↗
                                   </a>
                                 ) : (
-                                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#0f172a', wordBreak: 'break-word', display: 'block' }}>
+                                  <span style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a', wordBreak: 'break-word', display: 'block' }}>
                                     {entry.value}
                                   </span>
                                 )}
@@ -1965,13 +1965,13 @@ export function BarragemModal({
 
                   {/* Aviso fixo obrigatório */}
                   <div style={{
-                    padding: '8px 10px',
+                    padding: '10px 12px',
                     backgroundColor: '#fffbeb',
                     border: '1px solid #fef3c7',
                     borderRadius: '6px',
                     color: '#92400e',
-                    fontSize: '11.5px',
-                    lineHeight: '1.4',
+                    fontSize: '13px',
+                    lineHeight: '1.45',
                     marginBottom: '12px'
                   }}>
                     ⚠️ <b>Aviso:</b> A coordenada identifica o imóvel que contém o ponto; não confirma a posição do barramento.
@@ -1986,7 +1986,7 @@ export function BarragemModal({
                         setShowCarPreview(false);
                         setCarLookupResult(null);
                       }}
-                      style={{ fontSize: '12px', padding: '6px 12px' }}
+                      style={{ fontSize: '13.5px', padding: '8px 14px' }}
                     >
                       Cancelar
                     </button>
@@ -1994,7 +1994,7 @@ export function BarragemModal({
                       type="button"
                       className="btn green"
                       onClick={handleAplicarCar}
-                      style={{ fontSize: '12px', padding: '6px 14px' }}
+                      style={{ fontSize: '13.5px', padding: '8px 16px' }}
                     >
                       Aplicar dados ao cadastro
                     </button>
@@ -2318,7 +2318,8 @@ export function RtModal({
                 border: '1px solid #fde68a',
                 borderRadius: '8px',
                 color: '#92400e',
-                fontSize: '12px'
+                fontSize: '13.5px',
+                lineHeight: 1.5
               }}
             >
               <strong>⚠️ Atenção à duplicidade cadastral:</strong> Já existe um profissional cadastrado com este{' '}
@@ -2333,12 +2334,13 @@ export function RtModal({
             <div
               style={{
                 marginBottom: '14px',
-                padding: '10px 14px',
+                padding: '12px 14px',
                 background: '#eff6ff',
                 border: '1px solid #bfdbfe',
                 borderRadius: '8px',
                 color: '#1e40af',
-                fontSize: '12px'
+                fontSize: '13.5px',
+                lineHeight: 1.5
               }}
             >
               ℹ️ <b>Registro pendente de conferência:</b> Este cadastro foi importado sem identificador único (CPF ou Registro ausente).
@@ -2348,7 +2350,7 @@ export function RtModal({
 
           {/* SEÇÃO 1: DADOS DO PROFISSIONAL */}
           <div style={{ marginBottom: '16px' }}>
-            <h4 style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#047857', marginBottom: '10px' }}>
+            <h4 style={{ fontSize: '13.5px', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#047857', marginBottom: '12px' }}>
               1. Identificação do Profissional
             </h4>
             <div className="form-grid">
@@ -2462,10 +2464,10 @@ export function RtModal({
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
               <div>
-                <h4 style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#047857', margin: 0 }}>
+                <h4 style={{ fontSize: '13.5px', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#047857', margin: 0 }}>
                   2. Vínculos de ART/RRT e Barragens Vinculadas ({vinculos.length})
                 </h4>
-                <p className="micro muted" style={{ margin: '2px 0 0' }}>
+                <p className="micro muted" style={{ margin: '4px 0 0' }}>
                   Cada vínculo associa formalmente uma ART/RRT deste profissional a uma barragem.
                 </p>
               </div>
@@ -2482,35 +2484,36 @@ export function RtModal({
                     <div
                       key={vinc.id || idx}
                       style={{
-                        padding: '10px 14px',
+                        padding: '12px 14px',
                         background: isEditingThis ? '#f0fdf4' : '#f8fafc',
                         border: isEditingThis ? '1px solid #86efac' : '1px solid #e2e8f0',
                         borderRadius: '8px',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: '12px'
+                        gap: '12px',
+                        flexWrap: 'wrap'
                       }}
                     >
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                           <span
                             style={{
                               background: '#047857',
                               color: 'white',
-                              padding: '2px 6px',
+                              padding: '3px 8px',
                               borderRadius: '4px',
-                              fontSize: '11px',
+                              fontSize: '12.5px',
                               fontWeight: 700
                             }}
                           >
                             ART: {vinc.art || vinc.artRrt || 'S/N'}
                           </span>
-                          <span style={{ fontSize: '12px', fontWeight: 600, color: '#1e293b' }}>
+                          <span style={{ fontSize: '14px', fontWeight: 600, color: '#1e293b' }}>
                             ➔ {damName}
                           </span>
                         </div>
-                        <div style={{ fontSize: '11px', color: '#64748b', display: 'flex', gap: '10px' }}>
+                        <div style={{ fontSize: '13px', color: '#475569', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                           <span>Validade: <b>{vinc.validade || 'Não informada'}</b></span>
                           <span>Situação: <b>{vinc.situacao || 'Ativo'}</b></span>
                           {vinc.observacoes && <span>Obs: {vinc.observacoes}</span>}
@@ -2521,7 +2524,7 @@ export function RtModal({
                         <button
                           type="button"
                           className="btn soft small"
-                          style={{ padding: '3px 8px', fontSize: '11px' }}
+                          style={{ padding: '5px 10px', fontSize: '12.5px' }}
                           onClick={() => handleEditVinculo(idx)}
                         >
                           {isEditingThis ? 'Editando...' : 'Editar'}
@@ -2529,7 +2532,7 @@ export function RtModal({
                         <button
                           type="button"
                           className="btn soft small"
-                          style={{ padding: '3px 8px', fontSize: '11px', color: '#dc2626' }}
+                          style={{ padding: '5px 10px', fontSize: '12.5px', color: '#dc2626' }}
                           onClick={() => handleRemoveVinculo(idx)}
                           title="Remover este vínculo de ART"
                         >
@@ -2548,8 +2551,8 @@ export function RtModal({
                   border: '1px dashed #cbd5e1',
                   borderRadius: '8px',
                   textAlign: 'center',
-                  color: '#64748b',
-                  fontSize: '12px',
+                  color: '#475569',
+                  fontSize: '13.5px',
                   marginBottom: '16px'
                 }}
               >
@@ -2560,19 +2563,19 @@ export function RtModal({
             {/* Painel de inclusão / edição de vínculo */}
             <div
               style={{
-                padding: '14px',
+                padding: '16px',
                 background: '#f0fdf4',
                 border: '1px solid #bbf7d0',
                 borderRadius: '8px'
               }}
             >
-              <strong style={{ fontSize: '12px', color: '#166534', display: 'block', marginBottom: '8px' }}>
+              <strong style={{ fontSize: '14px', color: '#166534', display: 'block', marginBottom: '10px' }}>
                 {editingVincIndex !== null ? '✏️ Alterar dados do vínculo selecionado' : '＋ Adicionar novo vínculo de ART / Barragem'}
               </strong>
 
-              <div className="form-grid" style={{ gap: '10px' }}>
+              <div className="form-grid" style={{ gap: '12px' }}>
                 <div className="form-field">
-                  <label style={{ fontSize: '11px' }}>Número da ART/RRT · obrigatório</label>
+                  <label style={{ fontSize: '13px' }}>Número da ART/RRT · obrigatório</label>
                   <input
                     className="input"
                     value={vincArt}
@@ -2593,7 +2596,7 @@ export function RtModal({
                 </div>
 
                 <div className="form-field">
-                  <label style={{ fontSize: '11px' }}>Validade da ART/RRT</label>
+                  <label style={{ fontSize: '13px' }}>Validade da ART/RRT</label>
                   <input
                     className="input"
                     type="date"
@@ -2603,7 +2606,7 @@ export function RtModal({
                 </div>
 
                 <div className="form-field">
-                  <label style={{ fontSize: '11px' }}>Situação do vínculo</label>
+                  <label style={{ fontSize: '13px' }}>Situação do vínculo</label>
                   <select
                     className="select"
                     value={vincSituacao}
@@ -2617,7 +2620,7 @@ export function RtModal({
                 </div>
 
                 <div className="form-field full">
-                  <label style={{ fontSize: '11px' }}>Observação específica da ART (opcional)</label>
+                  <label style={{ fontSize: '13px' }}>Observação específica da ART (opcional)</label>
                   <input
                     className="input"
                     value={vincObs}

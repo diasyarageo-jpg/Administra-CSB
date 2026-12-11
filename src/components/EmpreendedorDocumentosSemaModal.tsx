@@ -292,7 +292,7 @@ export function EmpreendedorDocumentosSemaModal({
             border: '1px solid #fecaca',
             borderRadius: '8px',
             color: '#991b1b',
-            fontSize: '13px'
+            fontSize: '14px'
           }}
         >
           <strong>Falha na consulta à base da SEMA-MT:</strong> {data.erroGeral}
@@ -322,7 +322,7 @@ export function EmpreendedorDocumentosSemaModal({
                 backgroundColor: '#fffbeb',
                 border: '1px solid #fde68a',
                 borderRadius: '6px',
-                fontSize: '12px',
+                fontSize: '13.5px',
                 color: '#92400e',
                 marginBottom: '12px'
               }}
@@ -343,7 +343,7 @@ export function EmpreendedorDocumentosSemaModal({
             border: '1px solid #fecaca',
             borderRadius: '8px',
             color: '#991b1b',
-            fontSize: '12.5px'
+            fontSize: '13.5px'
           }}
         >
           <strong style={{ display: 'block', marginBottom: '6px' }}>
@@ -367,7 +367,7 @@ export function EmpreendedorDocumentosSemaModal({
             border: '1px solid #fde68a',
             borderRadius: '8px',
             color: '#92400e',
-            fontSize: '12.5px',
+            fontSize: '13.5px',
             lineHeight: 1.5
           }}
         >
@@ -379,7 +379,7 @@ export function EmpreendedorDocumentosSemaModal({
               <strong>{n.titulo || n.camada.replace('Geoportal:', '')}:</strong> {n.mensagem}
             </div>
           ))}
-          <div style={{ marginTop: '8px', fontSize: '12px', color: '#78350f' }}>
+          <div style={{ marginTop: '8px', fontSize: '13px', color: '#78350f' }}>
             Informe o <strong>Número do CAR/MT</strong>, vincule uma barragem com coordenadas ou ative a <strong>busca exploratória por nome</strong>.
           </div>
         </div>
@@ -395,7 +395,7 @@ export function EmpreendedorDocumentosSemaModal({
           borderRadius: '8px',
           border: '1px solid #e2e8f0',
           color: '#475569',
-          fontSize: '12.5px'
+          fontSize: '13.5px'
         }}
       >
         <strong style={{ display: 'block', color: '#334155', marginBottom: '4px' }}>
@@ -403,7 +403,7 @@ export function EmpreendedorDocumentosSemaModal({
         </strong>
         <span>{emptyLabel}</span>
         {falhas.length > 0 && (
-          <div style={{ marginTop: '6px', fontSize: '11.5px', color: '#991b1b' }}>
+          <div style={{ marginTop: '6px', fontSize: '13px', color: '#991b1b' }}>
             Falha parcial em {falhas.length} base(s): {falhas.map(f => f.titulo || f.camada.replace('Geoportal:', '')).join(', ')}.
           </div>
         )}
@@ -434,7 +434,7 @@ export function EmpreendedorDocumentosSemaModal({
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
-          <strong style={{ fontSize: '11.5px', color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+          <strong style={{ fontSize: '13px', color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
             Ficha Completa Retornada pela SEMA-MT ({filledEntries.length} preenchido(s) · {allEntries.length} total)
           </strong>
           {emptyEntries.length > 0 && filledEntries.length > 0 && (
@@ -447,10 +447,10 @@ export function EmpreendedorDocumentosSemaModal({
                 background: '#ffffff',
                 border: '1px solid #cbd5e1',
                 borderRadius: '6px',
-                padding: '3px 9px',
+                padding: '5px 11px',
                 color: '#0369a1',
                 cursor: 'pointer',
-                fontSize: '11px',
+                fontSize: '12.5px',
                 fontWeight: 600
               }}
             >
@@ -476,15 +476,15 @@ export function EmpreendedorDocumentosSemaModal({
                 border: '1px solid #e2e8f0',
                 borderRadius: '6px',
                 padding: '8px 10px',
-                opacity: entry.isEmpty ? 0.72 : 1
+                opacity: entry.isEmpty ? 0.85 : 1
               }}
             >
               <span
                 style={{
                   display: 'block',
-                  fontSize: '10.5px',
+                  fontSize: '12px',
                   fontWeight: 600,
-                  color: '#64748b',
+                  color: '#475569',
                   marginBottom: '2px'
                 }}
               >
@@ -496,7 +496,7 @@ export function EmpreendedorDocumentosSemaModal({
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
-                    fontSize: '12px',
+                    fontSize: '13.5px',
                     color: '#0369a1',
                     fontWeight: 600,
                     wordBreak: 'break-all',
@@ -508,9 +508,9 @@ export function EmpreendedorDocumentosSemaModal({
               ) : (
                 <span
                   style={{
-                    fontSize: '12.5px',
+                    fontSize: '13.5px',
                     fontWeight: entry.isEmpty ? 400 : 600,
-                    color: entry.isEmpty ? '#94a3b8' : '#0f172a',
+                    color: entry.isEmpty ? '#475569' : '#0f172a',
                     wordBreak: 'break-word',
                     display: 'block'
                   }}
@@ -604,10 +604,10 @@ export function EmpreendedorDocumentosSemaModal({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', marginBottom: '6px' }}>
-          <strong style={{ fontSize: '12px', color: '#065f46', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+          <strong style={{ fontSize: '13px', color: '#065f46', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
             Barragem(ns) Cadastrada(s) Neste CAR ({barragensDoCar.length})
           </strong>
-          <span style={{ fontSize: '11px', fontWeight: 600, color: '#047857' }}>
+          <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#047857' }}>
             Registro localizado no nosso cadastro
           </span>
         </div>
@@ -643,20 +643,20 @@ export function EmpreendedorDocumentosSemaModal({
                   backgroundColor: '#ffffff',
                   border: isDamExpanded ? '1.5px solid #059669' : '1px solid #a7f3d0',
                   borderRadius: '6px',
-                  padding: '9px 11px',
-                  fontSize: '12px'
+                  padding: '10px 12px',
+                  fontSize: '13.5px'
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', flex: '1 1 240px' }}>
-                    <strong style={{ color: '#064e3b', fontSize: '13px' }}>
+                    <strong style={{ color: '#064e3b', fontSize: '14.5px' }}>
                       {bar.nome || bar.nomeBarragem || 'Barragem cadastrada'}
                     </strong>
                     <span
                       style={{
-                        padding: '2px 7px',
+                        padding: '2px 8px',
                         borderRadius: '4px',
-                        fontSize: '10.5px',
+                        fontSize: '12px',
                         fontWeight: 700,
                         backgroundColor: vinculadoAqui ? '#d1fae5' : '#fef3c7',
                         color: vinculadoAqui ? '#065f46' : '#92400e'
@@ -667,9 +667,9 @@ export function EmpreendedorDocumentosSemaModal({
                     {hasDpaClassificada && (
                       <span
                         style={{
-                          padding: '2px 7px',
+                          padding: '2px 8px',
                           borderRadius: '4px',
-                          fontSize: '10.5px',
+                          fontSize: '12px',
                           fontWeight: 700,
                           backgroundColor:
                             String(dpaVal).toLowerCase() === 'alto'
@@ -691,9 +691,9 @@ export function EmpreendedorDocumentosSemaModal({
                     {bar.situacao && (
                       <span
                         style={{
-                          padding: '2px 7px',
+                          padding: '2px 8px',
                           borderRadius: '4px',
-                          fontSize: '10.5px',
+                          fontSize: '12px',
                           fontWeight: 600,
                           backgroundColor: '#f1f5f9',
                           color: '#334155'
@@ -705,9 +705,9 @@ export function EmpreendedorDocumentosSemaModal({
                     {docsDaBarragem.length > 0 && (
                       <span
                         style={{
-                          padding: '2px 7px',
+                          padding: '2px 8px',
                           borderRadius: '4px',
-                          fontSize: '10.5px',
+                          fontSize: '12px',
                           fontWeight: 700,
                           backgroundColor: '#e0f2fe',
                           color: '#0369a1'
@@ -730,10 +730,10 @@ export function EmpreendedorDocumentosSemaModal({
                       background: isDamExpanded ? '#d1fae5' : '#f8fafc',
                       border: '1px solid #6ee7b7',
                       borderRadius: '6px',
-                      padding: '4px 9px',
+                      padding: '6px 11px',
                       color: '#065f46',
                       cursor: 'pointer',
-                      fontSize: '11px',
+                      fontSize: '12.5px',
                       fontWeight: 700
                     }}
                   >
@@ -757,7 +757,7 @@ export function EmpreendedorDocumentosSemaModal({
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginTop: '4px', fontSize: '11.5px', color: '#334155' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginTop: '6px', fontSize: '13px', color: '#334155' }}>
                   {bar.car && (
                     <span>
                       CAR cadastrado: <strong style={{ color: '#047857', fontFamily: 'monospace' }}>{bar.car}</strong>
@@ -798,23 +798,23 @@ export function EmpreendedorDocumentosSemaModal({
                   >
                     {/* Resumo técnico e cadastral da barragem */}
                     <div>
-                      <strong style={{ fontSize: '11px', color: '#065f46', textTransform: 'uppercase', letterSpacing: '0.03em', display: 'block', marginBottom: '6px' }}>
+                      <strong style={{ fontSize: '12.5px', color: '#065f46', textTransform: 'uppercase', letterSpacing: '0.03em', display: 'block', marginBottom: '6px' }}>
                         Resumo dos Dados da Barragem
                       </strong>
                       <div
                         style={{
                           display: 'grid',
-                          gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
                           gap: '6px'
                         }}
                       >
-                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '5px', padding: '6px 8px' }}>
-                          <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Altura do Maciço</span>
-                          <strong style={{ fontSize: '12px', color: '#0f172a' }}>{alturaDisplay}</strong>
+                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '5px', padding: '7px 9px' }}>
+                          <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Altura do Maciço</span>
+                          <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{alturaDisplay}</strong>
                         </div>
-                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '5px', padding: '6px 8px' }}>
-                          <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Volume do Reservatório</span>
-                          <strong style={{ fontSize: '12px', color: '#0f172a' }}>{volumeDisplay}</strong>
+                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '5px', padding: '7px 9px' }}>
+                          <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Volume do Reservatório</span>
+                          <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{volumeDisplay}</strong>
                         </div>
                         <div
                           style={{
@@ -827,49 +827,49 @@ export function EmpreendedorDocumentosSemaModal({
                               : '#f8fafc',
                             border: hasDpaClassificada ? '1px solid #94a3b8' : '1px solid #cbd5e1',
                             borderRadius: '5px',
-                            padding: '6px 8px'
+                            padding: '7px 9px'
                           }}
                         >
-                          <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Dano Potencial Associado (DPA)</span>
-                          <strong style={{ fontSize: '12px', color: '#0f172a' }}>
+                          <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Dano Potencial Associado (DPA)</span>
+                          <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>
                             {hasDpaClassificada ? `${dpaVal} (Classificada)` : 'Não classificada'}
                           </strong>
                         </div>
-                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '6px 8px' }}>
-                          <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Categoria de Risco (CRI)</span>
-                          <strong style={{ fontSize: '11.5px', color: '#0f172a' }}>{criVal || 'Não classificada'}</strong>
+                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '7px 9px' }}>
+                          <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Categoria de Risco (CRI)</span>
+                          <strong style={{ fontSize: '13px', color: '#0f172a' }}>{criVal || 'Não classificada'}</strong>
                         </div>
-                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '6px 8px' }}>
-                          <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Empreendimento / Fazenda</span>
-                          <strong style={{ fontSize: '11.5px', color: '#0f172a' }}>{bar.empreendimento || 'Não informado'}</strong>
+                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '7px 9px' }}>
+                          <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Empreendimento / Fazenda</span>
+                          <strong style={{ fontSize: '13px', color: '#0f172a' }}>{bar.empreendimento || 'Não informado'}</strong>
                         </div>
-                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '6px 8px' }}>
-                          <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Curso d’Água / Bacia</span>
-                          <strong style={{ fontSize: '11.5px', color: '#0f172a' }}>{bar.cursoAgua || bar.cursoDagua || bar.rio || 'Não informado'}</strong>
+                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '7px 9px' }}>
+                          <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Curso d’Água / Bacia</span>
+                          <strong style={{ fontSize: '13px', color: '#0f172a' }}>{bar.cursoAgua || bar.cursoDagua || bar.rio || 'Não informado'}</strong>
                         </div>
-                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '6px 8px' }}>
-                          <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Município / UF</span>
-                          <strong style={{ fontSize: '11.5px', color: '#0f172a' }}>
+                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '7px 9px' }}>
+                          <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Município / UF</span>
+                          <strong style={{ fontSize: '13px', color: '#0f172a' }}>
                             {bar.municipio ? `${bar.municipio}${bar.uf ? `/${bar.uf}` : ''}` : bar.uf || 'Não informado'}
                           </strong>
                         </div>
-                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '6px 8px' }}>
-                          <span style={{ display: 'block', fontSize: '10px', color: '#64748b' }}>Coordenadas</span>
-                          <strong style={{ fontSize: '11px', color: '#0f172a', fontFamily: 'monospace' }}>
+                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '7px 9px' }}>
+                          <span style={{ display: 'block', fontSize: '12px', color: '#475569' }}>Coordenadas</span>
+                          <strong style={{ fontSize: '12.5px', color: '#0f172a', fontFamily: 'monospace' }}>
                             {latFmt || lngFmt ? `${latFmt || '—'} / ${lngFmt || '—'}` : 'Não informadas'}
                           </strong>
                         </div>
                       </div>
 
                       {rtsDaBarragem.length > 0 && (
-                        <div style={{ marginTop: '6px', fontSize: '11.5px', color: '#334155', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '6px 8px' }}>
+                        <div style={{ marginTop: '6px', fontSize: '13px', color: '#334155', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '7px 9px' }}>
                           <strong style={{ color: '#0f172a' }}>Responsável(is) Técnico(s): </strong>
                           {rtsDaBarragem.map(r => (r.art ? `${r.nome} (ART: ${r.art})` : r.nome)).join('; ')}
                         </div>
                       )}
 
                       {bar.observacoes && (
-                        <div style={{ marginTop: '6px', fontSize: '11.5px', color: '#475569', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '6px 8px' }}>
+                        <div style={{ marginTop: '6px', fontSize: '13px', color: '#475569', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '7px 9px' }}>
                           <strong style={{ color: '#0f172a' }}>Observações: </strong>
                           <span>{bar.observacoes}</span>
                         </div>
@@ -878,16 +878,16 @@ export function EmpreendedorDocumentosSemaModal({
 
                     {/* Documentos emitidos para esta barragem */}
                     <div>
-                      <strong style={{ fontSize: '11px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.03em', display: 'block', marginBottom: '6px' }}>
+                      <strong style={{ fontSize: '12.5px', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.03em', display: 'block', marginBottom: '6px' }}>
                         Documentos Emitidos (Classificação, Notificação, Ofício, etc.) ({docsDaBarragem.length})
                       </strong>
 
                       {isLoadingDocsBarragem && docsDaBarragem.length === 0 ? (
-                        <div style={{ fontSize: '11.5px', color: '#64748b', padding: '6px 8px', backgroundColor: '#f8fafc', borderRadius: '5px' }}>
+                        <div style={{ fontSize: '13px', color: '#475569', padding: '7px 9px', backgroundColor: '#f8fafc', borderRadius: '5px' }}>
                           Consultando documentos emitidos vinculados...
                         </div>
                       ) : docsDaBarragem.length === 0 ? (
-                        <div style={{ fontSize: '11.5px', color: '#64748b', padding: '8px 10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px' }}>
+                        <div style={{ fontSize: '13px', color: '#475569', padding: '8px 10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '5px' }}>
                           Nenhum documento emitido (parecer de classificação, notificação, ofício ou portaria) registrado para esta barragem até o momento.
                         </div>
                       ) : (
@@ -901,17 +901,17 @@ export function EmpreendedorDocumentosSemaModal({
                                   backgroundColor: '#f8fafc',
                                   border: '1px solid #e2e8f0',
                                   borderRadius: '6px',
-                                  padding: '7px 10px',
-                                  fontSize: '11.5px'
+                                  padding: '8px 10px',
+                                  fontSize: '13px'
                                 }}
                               >
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                                     <span
                                       style={{
-                                        padding: '1px 6px',
+                                        padding: '2px 7px',
                                         borderRadius: '4px',
-                                        fontSize: '10px',
+                                        fontSize: '12px',
                                         fontWeight: 700,
                                         backgroundColor: colors.bg,
                                         color: colors.fg,
@@ -924,14 +924,14 @@ export function EmpreendedorDocumentosSemaModal({
                                       {doc.numero ? `${doc.titulo} · Nº ${doc.numero}` : doc.titulo}
                                     </strong>
                                   </div>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#475569' }}>
-                                    <span style={{ padding: '1px 6px', borderRadius: '4px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', fontSize: '10px', fontWeight: 600 }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', color: '#475569' }}>
+                                    <span style={{ padding: '2px 7px', borderRadius: '4px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', fontSize: '12px', fontWeight: 600 }}>
                                       {doc.origemSistema}
                                     </span>
                                     {doc.dataEmissao && <strong>{formatDateDocBr(doc.dataEmissao)}</strong>}
                                   </div>
                                 </div>
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '3px', fontSize: '11px', color: '#475569' }}>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '4px', fontSize: '12.5px', color: '#475569' }}>
                                   {doc.situacao && <span>Situação: <b>{doc.situacao}</b></span>}
                                   {doc.processo && <span>Processo: <b>{doc.processo}</b></span>}
                                   {doc.analistas && doc.analistas.length > 0 && (
@@ -992,7 +992,7 @@ export function EmpreendedorDocumentosSemaModal({
               borderLeft: '5px solid #059669',
               borderRadius: '8px',
               color: '#065f46',
-              fontSize: '12.5px',
+              fontSize: '13.5px',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -1001,10 +1001,10 @@ export function EmpreendedorDocumentosSemaModal({
             }}
           >
             <div>
-              <strong style={{ display: 'block', fontSize: '13px' }}>
+              <strong style={{ display: 'block', fontSize: '14.5px' }}>
                 Destaque para análise: {totalComBarragem} imóvel(is) com CAR vinculado a barragem(ns) cadastrada(s)
               </strong>
-              <span style={{ fontSize: '11.5px', color: '#047857' }}>
+              <span style={{ fontSize: '13px', color: '#047857' }}>
                 Os registros destacados em verde abaixo possuem correspondência direta com barragens do nosso banco de dados.
               </span>
             </div>
@@ -1012,7 +1012,7 @@ export function EmpreendedorDocumentosSemaModal({
               style={{
                 padding: '4px 10px',
                 borderRadius: '6px',
-                fontSize: '11px',
+                fontSize: '12.5px',
                 fontWeight: 700,
                 backgroundColor: '#059669',
                 color: '#ffffff'
@@ -1054,7 +1054,7 @@ export function EmpreendedorDocumentosSemaModal({
                         style={{
                           padding: '3px 9px',
                           borderRadius: '4px',
-                          fontSize: '11px',
+                          fontSize: '12px',
                           fontWeight: 700,
                           backgroundColor: '#059669',
                           color: '#ffffff',
@@ -1068,7 +1068,7 @@ export function EmpreendedorDocumentosSemaModal({
                       style={{
                         padding: '2px 8px',
                         borderRadius: '4px',
-                        fontSize: '11px',
+                        fontSize: '12px',
                         fontWeight: 600,
                         backgroundColor: hasBarragem ? '#d1fae5' : '#e0f2fe',
                         color: hasBarragem ? '#065f46' : '#0369a1'
@@ -1076,7 +1076,7 @@ export function EmpreendedorDocumentosSemaModal({
                     >
                       {item.camadaTitulo || item.camadaOrigem.replace('Geoportal:', '')}
                     </span>
-                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>
+                    <strong style={{ fontSize: '15.5px', color: '#0f172a' }}>
                       {cleanTitulo}
                     </strong>
                     {cleanStatus && (
@@ -1084,7 +1084,7 @@ export function EmpreendedorDocumentosSemaModal({
                         style={{
                           padding: '2px 8px',
                           borderRadius: '4px',
-                          fontSize: '10.5px',
+                          fontSize: '12px',
                           fontWeight: 600,
                           backgroundColor: '#f1f5f9',
                           color: '#334155',
@@ -1097,9 +1097,9 @@ export function EmpreendedorDocumentosSemaModal({
                     {item.correspondenciaExploratoria && (
                       <span
                         style={{
-                          padding: '2px 6px',
+                          padding: '2px 7px',
                           borderRadius: '4px',
-                          fontSize: '10px',
+                          fontSize: '12px',
                           fontWeight: 600,
                           backgroundColor: '#fef3c7',
                           color: '#92400e'
@@ -1110,33 +1110,33 @@ export function EmpreendedorDocumentosSemaModal({
                     )}
                   </div>
 
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', fontSize: '12.5px', color: '#334155', marginTop: '8px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', fontSize: '13.5px', color: '#334155', marginTop: '8px' }}>
                     {cleanDocNumber && (
                       <div>
-                        <span style={{ color: '#64748b' }}>CAR Estadual: </span>
+                        <span style={{ color: '#475569' }}>CAR Estadual: </span>
                         <strong style={{ color: hasBarragem ? '#065f46' : '#0369a1' }}>{cleanDocNumber}</strong>
                       </div>
                     )}
                     {item.carFederal && (
                       <div>
-                        <span style={{ color: '#64748b' }}>CAR Federal (SICAR): </span>
-                        <strong style={{ color: '#0f172a', fontFamily: 'monospace', fontSize: '12px' }}>
+                        <span style={{ color: '#475569' }}>CAR Federal (SICAR): </span>
+                        <strong style={{ color: '#0f172a', fontFamily: 'monospace', fontSize: '13px' }}>
                           {stripOuterQuotesAndBrackets(item.carFederal)}
                         </strong>
                       </div>
                     )}
                     {cleanCpfCnpj && (
                       <div>
-                        <span style={{ color: '#64748b' }}>CPF / CNPJ: </span>
+                        <span style={{ color: '#475569' }}>CPF / CNPJ: </span>
                         <strong style={{ color: '#0f172a', fontFamily: 'monospace' }}>{cleanCpfCnpj}</strong>
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div style={{ fontSize: '12px', color: '#475569', textAlign: 'right' }}>
+                <div style={{ fontSize: '13px', color: '#475569', textAlign: 'right' }}>
                   {item.areaHa && (
-                    <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '13px' }}>
+                    <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '14px' }}>
                       Área: {item.areaHa}
                     </div>
                   )}
@@ -1150,11 +1150,11 @@ export function EmpreendedorDocumentosSemaModal({
                 <div
                   style={{
                     marginTop: '10px',
-                    fontSize: '12.5px',
+                    fontSize: '13.5px',
                     color: '#0f172a',
                     backgroundColor: hasBarragem ? '#ffffff' : '#f0f9ff',
                     border: hasBarragem ? '1px solid #a7f3d0' : '1px solid #bae6fd',
-                    padding: '8px 12px',
+                    padding: '9px 12px',
                     borderRadius: '6px'
                   }}
                 >
@@ -1171,7 +1171,7 @@ export function EmpreendedorDocumentosSemaModal({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn light"
-                      style={{ fontSize: '11.5px', padding: '4px 10px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                      style={{ fontSize: '13px', padding: '6px 12px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                     >
                       <span>↗</span> Acessar documento oficial
                     </a>
@@ -1190,10 +1190,10 @@ export function EmpreendedorDocumentosSemaModal({
                     background: isExpanded ? '#e0f2fe' : '#ffffff',
                     border: '1px solid #cbd5e1',
                     borderRadius: '6px',
-                    padding: '4px 10px',
+                    padding: '6px 12px',
                     color: '#0369a1',
                     cursor: 'pointer',
-                    fontSize: '11.5px',
+                    fontSize: '13px',
                     fontWeight: 600
                   }}
                 >
@@ -1274,7 +1274,7 @@ export function EmpreendedorDocumentosSemaModal({
                         style={{
                           padding: '2px 8px',
                           borderRadius: '4px',
-                          fontSize: '10.5px',
+                          fontSize: '12px',
                           fontWeight: 700,
                           backgroundColor: '#059669',
                           color: '#ffffff'
@@ -1283,21 +1283,21 @@ export function EmpreendedorDocumentosSemaModal({
                         BARRAGEM NO NOSSO CADASTRO
                       </span>
                     )}
-                    <span className="badge blue" style={{ fontSize: '10.5px' }}>{cleanTipo}</span>
-                    <strong style={{ fontSize: '14px', color: '#0f172a' }}>
+                    <span className="badge blue" style={{ fontSize: '12px' }}>{cleanTipo}</span>
+                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>
                       {cleanNumero ? `Nº ${cleanNumero}` : 'Registro SEMA-MT'}
                     </strong>
                     {cleanStatus && (
-                      <span className="badge gray" style={{ fontSize: '10.5px' }}>
+                      <span className="badge gray" style={{ fontSize: '12px' }}>
                         {cleanStatus}
                       </span>
                     )}
                     {item.correspondenciaExploratoria && (
                       <span
                         style={{
-                          padding: '2px 6px',
+                          padding: '2px 7px',
                           borderRadius: '4px',
-                          fontSize: '10px',
+                          fontSize: '12px',
                           fontWeight: 600,
                           backgroundColor: '#fef3c7',
                           color: '#92400e'
@@ -1308,46 +1308,46 @@ export function EmpreendedorDocumentosSemaModal({
                     )}
                   </div>
                   {cleanNome && cleanNome !== cleanTipo && (
-                    <div style={{ fontSize: '12.5px', color: '#334155', fontWeight: 600, marginTop: '4px' }}>
+                    <div style={{ fontSize: '13.5px', color: '#334155', fontWeight: 600, marginTop: '4px' }}>
                       {cleanNome}
                     </div>
                   )}
                 </div>
 
-                <div style={{ fontSize: '11.5px', color: '#64748b', textAlign: 'right' }}>
+                <div style={{ fontSize: '13px', color: '#475569', textAlign: 'right' }}>
                   {item.dataDocumento && <div>Data: <strong style={{ color: '#0f172a' }}>{stripOuterQuotesAndBrackets(item.dataDocumento)}</strong></div>}
                   {item.dataValidade && <div>Vencimento/Validade: <strong style={{ color: '#0f172a' }}>{stripOuterQuotesAndBrackets(item.dataValidade)}</strong></div>}
                 </div>
               </div>
 
-              <div style={{ marginTop: '10px', fontSize: '12.5px', color: '#334155', display: 'flex', flexWrap: 'wrap', gap: '14px' }}>
+              <div style={{ marginTop: '10px', fontSize: '13.5px', color: '#334155', display: 'flex', flexWrap: 'wrap', gap: '14px' }}>
                 {cleanTitular && (
                   <div>
-                    <span style={{ color: '#64748b' }}>Titular / Razão Social: </span>
+                    <span style={{ color: '#475569' }}>Titular / Razão Social: </span>
                     <strong style={{ color: '#0f172a' }}>{cleanTitular}</strong>
                   </div>
                 )}
                 {cleanCpfCnpj && (
                   <div>
-                    <span style={{ color: '#64748b' }}>CPF / CNPJ: </span>
+                    <span style={{ color: '#475569' }}>CPF / CNPJ: </span>
                     <strong style={{ color: '#0f172a', fontFamily: 'monospace' }}>{cleanCpfCnpj}</strong>
                   </div>
                 )}
                 {item.numeroProcesso && (
                   <div>
-                    <span style={{ color: '#64748b' }}>Processo/Protocolo: </span>
+                    <span style={{ color: '#475569' }}>Processo/Protocolo: </span>
                     <strong>{stripOuterQuotesAndBrackets(item.numeroProcesso)}</strong>
                   </div>
                 )}
                 {item.municipio && (
                   <div>
-                    <span style={{ color: '#64748b' }}>Município: </span>
+                    <span style={{ color: '#475569' }}>Município: </span>
                     <strong>{stripOuterQuotesAndBrackets(item.municipio)}</strong>
                   </div>
                 )}
                 {item.camadaTitulo && (
                   <div>
-                    <span style={{ color: '#64748b' }}>Base: </span>
+                    <span style={{ color: '#475569' }}>Base: </span>
                     <span>{item.camadaTitulo}</span>
                   </div>
                 )}
@@ -1363,7 +1363,7 @@ export function EmpreendedorDocumentosSemaModal({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn light"
-                      style={{ fontSize: '11.5px', padding: '4px 10px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                      style={{ fontSize: '13px', padding: '6px 12px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                     >
                       <span>↗</span> Acessar documento oficial
                     </a>
@@ -1382,10 +1382,10 @@ export function EmpreendedorDocumentosSemaModal({
                     background: isExpanded ? '#e0f2fe' : '#f8fafc',
                     border: '1px solid #cbd5e1',
                     borderRadius: '6px',
-                    padding: '4px 10px',
+                    padding: '6px 12px',
                     color: '#0369a1',
                     cursor: 'pointer',
-                    fontSize: '11.5px',
+                    fontSize: '13px',
                     fontWeight: 600
                   }}
                 >
@@ -1434,9 +1434,9 @@ export function EmpreendedorDocumentosSemaModal({
     return (
       <span
         style={{
-          padding: '2px 8px',
+          padding: '3px 9px',
           borderRadius: '4px',
-          fontSize: '10.5px',
+          fontSize: '12px',
           fontWeight: 600,
           backgroundColor: cfg.bg,
           color: cfg.fg
@@ -1455,7 +1455,7 @@ export function EmpreendedorDocumentosSemaModal({
             <h3 style={{ margin: 0, wordBreak: 'break-word' }}>
               Consulta Pública SEMA-MT · {empreendedor?.nome || empreendedor?.nomeFantasia || 'Empreendedor'}
             </h3>
-            <span style={{ fontSize: '11.5px', color: '#64748b' }}>
+            <span style={{ fontSize: '13px', color: '#475569' }}>
               Pesquisa integrada de CAR / Imóveis, Licenças, Notificações, Autos e Embargos na base da SEMA-MT
             </span>
           </div>
@@ -1476,40 +1476,40 @@ export function EmpreendedorDocumentosSemaModal({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
               <div>
-                <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#0369a1', display: 'block' }}>
+                <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#0369a1', display: 'block' }}>
                   Empreendedor em Consulta
                 </span>
-                <div style={{ fontSize: '16.5px', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
+                <div style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
                   {empreendedor?.nome || empreendedor?.nomeFantasia || 'Nome não informado'}
                 </div>
                 {empreendedor?.nomeFantasia && (
-                  <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
+                  <div style={{ fontSize: '13.5px', color: '#475569', marginTop: '2px' }}>
                     Nome Fantasia: <strong style={{ color: '#334155' }}>{empreendedor.nomeFantasia}</strong>
                   </div>
                 )}
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '5px 10px' }}>
-                  <span style={{ fontSize: '10px', color: '#64748b', display: 'block' }}>CPF / CNPJ</span>
-                  <strong style={{ fontSize: '12.5px', color: '#0f172a', fontFamily: 'monospace' }}>
+                <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '6px 10px' }}>
+                  <span style={{ fontSize: '12px', color: '#475569', display: 'block' }}>CPF / CNPJ</span>
+                  <strong style={{ fontSize: '14px', color: '#0f172a', fontFamily: 'monospace' }}>
                     {formatCpfCnpjReadable(empreendedor?.cpfCnpj) || empreendedor?.cpfCnpj || 'Não informado'}
                   </strong>
                 </div>
-                <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '5px 10px' }}>
-                  <span style={{ fontSize: '10px', color: '#64748b', display: 'block' }}>Situação</span>
-                  <strong style={{ fontSize: '12px', color: '#0f172a' }}>{empreendedor?.situacao || 'Ativo'}</strong>
+                <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '6px 10px' }}>
+                  <span style={{ fontSize: '12px', color: '#475569', display: 'block' }}>Situação</span>
+                  <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{empreendedor?.situacao || 'Ativo'}</strong>
                 </div>
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', marginTop: '8px', fontSize: '12px', color: '#334155' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', marginTop: '8px', fontSize: '13.5px', color: '#334155' }}>
               <span>
-                <span style={{ color: '#64748b' }}>Tipo: </span>
+                <span style={{ color: '#475569' }}>Tipo: </span>
                 <strong>{empreendedor?.tipoPessoa || 'Pessoa jurídica'}</strong>
               </span>
               <span>
-                <span style={{ color: '#64748b' }}>Município / UF: </span>
+                <span style={{ color: '#475569' }}>Município / UF: </span>
                 <strong>
                   {empreendedor?.municipio
                     ? `${empreendedor.municipio}${empreendedor?.uf ? `/${empreendedor.uf}` : ''}`
@@ -1518,13 +1518,13 @@ export function EmpreendedorDocumentosSemaModal({
               </span>
               {empreendedor?.email && (
                 <span>
-                  <span style={{ color: '#64748b' }}>E-mail: </span>
+                  <span style={{ color: '#475569' }}>E-mail: </span>
                   <strong>{empreendedor.email}</strong>
                 </span>
               )}
               {empreendedor?.telefone && (
                 <span>
-                  <span style={{ color: '#64748b' }}>Telefone: </span>
+                  <span style={{ color: '#475569' }}>Telefone: </span>
                   <strong>{empreendedor.telefone}</strong>
                 </span>
               )}
@@ -1539,7 +1539,7 @@ export function EmpreendedorDocumentosSemaModal({
                 border: '1px solid #bae6fd',
                 borderRadius: '8px',
                 marginBottom: '14px',
-                fontSize: '12px',
+                fontSize: '13.5px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '8px'
@@ -1560,10 +1560,10 @@ export function EmpreendedorDocumentosSemaModal({
                       background: showVinculosCadastro ? '#e0f2fe' : '#ffffff',
                       border: '1px solid #7dd3fc',
                       borderRadius: '6px',
-                      padding: '3px 9px',
+                      padding: '5px 11px',
                       color: '#0369a1',
                       cursor: 'pointer',
-                      fontSize: '11px',
+                      fontSize: '12.5px',
                       fontWeight: 700
                     }}
                   >
@@ -1588,7 +1588,7 @@ export function EmpreendedorDocumentosSemaModal({
                 </div>
 
                 {vinculos.coordenadas.length > 0 && (
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', color: '#0369a1', cursor: 'pointer', fontWeight: 600 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: '#0369a1', cursor: 'pointer', fontWeight: 600 }}>
                     <input
                       type="checkbox"
                       checked={usarCoordsBarragens}
@@ -1599,7 +1599,7 @@ export function EmpreendedorDocumentosSemaModal({
                 )}
               </div>
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '11.5px', color: '#334155' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '13px', color: '#334155' }}>
                 <span>
                   <strong>CAR/MT localizados:</strong>{' '}
                   {vinculos.cars.length > 0 ? vinculos.cars.join(', ') : 'Nenhum informado nas barragens'}
@@ -1632,13 +1632,13 @@ export function EmpreendedorDocumentosSemaModal({
               gap: '10px'
             }}
           >
-            <strong style={{ fontSize: '12px', color: '#1e293b' }}>
+            <strong style={{ fontSize: '14px', color: '#1e293b' }}>
               Critérios da Consulta na Base da SEMA-MT:
             </strong>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '11px', color: '#64748b', marginBottom: '3px' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
                   CPF / CNPJ:
                 </label>
                 <input
@@ -1646,12 +1646,12 @@ export function EmpreendedorDocumentosSemaModal({
                   value={buscaCpfCnpj}
                   onChange={e => setBuscaCpfCnpj(e.target.value)}
                   placeholder="11 ou 14 dígitos"
-                  style={{ width: '100%', fontSize: '12px', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '4px' }}
+                  style={{ width: '100%', fontSize: '14px', padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', color: '#64748b', marginBottom: '3px' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
                   Nº(s) do CAR/MT ou CAR Federal:
                 </label>
                 <input
@@ -1659,12 +1659,12 @@ export function EmpreendedorDocumentosSemaModal({
                   value={buscaCar}
                   onChange={e => setBuscaCar(e.target.value)}
                   placeholder="Ex: MT19852/2018"
-                  style={{ width: '100%', fontSize: '12px', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '4px' }}
+                  style={{ width: '100%', fontSize: '14px', padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', color: '#64748b', marginBottom: '3px' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
                   Nº(s) do Processo / Protocolo:
                 </label>
                 <input
@@ -1672,13 +1672,13 @@ export function EmpreendedorDocumentosSemaModal({
                   value={buscaProcesso}
                   onChange={e => setBuscaProcesso(e.target.value)}
                   placeholder="Ex: 1234/2023"
-                  style={{ width: '100%', fontSize: '12px', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '4px' }}
+                  style={{ width: '100%', fontSize: '14px', padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
                 />
               </div>
             </div>
 
             <div style={{ paddingTop: '6px', borderTop: '1px dashed #cbd5e1', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#334155', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', color: '#334155', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={usarBuscaExploratoria}
@@ -1696,7 +1696,7 @@ export function EmpreendedorDocumentosSemaModal({
                     value={buscaNome}
                     onChange={e => setBuscaNome(e.target.value)}
                     placeholder="Informe ao menos 3 caracteres do nome ou razão social"
-                    style={{ width: '100%', fontSize: '12px', padding: '6px 8px', border: '1px solid #f59e0b', borderRadius: '4px', backgroundColor: '#fffbeb' }}
+                    style={{ width: '100%', fontSize: '14px', padding: '8px 10px', border: '1px solid #f59e0b', borderRadius: '6px', backgroundColor: '#fffbeb' }}
                   />
                 </div>
               )}
@@ -1706,7 +1706,7 @@ export function EmpreendedorDocumentosSemaModal({
               <button
                 type="button"
                 className="btn light"
-                style={{ fontSize: '12px', padding: '6px 14px' }}
+                style={{ fontSize: '13.5px', padding: '8px 14px' }}
                 onClick={() => {
                   setBuscaCpfCnpj('');
                   setBuscaCar('');
@@ -1721,7 +1721,7 @@ export function EmpreendedorDocumentosSemaModal({
               <button
                 type="button"
                 className="btn green"
-                style={{ fontSize: '12px', padding: '6px 16px' }}
+                style={{ fontSize: '13.5px', padding: '8px 16px' }}
                 onClick={() => executarConsulta()}
                 disabled={isLoading}
               >
@@ -1732,10 +1732,10 @@ export function EmpreendedorDocumentosSemaModal({
 
           {isLoading ? (
             <div style={{ textAlign: 'center', padding: '36px 10px' }}>
-              <strong style={{ fontSize: '14px', color: '#0369a1', display: 'block', marginBottom: '6px' }}>
+              <strong style={{ fontSize: '15px', color: '#0369a1', display: 'block', marginBottom: '6px' }}>
                 Consultando a base pública da SEMA-MT...
               </strong>
-              <span style={{ fontSize: '12px', color: '#64748b' }}>
+              <span style={{ fontSize: '13.5px', color: '#475569' }}>
                 Cruzando CPF/CNPJ, CAR/MT, processos e coordenadas das barragens vinculadas.
               </span>
             </div>
@@ -1744,11 +1744,11 @@ export function EmpreendedorDocumentosSemaModal({
               {data.criteriosUtilizados.buscaExploratoria && (
                 <div
                   style={{
-                    padding: '8px 12px',
+                    padding: '9px 12px',
                     backgroundColor: '#fffbeb',
                     border: '1px solid #fde68a',
                     borderRadius: '6px',
-                    fontSize: '12px',
+                    fontSize: '13.5px',
                     color: '#92400e',
                     marginBottom: '12px'
                   }}
@@ -1765,7 +1765,7 @@ export function EmpreendedorDocumentosSemaModal({
                   border: `1px solid ${data.erroGeral ? '#fecaca' : '#e2e8f0'}`,
                   borderRadius: '6px',
                   marginBottom: '14px',
-                  fontSize: '12px',
+                  fontSize: '13.5px',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
@@ -1778,13 +1778,13 @@ export function EmpreendedorDocumentosSemaModal({
                   <span>{data.mensagemStatus}</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '11px', color: '#64748b' }}>
+                  <span style={{ fontSize: '12.5px', color: '#475569' }}>
                     {data.consultadoEm ? new Date(data.consultadoEm).toLocaleString('pt-BR') : '—'}
                   </span>
                   <button
                     type="button"
                     className="btn light small"
-                    style={{ fontSize: '11px', padding: '2px 8px' }}
+                    style={{ fontSize: '12.5px', padding: '5px 10px' }}
                     onClick={() => {
                       clearPersistedSemaLookup(consultaScopeKey);
                       setData(null);
@@ -1798,12 +1798,12 @@ export function EmpreendedorDocumentosSemaModal({
               </div>
 
               {/* Abas */}
-              <div style={{ display: 'flex', borderBottom: '1px solid #e2e8f0', marginBottom: '14px', gap: '4px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', borderBottom: '1px solid #e2e8f0', marginBottom: '14px', gap: '6px', flexWrap: 'wrap', paddingBottom: '8px' }}>
                 <button
                   type="button"
                   className={`btn light ${activeTab === 'car' ? 'green' : ''}`}
                   onClick={() => setActiveTab('car')}
-                  style={{ fontSize: '12px', padding: '6px 12px', fontWeight: 600 }}
+                  style={{ fontSize: '13px', padding: '7px 12px', fontWeight: 600 }}
                 >
                   CAR / Imóveis ({deduplicatedCarImoveis.length})
                 </button>
@@ -1811,7 +1811,7 @@ export function EmpreendedorDocumentosSemaModal({
                   type="button"
                   className={`btn light ${activeTab === 'licencas' ? 'green' : ''}`}
                   onClick={() => setActiveTab('licencas')}
-                  style={{ fontSize: '12px', padding: '6px 12px' }}
+                  style={{ fontSize: '13px', padding: '7px 12px' }}
                 >
                   Licenças ({data.licencas.length})
                 </button>
@@ -1819,7 +1819,7 @@ export function EmpreendedorDocumentosSemaModal({
                   type="button"
                   className={`btn light ${activeTab === 'notificacoes' ? 'green' : ''}`}
                   onClick={() => setActiveTab('notificacoes')}
-                  style={{ fontSize: '12px', padding: '6px 12px' }}
+                  style={{ fontSize: '13px', padding: '7px 12px' }}
                 >
                   Notificações ({data.notificacoes.length})
                 </button>
@@ -1827,7 +1827,7 @@ export function EmpreendedorDocumentosSemaModal({
                   type="button"
                   className={`btn light ${activeTab === 'autos' ? 'green' : ''}`}
                   onClick={() => setActiveTab('autos')}
-                  style={{ fontSize: '12px', padding: '6px 12px' }}
+                  style={{ fontSize: '13px', padding: '7px 12px' }}
                 >
                   Autos de Infração ({data.autosInfracao.length})
                 </button>
@@ -1835,7 +1835,7 @@ export function EmpreendedorDocumentosSemaModal({
                   type="button"
                   className={`btn light ${activeTab === 'embargos' ? 'green' : ''}`}
                   onClick={() => setActiveTab('embargos')}
-                  style={{ fontSize: '12px', padding: '6px 12px' }}
+                  style={{ fontSize: '13px', padding: '7px 12px' }}
                 >
                   Termos de Embargo ({data.termosEmbargo.length})
                 </button>
@@ -1843,7 +1843,7 @@ export function EmpreendedorDocumentosSemaModal({
                   type="button"
                   className={`btn light ${activeTab === 'diagnostico' ? 'green' : ''}`}
                   onClick={() => setActiveTab('diagnostico')}
-                  style={{ fontSize: '12px', padding: '6px 12px' }}
+                  style={{ fontSize: '13px', padding: '7px 12px' }}
                 >
                   Bases Consultadas ({data.camadasConsultadas.length})
                 </button>
@@ -1882,7 +1882,7 @@ export function EmpreendedorDocumentosSemaModal({
               {activeTab === 'diagnostico' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {data.camadasConsultadas.length === 0 ? (
-                    <div style={{ padding: '16px', color: '#64748b', fontSize: '12px' }}>
+                    <div style={{ padding: '16px', color: '#475569', fontSize: '13.5px' }}>
                       Nenhuma base consultada nesta pesquisa.
                     </div>
                   ) : (
@@ -1894,7 +1894,7 @@ export function EmpreendedorDocumentosSemaModal({
                           border: '1px solid #e2e8f0',
                           borderRadius: '6px',
                           padding: '10px 12px',
-                          fontSize: '12px'
+                          fontSize: '13.5px'
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
@@ -1913,7 +1913,7 @@ export function EmpreendedorDocumentosSemaModal({
               )}
             </div>
           ) : (
-            <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+            <div style={{ padding: '20px', textAlign: 'center', color: '#475569', fontSize: '14px' }}>
               Informe um critério acima (CPF/CNPJ, Nº do CAR/MT, Processo ou busca por nome) e clique em <strong>Consultar Base SEMA-MT</strong>.
             </div>
           )}

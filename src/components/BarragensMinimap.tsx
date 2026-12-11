@@ -828,8 +828,8 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
             feature.properties?.id;
           if (munNome) {
             layer.bindTooltip(
-              `<div style="font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif; font-size: 10px; font-weight: 700; color: #0f172a; padding: 2px 4px;">${munNome}</div>`,
-              { sticky: true, opacity: 0.92, className: 'minimap-clean-tooltip' }
+              `<div style="font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif; font-size: 12px; font-weight: 700; color: #0f172a; padding: 3px 6px;">${munNome}</div>`,
+              { sticky: true, opacity: 0.94, className: 'minimap-clean-tooltip' }
             );
           }
           layer.on('mouseover', () => {
@@ -971,7 +971,7 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
           align-items:center;
           justify-content:center;
           font-family:'Plus Jakarta Sans', Inter, system-ui, sans-serif;
-          font-size:${isSelected ? 11 : 10}px;
+          font-size:${isSelected ? 12.5 : 11.5}px;
           font-weight:800;
           line-height:1;
         ">${orderNumber}</div>
@@ -1005,35 +1005,35 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
               .slice(0, 4)
               .map(
                 d => `
-                <div style="margin-top: 4px; padding: 3px 6px; background: rgba(15, 23, 42, 0.04); border-left: 3px solid ${d.color}; border-radius: 3px;">
+                <div style="margin-top: 5px; padding: 5px 8px; background: rgba(15, 23, 42, 0.04); border-left: 3px solid ${d.color}; border-radius: 4px;">
                   <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 6px;">
-                    <strong style="color: ${d.color}; font-size: 10px;">${d.tipo}</strong>
-                    <span style="color: #64748b; font-size: 9px;">${formatDateBr(d.data)}</span>
+                    <strong style="color: ${d.color}; font-size: 12.5px;">${d.tipo}</strong>
+                    <span style="color: #475569; font-size: 12px;">${formatDateBr(d.data)}</span>
                   </div>
-                  <div style="color: #334155; font-size: 10px; font-weight: 600;">
+                  <div style="color: #1e293b; font-size: 12.5px; font-weight: 600;">
                     ${d.numero ? `nº ${d.numero}` : d.titulo}
                   </div>
-                  <div style="display: flex; align-items: center; gap: 4px; font-size: 9px; color: #64748b; margin-top: 1px;">
-                    <span style="background: #e2e8f0; padding: 1px 4px; border-radius: 3px; font-weight: 700;">${d.origemSistema}</span>
+                  <div style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: #475569; margin-top: 3px;">
+                    <span style="background: #e2e8f0; padding: 1px 5px; border-radius: 3px; font-weight: 700; color: #0f172a;">${d.origemSistema}</span>
                     <span>• ${d.situacao}</span>
                   </div>
                 </div>
               `
               )
               .join('')
-          : '<div style="font-size: 10px; color: #94a3b8; font-style: italic; margin-top: 4px;">Nenhum documento carregado para as camadas ativas</div>';
+          : '<div style="font-size: 12px; color: #475569; font-style: italic; margin-top: 4px;">Nenhum documento carregado para as camadas ativas</div>';
 
       const infoCardHtml = `
-        <div style="font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif; font-size: 11px; padding: 2px 3px; line-height: 1.35; max-width: 265px;">
-          <strong style="color: #0f172a; font-size: 12px; display: block; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; margin-bottom: 4px; padding-right: 16px;">
+        <div style="font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif; font-size: 12.5px; padding: 3px 4px; line-height: 1.4; max-width: 300px;">
+          <strong style="color: #0f172a; font-size: 13.5px; display: block; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 5px; padding-right: 16px;">
             #${orderNumber} · ${dam.nome}
           </strong>
-          <span style="color: #475569; display: block;">${dam.municipio} / MT</span>
-          <span style="color: #64748b; font-size: 10px; display: block;">Empreendedor: <b>${dam.empreendedorNome}</b></span>
-          <span style="color: #64748b; font-size: 10px; display: block;">Vínculo: <b>${dam.vinculo.shortLabel}</b></span>
-          <span style="color: #64748b; font-size: 10px; display: block;">GMS: <code>${decimalToGMS(dam.lat, false)} · ${decimalToGMS(dam.lon, true)}</code></span>
-          <div style="margin-top: 6px; border-top: 1px dashed #cbd5e1; padding-top: 5px;">
-            <span style="font-weight: 800; font-size: 10px; color: #0284c7; display: block; margin-bottom: 2px;">
+          <span style="color: #334155; display: block;">${dam.municipio} / MT</span>
+          <span style="color: #475569; font-size: 12px; display: block;">Empreendedor: <b style="color: #0f172a;">${dam.empreendedorNome}</b></span>
+          <span style="color: #475569; font-size: 12px; display: block;">Vínculo: <b style="color: #0f172a;">${dam.vinculo.shortLabel}</b></span>
+          <span style="color: #475569; font-size: 12px; display: block;">GMS: <code>${decimalToGMS(dam.lat, false)} · ${decimalToGMS(dam.lon, true)}</code></span>
+          <div style="margin-top: 7px; border-top: 1px dashed #cbd5e1; padding-top: 6px;">
+            <span style="font-weight: 800; font-size: 12px; color: #0284c7; display: block; margin-bottom: 3px;">
               Documentos (${visibleDocs.length})
             </span>
             ${docsListHtml}
@@ -1046,8 +1046,8 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
         autoClose: true,
         closeOnClick: false,
         autoPan: false,
-        maxWidth: 290,
-        minWidth: 220,
+        maxWidth: 320,
+        minWidth: 240,
         offset: [0, -(size / 2 + 2)],
         className: 'minimap-clean-popup'
       });
@@ -1182,16 +1182,16 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
         : `${minDistanceKm.toFixed(2)} km`;
 
     const popupHtml = `
-      <div style="font-family: Inter, system-ui, sans-serif; font-size: 11.5px; padding: 2px 4px; line-height: 1.4; min-width: 210px;">
-        <strong style="color: #0284c7; font-size: 12.5px; display: block; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 4px;">
+      <div style="font-family: Inter, system-ui, sans-serif; font-size: 13px; padding: 3px 5px; line-height: 1.45; min-width: 220px;">
+        <strong style="color: #0284c7; font-size: 14px; display: block; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 5px;">
           📍 Ponto Pesquisado
         </strong>
         <div><b>GMS:</b> ${inputLat} / ${inputLong}</div>
-        <div style="color: #64748b; font-size: 10.5px; margin-bottom: 6px;"><b>Decimal:</b> ${lat.toFixed(5)}, ${lon.toFixed(5)}</div>
+        <div style="color: #475569; font-size: 12px; margin-bottom: 6px;"><b>Decimal:</b> ${lat.toFixed(5)}, ${lon.toFixed(5)}</div>
         ${
           closestDam
             ? `
-          <div style="background: #f1f5f9; padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 10.5px;">
+          <div style="background: #f1f5f9; padding: 7px 9px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 12px;">
             <span style="color: #475569; display: block;">Barragem mais próxima:</span>
             <strong style="color: #0f172a; display: block;">${closestDam.nome}</strong>
             <span style="color: #059669; font-weight: 700;">Distância: ${distText}</span>
@@ -1282,7 +1282,7 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span
               style={{
-                fontSize: '11px',
+                fontSize: '12.5px',
                 fontWeight: 800,
                 color: '#475569',
                 letterSpacing: '0.3px'
@@ -1302,7 +1302,7 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span
               style={{
-                fontSize: '11px',
+                fontSize: '12.5px',
                 fontWeight: 800,
                 color: '#475569',
                 letterSpacing: '0.3px'
@@ -1323,19 +1323,19 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
             type="button"
             onClick={handleLocalizarCoordenada}
             style={{
-              height: '34px',
+              height: '36px',
               background: '#0f172a',
               color: '#ffffff',
               border: 'none',
               borderRadius: '20px',
-              padding: '0 14px',
-              fontSize: '11px',
+              padding: '0 15px',
+              fontSize: '12px',
               fontWeight: 800,
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
-              letterSpacing: '0.4px',
+              letterSpacing: '0.3px',
               transition: 'background 0.15s ease'
             }}
             title="Localizar ponto no mapa pela coordenada geográfica informada"
@@ -1348,13 +1348,13 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
             type="button"
             onClick={handleLimparCoordenadas}
             style={{
-              height: '34px',
+              height: '36px',
               background: '#ffffff',
-              color: '#475569',
+              color: '#334155',
               border: '1px solid #cbd5e1',
               borderRadius: '20px',
-              padding: '0 12px',
-              fontSize: '11px',
+              padding: '0 14px',
+              fontSize: '12px',
               fontWeight: 800,
               cursor: 'pointer',
               letterSpacing: '0.3px',
@@ -1376,8 +1376,8 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
           />
 
           {/* Caixinhas de seleção para ativar e desativar informações de sistemas */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748b' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#475569' }}>
               Sistemas:
             </span>
 
@@ -1386,10 +1386,10 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '5px',
-                fontSize: '11px',
+                fontSize: '12.5px',
                 fontWeight: 700,
                 cursor: 'pointer',
-                color: activeSystems.sisb ? '#0f172a' : '#94a3b8'
+                color: activeSystems.sisb ? '#0f172a' : '#475569'
               }}
               title="Ativar/desativar registros e informações advindas do SISB-MT"
             >
@@ -1399,7 +1399,7 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                 onChange={e => setActiveSystems({ ...activeSystems, sisb: e.target.checked })}
                 style={{ cursor: 'pointer', accentColor: '#0f172a' }}
               />
-              <span style={{ color: activeSystems.sisb ? '#0f172a' : '#94a3b8' }}>SISB-MT</span>
+              <span style={{ color: activeSystems.sisb ? '#0f172a' : '#475569' }}>SISB-MT</span>
             </label>
 
             <label
@@ -1407,10 +1407,10 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '5px',
-                fontSize: '11px',
+                fontSize: '12.5px',
                 fontWeight: 700,
                 cursor: 'pointer',
-                color: activeSystems.classifica ? '#0284c7' : '#94a3b8'
+                color: activeSystems.classifica ? '#0284c7' : '#475569'
               }}
               title="Ativar/desativar documentos de Parecer de Classificação do sistema Classifica"
             >
@@ -1428,10 +1428,10 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '5px',
-                fontSize: '11px',
+                fontSize: '12.5px',
                 fontWeight: 700,
                 cursor: 'pointer',
-                color: activeSystems.notifica ? '#d97706' : '#94a3b8'
+                color: activeSystems.notifica ? '#b45309' : '#475569'
               }}
               title="Ativar/desativar notificações do sistema Notifica"
             >
@@ -1449,10 +1449,10 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '5px',
-                fontSize: '11px',
+                fontSize: '12.5px',
                 fontWeight: 700,
                 cursor: 'pointer',
-                color: activeSystems.fiscaliza ? '#059669' : '#94a3b8'
+                color: activeSystems.fiscaliza ? '#047857' : '#475569'
               }}
               title="Ativar/desativar ofícios e vistorias do sistema Fiscaliza"
             >
@@ -1470,7 +1470,7 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
         {/* Controles de camadas e mapa */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           {coordSearchFeedback && (
-            <span style={{ fontSize: '11px', fontWeight: 600, color: '#0284c7' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#0284c7' }}>
               {coordSearchFeedback}
             </span>
           )}
@@ -1494,9 +1494,9 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                     style={{
                       border: 'none',
                       background: activeLayer === layerKey ? '#0f172a' : '#ffffff',
-                      color: activeLayer === layerKey ? '#ffffff' : '#475569',
-                      padding: '4px 9px',
-                      fontSize: '10px',
+                      color: activeLayer === layerKey ? '#ffffff' : '#334155',
+                      padding: '6px 10px',
+                      fontSize: '12px',
                       fontWeight: 700,
                       cursor: 'pointer'
                     }}
@@ -1512,8 +1512,8 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                 onClick={() => setShowMunicipalities(!showMunicipalities)}
                 title="Exibir ou ocultar recorte dos limites municipais de MT (IBGE)"
                 style={{
-                  padding: '4px 8px',
-                  fontSize: '10.5px',
+                  padding: '6px 10px',
+                  fontSize: '12px',
                   background: showMunicipalities ? '#f1f5f9' : '#ffffff'
                 }}
               >
@@ -1526,8 +1526,8 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                 onClick={() => setShowOuterMask(!showOuterMask)}
                 title="Escurecer áreas fora de Mato Grosso"
                 style={{
-                  padding: '4px 8px',
-                  fontSize: '10.5px',
+                  padding: '6px 10px',
+                  fontSize: '12px',
                   background: showOuterMask ? '#f1f5f9' : '#ffffff'
                 }}
               >
@@ -1539,7 +1539,7 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                 className="btn light small"
                 onClick={handleFitAllDams}
                 title="Ajustar zoom para abranger todas as barragens"
-                style={{ padding: '4px 8px', fontSize: '10.5px' }}
+                style={{ padding: '6px 10px', fontSize: '12px' }}
               >
                 ⊙ Enquadrar
               </button>
@@ -1549,7 +1549,7 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                 className="btn light small"
                 onClick={handleCenterMatoGrosso}
                 title="Visão geral do Estado de Mato Grosso"
-                style={{ padding: '4px 8px', fontSize: '10.5px' }}
+                style={{ padding: '6px 10px', fontSize: '12px' }}
               >
                 ⌖ Foco MT
               </button>
@@ -1560,7 +1560,7 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
             type="button"
             className="btn light small"
             onClick={() => setIsExpanded(!isExpanded)}
-            style={{ padding: '4px 8px', fontSize: '10.5px' }}
+            style={{ padding: '6px 10px', fontSize: '12px' }}
           >
             {isExpanded ? '▲ Recolher mapa' : '▼ Ver minimapa'}
           </button>
@@ -1578,15 +1578,15 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: 1 }}>
           {/* 1. Filtro por Nome da Barragem */}
-          <div style={{ position: 'relative', minWidth: '180px', flex: '1 1 180px' }}>
+          <div style={{ position: 'relative', minWidth: '200px', flex: '1 1 200px' }}>
             <span
               style={{
                 position: 'absolute',
                 left: '10px',
                 top: '50%',
                 transform: 'translateY(-50%)',
-                color: '#94a3b8',
-                fontSize: '12px'
+                color: '#475569',
+                fontSize: '13px'
               }}
             >
               ⌕
@@ -1598,13 +1598,13 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
               placeholder="Pesquisar por nome da barragem, CAR ou processo..."
               style={{
                 width: '100%',
-                height: '32px',
-                paddingLeft: '28px',
+                height: '36px',
+                paddingLeft: '30px',
                 paddingRight: '10px',
                 background: '#f8fafc',
                 border: '1px solid #cbd5e1',
                 borderRadius: '10px',
-                fontSize: '11px',
+                fontSize: '13px',
                 color: '#0f172a',
                 outline: 'none'
               }}
@@ -1616,11 +1616,11 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
             <span
               style={{
                 position: 'absolute',
-                left: '8px',
+                left: '9px',
                 top: '50%',
                 transform: 'translateY(-50%)',
-                fontSize: '11px',
-                color: '#64748b',
+                fontSize: '12px',
+                color: '#475569',
                 pointerEvents: 'none'
               }}
             >
@@ -1630,15 +1630,15 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
               value={filterMunicipio}
               onChange={e => setFilterMunicipio(e.target.value)}
               style={{
-                height: '32px',
-                paddingLeft: '24px',
+                height: '36px',
+                paddingLeft: '26px',
                 paddingRight: '22px',
                 background: '#f8fafc',
                 border: '1px solid #cbd5e1',
                 borderRadius: '10px',
-                fontSize: '11px',
+                fontSize: '12.5px',
                 fontWeight: 700,
-                color: filterMunicipio === 'TODOS' ? '#475569' : '#0f172a',
+                color: filterMunicipio === 'TODOS' ? '#334155' : '#0f172a',
                 outline: 'none',
                 cursor: 'pointer'
               }}
@@ -1657,11 +1657,11 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
             <span
               style={{
                 position: 'absolute',
-                left: '8px',
+                left: '9px',
                 top: '50%',
                 transform: 'translateY(-50%)',
-                fontSize: '11px',
-                color: '#64748b',
+                fontSize: '12px',
+                color: '#475569',
                 pointerEvents: 'none'
               }}
             >
@@ -1671,18 +1671,18 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
               value={filterEmpreendedor}
               onChange={e => setFilterEmpreendedor(e.target.value)}
               style={{
-                height: '32px',
-                paddingLeft: '24px',
+                height: '36px',
+                paddingLeft: '28px',
                 paddingRight: '22px',
                 background: '#f8fafc',
                 border: '1px solid #cbd5e1',
                 borderRadius: '10px',
-                fontSize: '11px',
+                fontSize: '12.5px',
                 fontWeight: 700,
-                color: filterEmpreendedor === 'TODOS' ? '#475569' : '#0f172a',
+                color: filterEmpreendedor === 'TODOS' ? '#334155' : '#0f172a',
                 outline: 'none',
                 cursor: 'pointer',
-                maxWidth: '220px'
+                maxWidth: '260px'
               }}
             >
               <option value="TODOS">EMPREENDEDOR (TODOS)</option>
@@ -1699,11 +1699,11 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
             <span
               style={{
                 position: 'absolute',
-                left: '8px',
+                left: '9px',
                 top: '50%',
                 transform: 'translateY(-50%)',
-                fontSize: '11px',
-                color: '#64748b',
+                fontSize: '12px',
+                color: '#475569',
                 pointerEvents: 'none'
               }}
             >
@@ -1713,18 +1713,18 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
               value={filterAnalista}
               onChange={e => setFilterAnalista(e.target.value)}
               style={{
-                height: '32px',
-                paddingLeft: '24px',
+                height: '36px',
+                paddingLeft: '28px',
                 paddingRight: '22px',
                 background: '#f8fafc',
                 border: '1px solid #cbd5e1',
                 borderRadius: '10px',
-                fontSize: '11px',
+                fontSize: '12.5px',
                 fontWeight: 700,
-                color: filterAnalista === 'TODOS' ? '#475569' : '#0f172a',
+                color: filterAnalista === 'TODOS' ? '#334155' : '#0f172a',
                 outline: 'none',
                 cursor: 'pointer',
-                maxWidth: '220px'
+                maxWidth: '250px'
               }}
             >
               <option value="TODOS">ANALISTA (TODOS)</option>
@@ -1747,13 +1747,13 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
               type="button"
               onClick={handleClearAllFilters}
               style={{
-                height: '30px',
+                height: '34px',
                 background: '#fee2e2',
                 color: '#b91c1c',
                 border: '1px solid #fecaca',
                 borderRadius: '8px',
-                padding: '0 8px',
-                fontSize: '10.5px',
+                padding: '0 10px',
+                fontSize: '12px',
                 fontWeight: 700,
                 cursor: 'pointer'
               }}
@@ -1957,10 +1957,8 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
       {isExpanded && (
         <div>
           <div
+            className="minimap-workspace-grid"
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1fr) minmax(260px, 330px)',
-              gap: '0',
               borderBottom: '1px solid var(--line)'
             }}
           >
@@ -1987,7 +1985,7 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                   gap: '6px'
                 }}
               >
-                <strong style={{ fontSize: '12px', color: '#0f172a' }}>
+                <strong style={{ fontSize: '14px', color: '#0f172a' }}>
                   Lista sincronizada ({filteredMappedDams.length})
                 </strong>
                 <span className="micro muted">Ordem = marcador no mapa</span>
@@ -2026,26 +2024,26 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                         style={{
                           width: '100%',
                           textAlign: 'left',
-                          padding: '8px 10px',
+                          padding: '9px 11px',
                           borderRadius: '8px',
                           border: isActive ? '1.5px solid #047857' : '1px solid #e2e8f0',
                           background: isActive ? '#ecfdf5' : '#ffffff',
                           cursor: 'pointer',
                           display: 'flex',
                           flexDirection: 'column',
-                          gap: '4px'
+                          gap: '5px'
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
                             <span
                               style={{
-                                width: '20px',
-                                height: '20px',
+                                width: '22px',
+                                height: '22px',
                                 borderRadius: '999px',
                                 background: isActive ? '#047857' : '#0f172a',
                                 color: '#ffffff',
-                                fontSize: '10px',
+                                fontSize: '12px',
                                 fontWeight: 800,
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -2057,7 +2055,7 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                             </span>
                             <strong
                               style={{
-                                fontSize: '11.5px',
+                                fontSize: '13.5px',
                                 color: '#0f172a',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -2081,26 +2079,26 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
 
                 {showUnmappedDrawer && unmappedDams.length > 0 && (
                   <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #cbd5e1' }}>
-                    <strong style={{ fontSize: '11px', color: '#475569', display: 'block', marginBottom: '6px' }}>
+                    <strong style={{ fontSize: '12.5px', color: '#475569', display: 'block', marginBottom: '6px' }}>
                       Sem posição geográfica ({unmappedDams.length})
                     </strong>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                       {unmappedDams.slice(0, 25).map(u => (
                         <div
                           key={u.id}
                           style={{
-                            padding: '6px 8px',
+                            padding: '8px 10px',
                             borderRadius: '6px',
                             background: '#ffffff',
                             border: '1px solid #e2e8f0',
-                            fontSize: '11px'
+                            fontSize: '12.5px'
                           }}
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '4px', flexWrap: 'wrap' }}>
                             <b>{u.nome}</b>
                             <span className="badge gray">{u.coordenadasStatus}</span>
                           </div>
-                          <div className="micro muted" style={{ marginTop: '2px' }}>
+                          <div className="micro muted" style={{ marginTop: '3px' }}>
                             {u.municipio} · {u.vinculo.shortLabel}
                           </div>
                         </div>
@@ -2144,8 +2142,8 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                   }}
                 >
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: '15px', color: '#0f172a' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: '16px', color: '#0f172a' }}>
                         {selectedDam.nome}
                       </strong>
                       <span className={`badge ${selectedDam.situacao === 'Ativa' ? 'green' : 'amber'}`}>
@@ -2156,7 +2154,7 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                       </span>
                     </div>
 
-                    <div style={{ fontSize: '11.5px', color: '#475569', display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                    <div style={{ fontSize: '13px', color: '#475569', display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
                       <span><b>{selectedDam.municipio} / MT</b></span>
                       <span>Empreendedor: <b>{selectedDam.empreendedorNome}</b></span>
                       <span>Proc.: <b>{selectedDam.processo}</b></span>
@@ -2215,13 +2213,13 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
 
                 {/* Seção de Documentos da Barragem */}
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '14px' }}>📑</span>
-                      <strong style={{ fontSize: '12.5px', color: '#0f172a' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '15px' }}>📑</span>
+                      <strong style={{ fontSize: '14px', color: '#0f172a' }}>
                         Documentos da Barragem ({selectedDam.documentos.length})
                       </strong>
-                      <span style={{ fontSize: '11px', color: '#64748b' }}>
+                      <span style={{ fontSize: '12.5px', color: '#475569' }}>
                         Parecer de Classificação, Notificação e Ofício ordenados do mais recente ao mais novo
                       </span>
                     </div>
@@ -2231,7 +2229,7 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                     <div
                       style={{
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))',
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 250px), 1fr))',
                         gap: '10px'
                       }}
                     >
@@ -2243,19 +2241,19 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                             border: `1px solid #e2e8f0`,
                             borderLeft: `4px solid ${doc.color}`,
                             borderRadius: '8px',
-                            padding: '10px 12px',
+                            padding: '12px 14px',
                             boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
                             display: 'flex',
                             flexDirection: 'column',
                             justifyContent: 'space-between',
-                            gap: '6px'
+                            gap: '8px'
                           }}
                         >
                           <div>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginBottom: '2px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginBottom: '4px' }}>
                               <span
                                 style={{
-                                  fontSize: '10.5px',
+                                  fontSize: '12px',
                                   fontWeight: 800,
                                   color: doc.color,
                                   textTransform: 'uppercase',
@@ -2267,10 +2265,10 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                               {idx === 0 && selectedDam.documentos.length > 1 && (
                                 <span
                                   style={{
-                                    fontSize: '9px',
+                                    fontSize: '12px',
                                     background: '#ecfdf5',
                                     color: '#059669',
-                                    padding: '1px 5px',
+                                    padding: '2px 7px',
                                     borderRadius: '4px',
                                     fontWeight: 700
                                   }}
@@ -2280,18 +2278,18 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                               )}
                             </div>
 
-                            <strong style={{ fontSize: '12px', color: '#1e293b', display: 'block', lineHeight: 1.3 }}>
+                            <strong style={{ fontSize: '13.5px', color: '#1e293b', display: 'block', lineHeight: 1.35 }}>
                               {doc.numero ? `Nº ${doc.numero}` : doc.titulo}
                             </strong>
 
                             {doc.numero && doc.titulo && (
-                              <span style={{ fontSize: '11px', color: '#64748b', display: 'block', marginTop: '2px' }}>
+                              <span style={{ fontSize: '12.5px', color: '#475569', display: 'block', marginTop: '3px' }}>
                                 {doc.titulo}
                               </span>
                             )}
 
                             {doc.analistas && doc.analistas.length > 0 && (
-                              <span style={{ fontSize: '10px', color: '#475569', display: 'block', marginTop: '3px' }}>
+                              <span style={{ fontSize: '12px', color: '#475569', display: 'block', marginTop: '4px' }}>
                                 👤 {doc.analistas.join(', ')}
                               </span>
                             )}
@@ -2302,9 +2300,9 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
-                              fontSize: '10.5px',
-                              color: '#64748b',
-                              paddingTop: '6px',
+                              fontSize: '12px',
+                              color: '#475569',
+                              paddingTop: '7px',
                               borderTop: '1px solid #f1f5f9'
                             }}
                           >
@@ -2312,11 +2310,11 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                             <span
                               style={{
                                 background: '#f1f5f9',
-                                color: '#475569',
-                                padding: '1px 6px',
+                                color: '#334155',
+                                padding: '2px 7px',
                                 borderRadius: '4px',
                                 fontWeight: 700,
-                                fontSize: '9.5px'
+                                fontSize: '12px'
                               }}
                             >
                               {doc.origemSistema}
@@ -2332,8 +2330,8 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                         background: '#ffffff',
                         border: '1px dashed #cbd5e1',
                         borderRadius: '8px',
-                        fontSize: '11.5px',
-                        color: '#64748b'
+                        fontSize: '13px',
+                        color: '#475569'
                       }}
                     >
                       Esta barragem não possui documentos cadastrados (Parecer de Classificação, Notificação ou Ofício).
@@ -2358,8 +2356,8 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                     alignItems: 'center',
                     flexWrap: 'wrap',
                     gap: '12px 16px',
-                    fontSize: '11px',
-                    color: '#64748b'
+                    fontSize: '12.5px',
+                    color: '#475569'
                   }}
                 >
                   <span style={{ fontWeight: 600, color: '#334155' }}>Legenda:</span>
@@ -2380,7 +2378,7 @@ export const BarragensMinimap: React.FC<BarragensMinimapProps> = ({
                   </span>
                 </div>
 
-                <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>
+                <span style={{ fontSize: '12.5px', color: '#475569', fontStyle: 'italic' }}>
                   Digite as coordenadas em GMS para localizar um ponto ou passe o mouse nos marcadores
                 </span>
               </div>

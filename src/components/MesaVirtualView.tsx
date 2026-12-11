@@ -620,36 +620,50 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
           {/* Cards de resumo sincronizados com filtros e permissões */}
           <div className="stats" style={{ marginBottom: '16px' }}>
             <div className="stat">
-              <span>Total filtrado</span>
-              <b>{summary.total}</b>
-              <small>Metadados sem cópia de anexos</small>
+              <div>
+                <div className="label">Total filtrado</div>
+                <div className="value">{summary.total}</div>
+                <div style={{ fontSize: '12.5px', color: '#475569', marginTop: '4px' }}>
+                  Metadados sem cópia de anexos
+                </div>
+              </div>
+              <div className="stat-ico">▤</div>
             </div>
             <div className="stat">
-              <span>Por sistema</span>
-              <b>{Object.keys(summary.porSistema).length}</b>
-              <small>
-                {Object.entries(summary.porSistema)
-                  .map(([k, v]) => `${k}: ${v}`)
-                  .join(' · ') || 'Nenhum'}
-              </small>
+              <div>
+                <div className="label">Por sistema</div>
+                <div className="value">{Object.keys(summary.porSistema).length}</div>
+                <div style={{ fontSize: '12.5px', color: '#475569', marginTop: '4px', lineHeight: 1.4 }}>
+                  {Object.entries(summary.porSistema)
+                    .map(([k, v]) => `${k}: ${v}`)
+                    .join(' · ') || 'Nenhum'}
+                </div>
+              </div>
+              <div className="stat-ico">⇄</div>
             </div>
             <div className="stat">
-              <span>Por tipo</span>
-              <b>{Object.keys(summary.porTipo).length}</b>
-              <small>
-                {Object.entries(summary.porTipo)
-                  .slice(0, 3)
-                  .map(([k, v]) => `${k}: ${v}`)
-                  .join(' · ') || 'Nenhum'}
-              </small>
+              <div>
+                <div className="label">Por tipo</div>
+                <div className="value">{Object.keys(summary.porTipo).length}</div>
+                <div style={{ fontSize: '12.5px', color: '#475569', marginTop: '4px', lineHeight: 1.4 }}>
+                  {Object.entries(summary.porTipo)
+                    .slice(0, 3)
+                    .map(([k, v]) => `${k}: ${v}`)
+                    .join(' · ') || 'Nenhum'}
+                </div>
+              </div>
+              <div className="stat-ico">⌘</div>
             </div>
             <div className="stat">
-              <span>Por estado e vínculo</span>
-              <b>{summary.porVinculo.oficial}</b>
-              <small>
-                Oficiais: {summary.porVinculo.oficial} · Pend.:{' '}
-                {summary.porVinculo.pendente_revisao} · Sem vínc.: {summary.porVinculo.nao_vinculado}
-              </small>
+              <div>
+                <div className="label">Por estado e vínculo</div>
+                <div className="value">{summary.porVinculo.oficial}</div>
+                <div style={{ fontSize: '12.5px', color: '#475569', marginTop: '4px', lineHeight: 1.4 }}>
+                  Oficiais: {summary.porVinculo.oficial} · Pend.:{' '}
+                  {summary.porVinculo.pendente_revisao} · Sem vínc.: {summary.porVinculo.nao_vinculado}
+                </div>
+              </div>
+              <div className="stat-ico">✓</div>
             </div>
           </div>
 
@@ -933,7 +947,7 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
                             dataHora={formatDateTimePtBr(doc.criadoEm || doc.dataEmissao, TEXT_NAO_REGISTRADO)}
                           />
                         </td>
-                        <td style={{ whiteSpace: 'normal', minWidth: '200px', maxWidth: '270px' }}>
+                        <td style={{ whiteSpace: 'normal', minWidth: '210px', maxWidth: '360px' }}>
                           <div className="td-main">{displayTextOrFallback(doc.titulo, TEXT_NAO_INFORMADO)}</div>
                           <span className="td-sub">
                             {displayTextOrFallback(doc.tipoNome, TEXT_NAO_INFORMADO)}
@@ -1120,9 +1134,9 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
                               {rev.documentoNumero ? `Nº ${rev.documentoNumero}` : 'Sem número informado'}
                             </span>
                           </td>
-                          <td style={{ whiteSpace: 'normal', maxWidth: '280px' }}>
+                          <td style={{ whiteSpace: 'normal', minWidth: '210px', maxWidth: '360px' }}>
                             <span className="badge gray">{rev.tipoSolicitacao}</span>
-                            <div style={{ fontSize: '11.5px', marginTop: '4px' }}>
+                            <div style={{ fontSize: '14px', marginTop: '6px', color: '#1e293b', lineHeight: 1.45 }}>
                               {rev.justificativa}
                             </div>
                           </td>
@@ -1521,7 +1535,7 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
               {composerStep === 'form' ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   <div>
-                    <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>
+                    <label style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a', display: 'block', marginBottom: '6px' }}>
                       Ação desejada *
                     </label>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -1643,12 +1657,12 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
 
                   {composerEntidades.length > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      <strong style={{ fontSize: '11.5px', color: '#334155' }}>
+                      <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>
                         Justificativa específica por barragem / destino (opcional)
                       </strong>
                       {composerEntidades.map(ent => (
-                        <div key={ent.barragemId} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                          <span style={{ minWidth: '170px', fontSize: '11.5px', fontWeight: 600 }}>
+                        <div key={ent.barragemId} style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                          <span style={{ minWidth: '185px', fontSize: '13.5px', fontWeight: 600, color: '#0f172a' }}>
                             {ent.barragemNome}:
                           </span>
                           <input
@@ -1680,10 +1694,11 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
                       borderRadius: '10px',
                       border: '1px solid #cbd5e1',
                       background: '#f8fafc',
-                      fontSize: '12px',
+                      fontSize: '14px',
+                      color: '#0f172a',
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: '6px'
+                      gap: '8px'
                     }}
                   >
                     <div>
@@ -1704,18 +1719,19 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <strong style={{ fontSize: '12px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <strong style={{ fontSize: '14px', color: '#0f172a' }}>
                       Entidades incluídas ({composerEntidades.length})
                     </strong>
                     {composerEntidades.map(ent => (
                       <div
                         key={ent.barragemId}
                         style={{
-                          padding: '8px 10px',
-                          border: '1px solid #e2e8f0',
+                          padding: '10px 12px',
+                          border: '1px solid #cbd5e1',
                           borderRadius: '8px',
-                          fontSize: '11.5px'
+                          fontSize: '13.5px',
+                          color: '#0f172a'
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
@@ -1864,18 +1880,18 @@ export const MesaVirtualView: React.FC<MesaVirtualViewProps> = ({
 
               {/* Retornos por entidade */}
               <div style={{ marginBottom: '12px' }}>
-                <strong style={{ fontSize: '12px', display: 'block', marginBottom: '6px' }}>
+                <strong style={{ fontSize: '14px', color: '#0f172a', display: 'block', marginBottom: '6px' }}>
                   Retorno de integração / destino por barragem
                 </strong>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   {selectedSolicitacao.vistoriaRetornos.map((ret, idx) => (
                     <div
                       key={`${ret.barragemId}-${idx}`}
                       style={{
-                        padding: '8px 10px',
+                        padding: '10px 12px',
                         borderRadius: '8px',
-                        border: '1px solid #e2e8f0',
-                        fontSize: '11.5px',
+                        border: '1px solid #cbd5e1',
+                        fontSize: '13.5px',
                         display: 'flex',
                         justifyContent: 'space-between',
                         gap: '8px',

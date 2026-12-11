@@ -241,14 +241,14 @@ export function ForcePasswordChangePage({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '4px 12px',
-            fontSize: '11px',
-            color: '#64748b'
+            fontSize: '12px',
+            color: '#475569'
           }}
         >
           <span style={{ fontWeight: 700, color: '#0f172a', letterSpacing: '0.02em' }}>
             ADMINISTRA-CSB
           </span>
-          <span style={{ fontSize: '10px', letterSpacing: '0.04em' }}>
+          <span style={{ fontSize: '12px', letterSpacing: '0.03em' }}>
             {effectiveMode === 'recovery'
               ? 'SEMA-MT · SURH · REDEFINIÇÃO DE SENHA'
               : 'SEMA-MT · SURH · TROCA OBRIGATÓRIA DE SENHA'}
@@ -280,8 +280,8 @@ export function ForcePasswordChangePage({
 
             <h1
               style={{
-                margin: '0 0 6px 0',
-                fontSize: '18px',
+                margin: '0 0 8px 0',
+                fontSize: '20px',
                 fontWeight: 800,
                 letterSpacing: '0.04em',
                 color: '#0a192f',
@@ -294,9 +294,9 @@ export function ForcePasswordChangePage({
             <p
               style={{
                 margin: 0,
-                fontSize: '12px',
-                color: '#475569',
-                lineHeight: '1.5'
+                fontSize: '14px',
+                color: '#334155',
+                lineHeight: '1.55'
               }}
             >
               {effectiveMode === 'recovery' ? (
@@ -314,13 +314,13 @@ export function ForcePasswordChangePage({
           <div
             style={{
               marginBottom: '18px',
-              padding: '10px 14px',
+              padding: '11px 14px',
               background: '#fef9c3',
-              border: '1px solid #fef08a',
+              border: '1px solid #fde047',
               borderRadius: '8px',
-              fontSize: '11.5px',
-              color: '#854d0e',
-              lineHeight: '1.45'
+              fontSize: '13px',
+              color: '#78350f',
+              lineHeight: '1.5'
             }}
           >
             {transitionNotice
@@ -340,9 +340,9 @@ export function ForcePasswordChangePage({
                 border: '1px solid #ef4444',
                 color: '#b91c1c',
                 borderRadius: '8px',
-                fontSize: '12px',
+                fontSize: '13.5px',
                 fontWeight: 600,
-                lineHeight: '1.45'
+                lineHeight: '1.5'
               }}
             >
               {errorMsg}
@@ -356,9 +356,9 @@ export function ForcePasswordChangePage({
                   htmlFor="force-current-password-input"
                   style={{
                     display: 'block',
-                    fontSize: '13px',
+                    fontSize: '14px',
                     fontWeight: 600,
-                    color: '#334155',
+                    color: '#1e293b',
                     marginBottom: '6px'
                   }}
                 >
@@ -377,11 +377,11 @@ export function ForcePasswordChangePage({
                     style={{
                       width: '100%',
                       height: '46px',
-                      padding: '10px 44px 10px 14px',
+                      padding: '10px 58px 10px 14px',
                       borderRadius: '10px',
                       border: '1.5px solid #cbd5e1',
-                      fontSize: '13.5px',
-                      color: '#1e293b',
+                      fontSize: '14.5px',
+                      color: '#0f172a',
                       boxSizing: 'border-box',
                       outline: 'none'
                     }}
@@ -397,8 +397,8 @@ export function ForcePasswordChangePage({
                       background: 'none',
                       border: 'none',
                       cursor: 'pointer',
-                      color: showCurrentPassword ? '#00875a' : '#64748b',
-                      fontSize: '11px',
+                      color: showCurrentPassword ? '#00875a' : '#475569',
+                      fontSize: '12.5px',
                       fontWeight: 600
                     }}
                   >
@@ -412,9 +412,9 @@ export function ForcePasswordChangePage({
                 htmlFor="force-new-password-input"
                 style={{
                   display: 'block',
-                  fontSize: '13px',
+                  fontSize: '14px',
                   fontWeight: 600,
-                  color: '#334155',
+                  color: '#1e293b',
                   marginBottom: '6px'
                 }}
               >
@@ -434,11 +434,11 @@ export function ForcePasswordChangePage({
                   style={{
                     width: '100%',
                     height: '46px',
-                    padding: '10px 44px 10px 14px',
+                    padding: '10px 58px 10px 14px',
                     borderRadius: '10px',
                     border: '1.5px solid #cbd5e1',
-                    fontSize: '13.5px',
-                    color: '#1e293b',
+                    fontSize: '14.5px',
+                    color: '#0f172a',
                     boxSizing: 'border-box',
                     outline: 'none'
                   }}
@@ -454,8 +454,8 @@ export function ForcePasswordChangePage({
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
-                    color: showNewPassword ? '#00875a' : '#64748b',
-                    fontSize: '11px',
+                    color: showNewPassword ? '#00875a' : '#475569',
+                    fontSize: '12.5px',
                     fontWeight: 600
                   }}
                 >
@@ -469,9 +469,9 @@ export function ForcePasswordChangePage({
                 htmlFor="force-confirm-password-input"
                 style={{
                   display: 'block',
-                  fontSize: '13px',
+                  fontSize: '14px',
                   fontWeight: 600,
-                  color: '#334155',
+                  color: '#1e293b',
                   marginBottom: '6px'
                 }}
               >
@@ -491,11 +491,11 @@ export function ForcePasswordChangePage({
                   style={{
                     width: '100%',
                     height: '46px',
-                    padding: '10px 44px 10px 14px',
+                    padding: '10px 58px 10px 14px',
                     borderRadius: '10px',
                     border: '1.5px solid #cbd5e1',
-                    fontSize: '13.5px',
-                    color: '#1e293b',
+                    fontSize: '14.5px',
+                    color: '#0f172a',
                     boxSizing: 'border-box',
                     outline: 'none'
                   }}
@@ -511,8 +511,8 @@ export function ForcePasswordChangePage({
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
-                    color: showConfirmPassword ? '#00875a' : '#64748b',
-                    fontSize: '11px',
+                    color: showConfirmPassword ? '#00875a' : '#475569',
+                    fontSize: '12.5px',
                     fontWeight: 600
                   }}
                 >
@@ -529,10 +529,10 @@ export function ForcePasswordChangePage({
                 style={{
                   padding: '12px 16px',
                   background: '#f1f5f9',
-                  color: '#334155',
+                  color: '#1e293b',
                   border: '1px solid #cbd5e1',
                   borderRadius: '10px',
-                  fontSize: '13px',
+                  fontSize: '14px',
                   fontWeight: 600,
                   cursor: loading ? 'not-allowed' : 'pointer'
                 }}
@@ -552,7 +552,7 @@ export function ForcePasswordChangePage({
                   border: 'none',
                   borderRadius: '10px',
                   fontWeight: 700,
-                  fontSize: '14px',
+                  fontSize: '15px',
                   cursor: loading ? 'not-allowed' : 'pointer',
                   opacity: loading ? 0.65 : 1,
                   boxShadow: '0 4px 12px rgba(0, 135, 90, 0.25)'

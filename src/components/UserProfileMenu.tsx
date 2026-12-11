@@ -54,25 +54,25 @@ export function UserProfileMenu({
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          padding: '5px 10px',
+          padding: '7px 12px',
           textAlign: 'left'
         }}
       >
         <div
           className="top-user-meta"
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.2 }}
+          style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.3 }}
         >
           <span className="topname" style={{ fontWeight: 600 }}>
             {profile?.nome || profile?.login || 'Servidor SEMA-MT'}
           </span>
-          <span style={{ fontSize: '10px', color: '#64748b', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: '12px', color: '#475569', whiteSpace: 'nowrap' }}>
             {profile?.matricula ? (
               <span className="top-user-matricula">Matr. {profile.matricula} · </span>
             ) : null}
             <span style={{ fontWeight: 600, color: roleColor }}>{userRole}</span>
           </span>
         </div>
-        <span style={{ fontSize: '10px', color: '#475569' }} aria-hidden="true">
+        <span style={{ fontSize: '12px', color: '#334155' }} aria-hidden="true">
           ▾
         </span>
       </button>
@@ -100,7 +100,7 @@ export function UserProfileMenu({
             type="button"
             role="menuitem"
             className="btn soft small"
-            style={{ width: '100%', justifyContent: 'flex-start', padding: '8px 10px', fontSize: '12px' }}
+            style={{ width: '100%', justifyContent: 'flex-start', padding: '9px 12px', fontSize: '13.5px' }}
             onClick={() => {
               setOpen(false);
               onOpenChangePassword();
@@ -115,8 +115,8 @@ export function UserProfileMenu({
             style={{
               width: '100%',
               justifyContent: 'flex-start',
-              padding: '8px 10px',
-              fontSize: '12px',
+              padding: '9px 12px',
+              fontSize: '13.5px',
               color: '#b91c1c'
             }}
             onClick={async () => {

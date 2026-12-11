@@ -504,10 +504,10 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                 ? 'Investigação assistida · Barragem sem empreendedor'
                 : 'Conciliação técnica · Parecer x RT / ART'}
             </div>
-            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>
+            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#0f172a' }}>
               {barragemTarget.nome || 'Barragem sem nome'}
             </h3>
-            <p style={{ margin: '2px 0 0', fontSize: '11px', color: '#64748b' }}>
+            <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#475569', lineHeight: 1.45 }}>
               ID: <span style={{ fontFamily: 'monospace' }}>{barragemTarget.id}</span>
               {barragemTarget.processo ? ` · Processo: ${barragemTarget.processo}` : ''}
               {barragemTarget.car ? ` · CAR: ${barragemTarget.car}` : ''}
@@ -536,7 +536,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
             {multiDamCar.avisoMultiplasBarragens && (
               <div
                 className="notice amber"
-                style={{ marginBottom: '14px', fontSize: '12px', lineHeight: 1.5 }}
+                style={{ marginBottom: '14px', fontSize: '13.5px', lineHeight: 1.5 }}
               >
                 <strong>CAR compartilhado por múltiplas barragens:</strong> {multiDamCar.mensagem}{' '}
                 <div style={{ marginTop: '4px', color: '#78350f' }}>
@@ -573,12 +573,12 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                   <span className="badge blue" style={{ marginBottom: '4px' }}>
                     1. Processo & Documentos (Originais)
                   </span>
-                  <h4 style={{ margin: '4px 0 0', fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+                  <h4 style={{ margin: '4px 0 0', fontSize: '14.5px', fontWeight: 700, color: '#0f172a' }}>
                     Dados registrados nos autos
                   </h4>
                 </div>
 
-                <div style={{ fontSize: '12px', lineHeight: 1.55, color: '#334155' }}>
+                <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#334155' }}>
                   <div>
                     <b>Processo:</b> {barragemTarget.processo || 'Não informado'}
                   </div>
@@ -599,7 +599,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                         {barragemItem.legacyText}
                       </span>
                     ) : (
-                      <span style={{ color: '#94a3b8' }}>Não informado</span>
+                      <span style={{ color: '#475569' }}>Não informado</span>
                     )}
                   </div>
                 </div>
@@ -622,7 +622,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                         ? '#e2e8f0'
                         : '#fde68a'
                     }`,
-                    fontSize: '11px'
+                    fontSize: '13px'
                   }}
                 >
                   <div style={{ fontWeight: 700, marginBottom: '2px', color: '#0f172a' }}>
@@ -641,9 +641,9 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                 <div>
                   <div
                     style={{
-                      fontSize: '11px',
+                      fontSize: '13px',
                       fontWeight: 700,
-                      color: '#475569',
+                      color: '#334155',
                       marginBottom: '6px'
                     }}
                   >
@@ -657,11 +657,11 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                           <div
                             key={ator.id}
                             style={{
-                              padding: '7px 9px',
+                              padding: '8px 10px',
                               borderRadius: '7px',
                               border: `1px solid ${style.border}`,
                               background: style.bg,
-                              fontSize: '11px'
+                              fontSize: '13px'
                             }}
                           >
                             <div
@@ -676,7 +676,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                               <strong style={{ color: style.fg }}>
                                 {ATOR_PAPEL_LABELS[ator.papel]}
                               </strong>
-                              <span style={{ color: '#64748b', fontSize: '10px' }}>
+                              <span style={{ color: '#475569', fontSize: '12px' }}>
                                 {ator.origem}
                               </span>
                             </div>
@@ -685,7 +685,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                               {ator.cpfCnpjMascarado ? ` (${ator.cpfCnpjMascarado})` : ''}
                             </div>
                             {ator.observacao && (
-                              <div style={{ color: '#475569', fontSize: '10px', marginTop: '2px' }}>
+                              <div style={{ color: '#475569', fontSize: '12px', marginTop: '2px' }}>
                                 {ator.observacao}
                               </div>
                             )}
@@ -694,7 +694,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                       })}
                     </div>
                   ) : (
-                    <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+                    <div style={{ fontSize: '13px', color: '#475569' }}>
                       Nenhum ator adicional extraído das notificações/observações.
                     </div>
                   )}
@@ -704,16 +704,16 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                 <div>
                   <div
                     style={{
-                      fontSize: '11px',
+                      fontSize: '13px',
                       fontWeight: 700,
-                      color: '#475569',
+                      color: '#334155',
                       marginBottom: '4px'
                     }}
                   >
                     Documentos / Pareceres vinculados ({docsDaBarragem.length})
                   </div>
                   {loadingDocs ? (
-                    <div style={{ fontSize: '11px', color: '#64748b' }}>
+                    <div style={{ fontSize: '13px', color: '#475569' }}>
                       Carregando documentos associados...
                     </div>
                   ) : docsDaBarragem.length > 0 ? (
@@ -732,11 +732,11 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                           <div
                             key={d.id}
                             style={{
-                              padding: '6px 8px',
+                              padding: '7px 9px',
                               borderRadius: '6px',
                               border: '1px solid #e2e8f0',
                               background: '#f8fafc',
-                              fontSize: '11px'
+                              fontSize: '13px'
                             }}
                           >
                             <div style={{ fontWeight: 600, color: '#0f172a' }}>
@@ -745,7 +745,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                             </div>
                             <div style={{ color: '#475569' }}>{d.titulo}</div>
                             {ignoraSemRt && (
-                              <div style={{ color: '#64748b', fontSize: '10px', marginTop: '2px' }}>
+                              <div style={{ color: '#475569', fontSize: '12px', marginTop: '2px' }}>
                                 Regra aplicada: ausência de RT neste tipo de documento não gera divergência.
                               </div>
                             )}
@@ -754,7 +754,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                       })}
                     </div>
                   ) : (
-                    <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+                    <div style={{ fontSize: '13px', color: '#475569' }}>
                       Nenhum documento localizado no catálogo para este processo/barragem.
                     </div>
                   )}
@@ -777,12 +777,12 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                   <span className="badge green" style={{ marginBottom: '4px' }}>
                     2. Base Pública SEMA/MT (Evidência Espacial)
                   </span>
-                  <h4 style={{ margin: '4px 0 0', fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+                  <h4 style={{ margin: '4px 0 0', fontSize: '14.5px', fontWeight: 700, color: '#0f172a' }}>
                     Consulta WFS oficial por coordenada
                   </h4>
                 </div>
 
-                <div style={{ fontSize: '11px', color: '#475569', lineHeight: 1.5 }}>
+                <div style={{ fontSize: '13px', color: '#475569', lineHeight: 1.5 }}>
                   Executa consulta segura no servidor (<span style={{ fontFamily: 'monospace' }}>/api/car-lookup</span>) com interseção direta (<code>INTERSECTS</code>) e fallback por proximidade (<code>BBOX</code> até 1,5 km). Resultados são apenas evidências e não vinculam cadastros automaticamente.
                 </div>
 
@@ -807,8 +807,8 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                       borderRadius: '8px',
                       background: '#f8fafc',
                       border: '1px dashed #cbd5e1',
-                      fontSize: '11px',
-                      color: '#64748b'
+                      fontSize: '13px',
+                      color: '#475569'
                     }}
                   >
                     {coordDiag.permiteConsultaEspacial
@@ -824,7 +824,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                       borderRadius: '8px',
                       background: '#fef2f2',
                       border: '1px solid #fecaca',
-                      fontSize: '11px',
+                      fontSize: '13px',
                       color: '#991b1b',
                       lineHeight: 1.5
                     }}
@@ -845,7 +845,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                       borderRadius: '8px',
                       background: '#fffbeb',
                       border: '1px solid #fde68a',
-                      fontSize: '11px',
+                      fontSize: '13px',
                       color: '#92400e',
                       lineHeight: 1.5
                     }}
@@ -853,7 +853,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                     <strong>Nenhuma feição encontrada:</strong>{' '}
                     {semaResult.mensagemStatus ||
                       'Nenhuma propriedade CAR/MT encontrada na interseção ou proximidade imediata desta coordenada.'}
-                    <div style={{ marginTop: '4px', fontSize: '10px', color: '#78350f' }}>
+                    <div style={{ marginTop: '4px', fontSize: '12px', color: '#78350f' }}>
                       Consultado em {new Date(semaResult.consultadoEm).toLocaleString('pt-BR')} · Prossiga com classificação manual (ex.: Sem correspondência) ou encaminho para análise.
                     </div>
                   </div>
@@ -861,7 +861,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
 
                 {semaResult && semaResult.sucesso && semaResult.feicoes.length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div style={{ fontSize: '11px', color: '#475569' }}>
+                    <div style={{ fontSize: '13px', color: '#475569' }}>
                       Consultado em{' '}
                       <b>{new Date(semaResult.consultadoEm).toLocaleString('pt-BR')}</b> · Selecione uma feição candidata apenas se desejar utilizá-la como evidência:
                     </div>
@@ -881,7 +881,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                             borderRadius: '8px',
                             border: selected ? '2px solid #047857' : '1px solid #cbd5e1',
                             background: selected ? '#ecfdf5' : '#f8fafc',
-                            fontSize: '11px',
+                            fontSize: '13px',
                             lineHeight: 1.45
                           }}
                         >
@@ -901,7 +901,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                             >
                               {distLabel}
                             </span>
-                            <span style={{ fontFamily: 'monospace', color: '#475569', fontSize: '10px' }}>
+                            <span style={{ fontFamily: 'monospace', color: '#475569', fontSize: '12px' }}>
                               {feat.camadaOrigem || 'Geoportal:CAR_ATP'}
                             </span>
                           </div>
@@ -919,7 +919,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                             {feat.empreendedor ? (
                               <span style={{ fontWeight: 600 }}>{feat.empreendedor}</span>
                             ) : (
-                              <span style={{ color: '#94a3b8' }}>
+                              <span style={{ color: '#475569' }}>
                                 Atributo de titular não publicado/ausente nesta camada
                               </span>
                             )}
@@ -929,15 +929,15 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                             {feat.areaHa ? ` · ${feat.areaHa} ha` : ''}
                           </div>
                           {feat.auditoriaId ? (
-                            <div style={{ color: '#047857', fontSize: '10px', marginTop: '3px' }}>
+                            <div style={{ color: '#047857', fontSize: '12px', marginTop: '3px' }}>
                               Auditoria SEMA registrada ({feat.auditoriaId.slice(0, 8)}…)
                             </div>
                           ) : feat.auditoriaDisponivel === false ? (
-                            <div style={{ color: '#b45309', fontSize: '10px', marginTop: '3px' }}>
+                            <div style={{ color: '#b45309', fontSize: '12px', marginTop: '3px' }}>
                               Auditoria indisponível: exibição de CPF/CNPJ completo bloqueada e alterações protegidas.
                             </div>
                           ) : null}
-                          <div style={{ color: '#64748b', fontSize: '10px', marginTop: '3px' }}>
+                          <div style={{ color: '#475569', fontSize: '12px', marginTop: '3px' }}>
                             Evidência espacial apenas: a coordenada pode apontar sede do imóvel e não confirma titularidade sem validação humana.
                           </div>
                         </div>
@@ -963,7 +963,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                   <span className="badge amber" style={{ marginBottom: '4px' }}>
                     3. Cadastro Mestre Administra
                   </span>
-                  <h4 style={{ margin: '4px 0 0', fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+                  <h4 style={{ margin: '4px 0 0', fontSize: '14.5px', fontWeight: 700, color: '#0f172a' }}>
                     {mode === 'barragem_empreendedor'
                       ? 'Candidatos e seleção de empreendedor'
                       : 'Parecer citado x RTs estruturados'}
@@ -972,7 +972,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
 
                 {mode === 'barragem_empreendedor' ? (
                   <>
-                    <div style={{ fontSize: '11px', color: '#475569' }}>
+                    <div style={{ fontSize: '13px', color: '#475569' }}>
                       <b>Diagnóstico inicial:</b> {candidatoAnalysis.motivoResumo}
                     </div>
 
@@ -980,7 +980,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                       <div>
                         <div
                           style={{
-                            fontSize: '11px',
+                            fontSize: '13px',
                             fontWeight: 700,
                             color: '#334155',
                             marginBottom: '5px'
@@ -1011,7 +1011,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                                   borderRadius: '7px',
                                   border: isSel ? '2px solid #047857' : '1px solid #cbd5e1',
                                   background: isSel ? '#ecfdf5' : '#f8fafc',
-                                  fontSize: '11px'
+                                  fontSize: '13px'
                                 }}
                               >
                                 <div
@@ -1043,7 +1043,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                                   {c.municipioUf ? ` · ${c.municipioUf}` : ''}
                                   {c.carCoincidente ? ` · CAR ${c.carCoincidente}` : ''}
                                 </div>
-                                <div style={{ color: '#64748b', fontSize: '10px', marginTop: '2px' }}>
+                                <div style={{ color: '#475569', fontSize: '12px', marginTop: '2px' }}>
                                   {c.motivo}
                                 </div>
                               </div>
@@ -1057,7 +1057,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                       <label
                         style={{
                           display: 'block',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           fontWeight: 700,
                           color: '#334155',
                           marginBottom: '4px'
@@ -1070,13 +1070,13 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                         placeholder="Filtrar empreendedor por nome ou CPF/CNPJ..."
                         value={empSearch}
                         onChange={e => setEmpSearch(e.target.value)}
-                        style={{ marginBottom: '6px', fontSize: '12px' }}
+                        style={{ marginBottom: '6px', fontSize: '14px' }}
                       />
                       <select
                         className="select"
                         value={selectedEmpId}
                         onChange={e => setSelectedEmpId(e.target.value)}
-                        style={{ fontSize: '12px' }}
+                        style={{ fontSize: '14px' }}
                       >
                         <option value="">— Nenhum empreendedor selecionado —</option>
                         {filteredEmpsList.map(emp => (
@@ -1094,7 +1094,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                           display: 'flex',
                           alignItems: 'flex-start',
                           gap: '7px',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           color: '#334155',
                           padding: '7px 9px',
                           background: '#f8fafc',
@@ -1124,7 +1124,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                           borderRadius: '8px',
                           background: '#f5f3ff',
                           border: '1px solid #ddd6fe',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           lineHeight: 1.5
                         }}
                       >
@@ -1149,7 +1149,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                       </div>
                     )}
 
-                    <div style={{ fontSize: '11px', color: '#475569' }}>
+                    <div style={{ fontSize: '13px', color: '#475569' }}>
                       <b>Vínculos estruturados atuais nesta barragem:</b>{' '}
                       {rtPendencia?.vinculosEstruturadosDaBarragem?.length
                         ? rtPendencia.vinculosEstruturadosDaBarragem
@@ -1162,7 +1162,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                       <div>
                         <div
                           style={{
-                            fontSize: '11px',
+                            fontSize: '13px',
                             fontWeight: 700,
                             color: '#334155',
                             marginBottom: '5px'
@@ -1179,18 +1179,18 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                                 onClick={() => setSelectedRtId(isSel ? '' : c.rtId)}
                                 style={{
                                   cursor: 'pointer',
-                                  padding: '7px 9px',
+                                  padding: '8px 10px',
                                   borderRadius: '7px',
                                   border: isSel ? '2px solid #047857' : '1px solid #cbd5e1',
                                   background: isSel ? '#ecfdf5' : '#f8fafc',
-                                  fontSize: '11px'
+                                  fontSize: '13px'
                                 }}
                               >
                                 <strong>{c.nome}</strong>{' '}
-                                <span style={{ color: '#64748b' }}>
+                                <span style={{ color: '#475569' }}>
                                   {[c.conselho, c.registro].filter(Boolean).join(' ')}
                                 </span>
-                                <div style={{ color: '#475569', fontSize: '10px' }}>{c.motivo}</div>
+                                <div style={{ color: '#475569', fontSize: '12px' }}>{c.motivo}</div>
                               </div>
                             );
                           })}
@@ -1202,7 +1202,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                       <label
                         style={{
                           display: 'block',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           fontWeight: 700,
                           color: '#334155',
                           marginBottom: '4px'
@@ -1215,13 +1215,13 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                         placeholder="Filtrar RT por nome ou registro..."
                         value={rtSearch}
                         onChange={e => setRtSearch(e.target.value)}
-                        style={{ marginBottom: '6px', fontSize: '12px' }}
+                        style={{ marginBottom: '6px', fontSize: '14px' }}
                       />
                       <select
                         className="select"
                         value={selectedRtId}
                         onChange={e => setSelectedRtId(e.target.value)}
-                        style={{ marginBottom: '8px', fontSize: '12px' }}
+                        style={{ marginBottom: '8px', fontSize: '14px' }}
                       >
                         <option value="">— Nenhum RT selecionado —</option>
                         {filteredRtsList.map(rt => (
@@ -1235,7 +1235,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                       <label
                         style={{
                           display: 'block',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           fontWeight: 700,
                           color: '#334155',
                           marginBottom: '4px'
@@ -1248,7 +1248,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                         placeholder="Número da ART/RRT..."
                         value={selectedRtArt}
                         onChange={e => setSelectedRtArt(e.target.value)}
-                        style={{ fontSize: '12px' }}
+                        style={{ fontSize: '14px' }}
                       />
                     </div>
                   </>
@@ -1259,8 +1259,8 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                     marginTop: 'auto',
                     paddingTop: '8px',
                     borderTop: '1px solid #e2e8f0',
-                    fontSize: '10px',
-                    color: '#64748b'
+                    fontSize: '12px',
+                    color: '#475569'
                   }}
                 >
                   Snapshot de concorrência capturado:{' '}
@@ -1282,7 +1282,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
             >
               <div
                 style={{
-                  fontSize: '13px',
+                  fontSize: '14.5px',
                   fontWeight: 700,
                   color: '#0f172a',
                   marginBottom: '10px'
@@ -1303,7 +1303,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                   <label
                     style={{
                       display: 'block',
-                      fontSize: '11px',
+                      fontSize: '13px',
                       fontWeight: 700,
                       color: '#334155',
                       marginBottom: '4px'
@@ -1333,7 +1333,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                   <label
                     style={{
                       display: 'block',
-                      fontSize: '11px',
+                      fontSize: '13px',
                       fontWeight: 700,
                       color: '#334155',
                       marginBottom: '4px'
@@ -1360,7 +1360,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                 <label
                   style={{
                     display: 'block',
-                    fontSize: '11px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     color: '#334155',
                     marginBottom: '4px'
@@ -1375,7 +1375,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                   placeholder="Descreva os documentos/evidências conferidos, distinção de papéis (se houver) e o fundamento da decisão..."
                   value={justificativa}
                   onChange={e => setJustificativa(e.target.value)}
-                  style={{ width: '100%', resize: 'vertical', fontSize: '12px' }}
+                  style={{ width: '100%', resize: 'vertical', fontSize: '14px' }}
                 />
               </div>
 
@@ -1388,7 +1388,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
                     background: '#fef2f2',
                     border: '1px solid #fecaca',
                     color: '#991b1b',
-                    fontSize: '12px'
+                    fontSize: '13.5px'
                   }}
                 >
                   {submitError}
@@ -1408,7 +1408,7 @@ export const ConciliacaoAssistidaModal: React.FC<ConciliacaoAssistidaModalProps>
               flexWrap: 'wrap'
             }}
           >
-            <div style={{ fontSize: '11px', color: '#64748b' }}>
+            <div style={{ fontSize: '13px', color: '#475569' }}>
               Responsável pela revisão: <b>{currentUserName || 'Usuário'}</b> · Cadastro mestre só é gravado com validação de concorrência.
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>

@@ -1629,7 +1629,7 @@ export default function App() {
         >
           <div style={{ fontSize: '32px', marginBottom: '12px' }}>⚖</div>
           <div style={{ fontSize: '16px', fontWeight: 700, letterSpacing: '0.04em' }}>ADMINISTRA-CSB</div>
-          <div style={{ fontSize: '11px', opacity: 0.8, marginTop: '6px' }}>Verificando autenticação institucional...</div>
+          <div style={{ fontSize: '13.5px', opacity: 0.92, marginTop: '6px' }}>Verificando autenticação institucional...</div>
         </div>
       );
     }
@@ -1716,8 +1716,8 @@ export default function App() {
             borderRadius: '10px',
             background: '#0f172a',
             color: 'white',
-            fontSize: '12px',
-            fontWeight: 800,
+            fontSize: '13.5px',
+            fontWeight: 700,
             boxShadow: '0 10px 30px #0f172a35'
           }}
         >
@@ -1983,7 +1983,7 @@ export default function App() {
                   <div>
                     <div className="label">Responsáveis técnicos</div>
                     <div className="value">{db.rts.length}</div>
-                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '3px' }}>
+                    <div style={{ fontSize: '12.5px', color: '#475569', marginTop: '4px' }}>
                       {db.rts.reduce((sum, r) => sum + (r.vinculos?.length || (r.art || r.artRrt ? 1 : 0)), 0)} vínculos de ART
                     </div>
                   </div>
@@ -2011,7 +2011,7 @@ export default function App() {
                       onClick={() => navigateToView('empreendedores')}
                     >
                       <span>
-                        <b style={{ display: 'block', color: '#172338', fontSize: '11px' }}>
+                        <b style={{ display: 'block', color: '#172338', fontSize: '14.5px', marginBottom: '2px' }}>
                           Empreendedores
                         </b>
                         <span className="micro muted">
@@ -2027,7 +2027,7 @@ export default function App() {
                       onClick={() => navigateToView('barragens')}
                     >
                       <span>
-                        <b style={{ display: 'block', color: '#172338', fontSize: '11px' }}>
+                        <b style={{ display: 'block', color: '#172338', fontSize: '14.5px', marginBottom: '2px' }}>
                           Barragens cadastradas
                         </b>
                         <span className="micro muted">
@@ -2043,7 +2043,7 @@ export default function App() {
                       onClick={() => navigateToView('rts')}
                     >
                       <span>
-                        <b style={{ display: 'block', color: '#172338', fontSize: '11px' }}>
+                        <b style={{ display: 'block', color: '#172338', fontSize: '14.5px', marginBottom: '2px' }}>
                           Responsáveis Técnicos
                         </b>
                         <span className="micro muted">
@@ -2084,7 +2084,7 @@ export default function App() {
                       onClick={() => navigateToView('produtividade')}
                     >
                       <span>
-                        <b style={{ display: 'block', color: '#172338', fontSize: '11px' }}>
+                        <b style={{ display: 'block', color: '#172338', fontSize: '14.5px', marginBottom: '2px' }}>
                           Produtividade
                         </b>
                         <span className="micro muted">
@@ -2099,7 +2099,7 @@ export default function App() {
                       onClick={() => navigateToView('portarias')}
                     >
                       <span>
-                        <b style={{ display: 'block', color: '#172338', fontSize: '11px' }}>
+                        <b style={{ display: 'block', color: '#172338', fontSize: '14.5px', marginBottom: '2px' }}>
                           Portarias
                         </b>
                         <span className="micro muted">
@@ -2116,7 +2116,7 @@ export default function App() {
                     <h3>Referências compartilháveis</h3>
                   </div>
                   <div className="panel-body">
-                    <p className="muted" style={{ fontSize: '11px', margin: '0 0 12px' }}>
+                    <p className="muted" style={{ fontSize: '13.5px', lineHeight: 1.5, margin: '0 0 12px' }}>
                       A base de municípios fica centralizada no Administra, sem tela de módulo
                       própria. Após a integração, os sistemas consumidores deverão consultar a
                       referência mantida aqui.
@@ -2278,11 +2278,11 @@ export default function App() {
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ fontSize: '18px' }}>⏳</span>
-                        <strong style={{ fontSize: '13px', color: '#92400e' }}>
+                        <strong style={{ fontSize: '15px', color: '#92400e' }}>
                           Solicitações de Acesso Pendentes ({pendingUsersCount})
                         </strong>
                       </div>
-                      <span style={{ fontSize: '11px', color: '#b45309' }}>
+                      <span style={{ fontSize: '13px', color: '#92400e' }}>
                         Defina a função do usuário para criar e ativar a credencial de acesso
                       </span>
                     </div>
@@ -2296,15 +2296,17 @@ export default function App() {
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
+                              flexWrap: 'wrap',
+                              gap: '10px',
                               background: '#ffffff',
-                              padding: '10px 14px',
+                              padding: '12px 14px',
                               borderRadius: '8px',
                               border: '1px solid #fcd34d'
                             }}
                           >
                             <div>
-                              <strong style={{ fontSize: '13px', color: '#1f2937' }}>{pu.nome}</strong>
-                              <span style={{ fontSize: '11px', color: '#6b7280', marginLeft: '8px' }}>
+                              <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>{pu.nome}</strong>
+                              <span style={{ fontSize: '13px', color: '#475569', marginLeft: '8px' }}>
                                 Matr. {pu.matricula || '—'} · {pu.email} · {pu.setor || pu.perfilProfissional || 'SEMA-MT'}
                               </span>
                             </div>
@@ -2312,7 +2314,7 @@ export default function App() {
                               <button
                                 type="button"
                                 className="btn green small"
-                                style={{ padding: '4px 10px', fontSize: '11px' }}
+                                style={{ padding: '6px 12px', fontSize: '13px' }}
                                 onClick={() => {
                                   setUserToApprove(pu);
                                   setApprovalRole('Usuário');
@@ -2323,7 +2325,7 @@ export default function App() {
                               <button
                                 type="button"
                                 className="btn soft small"
-                                style={{ padding: '4px 10px', fontSize: '11px', color: '#dc2626' }}
+                                style={{ padding: '6px 12px', fontSize: '13px', color: '#dc2626' }}
                                 onClick={() => {
                                   setUserToReject(pu);
                                   setRejectMotivo('');
@@ -2339,7 +2341,7 @@ export default function App() {
                 )}
 
                 {activeView === 'usuarios' && (
-                  <div className="notice slate" style={{ marginBottom: '14px', fontSize: '11px' }}>
+                  <div className="notice slate" style={{ marginBottom: '14px', fontSize: '13.5px' }}>
                     Gestão de usuários da CSB: todos os registros (Ativos, Inativos, Pendentes e Recusados) seguem as políticas institucionais de controle de acesso.
                   </div>
                 )}
@@ -2380,8 +2382,8 @@ export default function App() {
                               type="button"
                               className={`btn ${isSelected ? 'soft' : 'light'} small`}
                               style={{
-                                padding: '3px 8px',
-                                fontSize: '11px',
+                                padding: '6px 12px',
+                                fontSize: '13px',
                                 fontWeight: isSelected ? 700 : 500,
                                 borderColor: isSelected ? '#047857' : undefined,
                                 color: isSelected ? '#047857' : undefined
@@ -2411,7 +2413,7 @@ export default function App() {
                         type="button"
                         className="btn light"
                         onClick={() => setShowGeoportalSyncModal(true)}
-                        style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                        style={{ fontSize: '13.5px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                         title="Atualizar base de consulta do Geoportal SEMA-MT"
                       >
                         <span>🔄</span>
@@ -2510,7 +2512,7 @@ export default function App() {
                                   if (activeView === 'empreendedores') {
                                     if (field === 'nome') {
                                       return (
-                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '210px', maxWidth: '280px' }}>
+                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '210px', maxWidth: '360px' }}>
                                           <EmpreendedorCompactCell
                                             nome={record.nome}
                                             cpfCnpj={formatDocumentByPermission(record.cpfCnpj, userRole, TEXT_NAO_INFORMADO)}
@@ -2534,7 +2536,7 @@ export default function App() {
                                           ? `${empVinc.cars[0]} (+${empVinc.cars.length - 1})`
                                           : TEXT_NAO_INFORMADO;
                                       return (
-                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '190px', maxWidth: '270px' }}>
+                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '190px', maxWidth: '360px' }}>
                                           <EmpreendimentoCarCompactCell
                                             empreendimento={firstEmpName}
                                             car={carText}
@@ -2585,10 +2587,10 @@ export default function App() {
                                           style={{
                                             whiteSpace: 'normal',
                                             minWidth: '185px',
-                                            maxWidth: '250px',
+                                            maxWidth: '340px',
                                             wordBreak: 'normal',
                                             overflowWrap: 'normal',
-                                            lineHeight: 1.35
+                                            lineHeight: 1.45
                                           }}
                                         >
                                           <div className="td-main">{displayTextOrFallback(record.nome, TEXT_NAO_INFORMADO)}</div>
@@ -2621,7 +2623,7 @@ export default function App() {
                                       const latGms = formatCoordGms(record.latitude, false);
                                       const lngGms = formatCoordGms(record.longitude, true);
                                       return (
-                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '205px', maxWidth: '280px' }}>
+                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '205px', maxWidth: '360px' }}>
                                           <EmpreendimentoCarCompactCell
                                             empreendimento={empreendimentoLabel}
                                             car={record.car || TEXT_NAO_INFORMADO}
@@ -2636,8 +2638,8 @@ export default function App() {
                                             className="td-sub"
                                             style={{
                                               fontFamily: latGms || lngGms ? 'monospace' : undefined,
-                                              fontSize: '10px',
-                                              color: latGms || lngGms ? '#475569' : '#94a3b8'
+                                              fontSize: '12px',
+                                              color: '#475569'
                                             }}
                                           >
                                             {latGms || lngGms
@@ -2660,7 +2662,7 @@ export default function App() {
                                         ? formatDocumentByPermission(linkedEmp.cpfCnpj, userRole, TEXT_NAO_INFORMADO)
                                         : TEXT_NAO_INFORMADO;
                                       return (
-                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '185px', maxWidth: '250px' }}>
+                                        <td key={field} style={{ whiteSpace: 'normal', minWidth: '185px', maxWidth: '340px' }}>
                                           <EmpreendedorCompactCell nome={empName} cpfCnpj={docText} />
                                         </td>
                                       );
@@ -2708,7 +2710,7 @@ export default function App() {
                                               {displayTextOrFallback(record.nome, TEXT_NAO_INFORMADO)}
                                             </span>
                                             {vinculosCount > 1 && (
-                                              <span className="badge blue" style={{ fontSize: '10px', padding: '1px 5px' }}>
+                                              <span className="badge blue" style={{ fontSize: '12px', padding: '2px 7px' }}>
                                                 {vinculosCount} ARTs
                                               </span>
                                             )}
@@ -2720,13 +2722,13 @@ export default function App() {
                                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                                               <span
                                                 style={{
-                                                  fontSize: '10px',
-                                                  color: '#b45309',
+                                                  fontSize: '12px',
+                                                  color: '#92400e',
                                                   background: '#fef3c7',
                                                   border: '1px solid #fde68a',
-                                                  borderRadius: '3px',
-                                                  padding: '1px 5px',
-                                                  fontWeight: 600
+                                                  borderRadius: '4px',
+                                                  padding: '2px 7px',
+                                                  fontWeight: 700
                                                 }}
                                                 title={rtRec.reviewReason || 'Registro sem identificador confiável isolado para revisão manual'}
                                               >
@@ -2745,7 +2747,7 @@ export default function App() {
                                     const display = `${conselho}${uf}${reg}`.trim();
                                     return (
                                       <td key={field} style={{ whiteSpace: 'normal', minWidth: '150px' }}>
-                                        <div className="td-main" style={{ fontSize: '12px' }}>
+                                        <div className="td-main">
                                           {display || TEXT_NAO_INFORMADO}
                                         </div>
                                         <span className="td-sub">
@@ -2765,32 +2767,32 @@ export default function App() {
                                     if (vinculos.length === 0) {
                                       return (
                                         <td key={field}>
-                                          <span style={{ color: '#94a3b8', fontSize: '12px' }}>Nenhum vínculo</span>
+                                          <span style={{ color: '#475569', fontSize: '13px' }}>Nenhum vínculo</span>
                                         </td>
                                       );
                                     }
 
                                     return (
                                       <td key={field}>
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '11px', maxWidth: '340px' }}>
-                                          <div style={{ fontWeight: 600, color: '#334155', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', maxWidth: '420px' }}>
+                                          <div style={{ fontWeight: 700, color: '#1e293b', display: 'flex', alignItems: 'center', gap: '5px' }}>
                                             <span>{vinculos.length} vínculo{vinculos.length > 1 ? 's' : ''}</span>
                                           </div>
                                           {vinculos.slice(0, 2).map((v, vi) => {
                                             const damName = resolveDamName(v.barragemId, db.barragens, v.barragemNome);
                                             return (
-                                              <div key={v.id || vi} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px' }}>
-                                                <span style={{ fontFamily: 'monospace', fontWeight: 600, color: '#0f766e', background: '#f0fdf4', padding: '0 4px', borderRadius: '3px', border: '1px solid #bbf7d0', flexShrink: 0 }}>
+                                              <div key={v.id || vi} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+                                                <span style={{ fontFamily: 'monospace', fontSize: '12.5px', fontWeight: 700, color: '#0f766e', background: '#f0fdf4', padding: '2px 7px', borderRadius: '4px', border: '1px solid #bbf7d0', flexShrink: 0 }}>
                                                   {v.art ? `ART: ${v.art}` : 'S/ ART'}
                                                 </span>
-                                                <span style={{ color: '#475569', whiteSpace: 'normal', wordBreak: 'normal', overflowWrap: 'normal' }}>
+                                                <span style={{ color: '#334155', whiteSpace: 'normal', wordBreak: 'normal', overflowWrap: 'normal' }}>
                                                   ➔ {damName}
                                                 </span>
                                               </div>
                                             );
                                           })}
                                           {vinculos.length > 2 && (
-                                            <span style={{ color: '#64748b', fontSize: '10px', fontStyle: 'italic' }}>
+                                            <span style={{ color: '#475569', fontSize: '12px', fontStyle: 'italic' }}>
                                               +{vinculos.length - 2} outro{vinculos.length - 2 > 1 ? 's' : ''}...
                                             </span>
                                           )}
@@ -2850,7 +2852,7 @@ export default function App() {
                                     ].join(' · ');
                                     return (
                                       <td key={field} style={{ whiteSpace: 'normal', minWidth: '190px' }}>
-                                        <div className="td-main" style={{ fontSize: '12px' }}>{emailDisplay}</div>
+                                        <div className="td-main">{emailDisplay}</div>
                                         <span className="td-sub">{perfilSetor}</span>
                                       </td>
                                     );
@@ -3287,7 +3289,7 @@ export default function App() {
                                   )}
                                 </td>
                                 <td>
-                                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10px', whiteSpace: 'nowrap', cursor: userRole === 'Visualizador' ? 'not-allowed' : 'pointer' }}>
+                                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#1e293b', whiteSpace: 'nowrap', cursor: userRole === 'Visualizador' ? 'not-allowed' : 'pointer' }}>
                                     <input
                                       type="checkbox"
                                       disabled={userRole === 'Visualizador'}
@@ -3358,7 +3360,7 @@ export default function App() {
                     <span className="badge blue">Anexo I – SURH</span>
                   </div>
                   <div className="panel-body">
-                    <p className="muted" style={{ fontSize: '11px', margin: '0 0 10px' }}>
+                    <p className="muted" style={{ fontSize: '13.5px', lineHeight: 1.5, margin: '0 0 12px' }}>
                       O código e a descrição do produto ficam registrados para facilitar a futura organização conforme a planilha oficial da chefia.
                     </p>
                     <div className="tablewrap">
@@ -3727,23 +3729,23 @@ export default function App() {
                 <div className="panel-body">
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '18px' }}>
                     <div style={{ padding: '14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                      <span className="muted" style={{ fontSize: '11px', display: 'block', marginBottom: '4px' }}>Status da Conexão</span>
+                      <span className="muted" style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>Status da Conexão</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
                         <span className={`badge ${supabaseStatus.connected ? 'green' : supabaseStatus.configured ? 'amber' : 'gray'}`}>
                           {supabaseStatus.connected ? 'Conectado' : supabaseStatus.configured ? 'Offline / Local' : 'Não configurado'}
                         </span>
                         {supabaseStatus.latencyMs !== undefined && (
-                          <span style={{ fontSize: '11px', color: '#64748b' }}>{supabaseStatus.latencyMs}ms de latência</span>
+                          <span style={{ fontSize: '13px', color: '#475569' }}>{supabaseStatus.latencyMs}ms de latência</span>
                         )}
                       </div>
-                      <p style={{ margin: 0, fontSize: '11px', color: '#475569' }}>
+                      <p style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.5, color: '#334155' }}>
                         {supabaseStatus.message}
                       </p>
                     </div>
 
                     <div style={{ padding: '14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                      <span className="muted" style={{ fontSize: '11px', display: 'block', marginBottom: '4px' }}>Credenciais de Integração</span>
-                      <div style={{ fontSize: '11px', lineHeight: 1.8 }}>
+                      <span className="muted" style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>Credenciais de Integração</span>
+                      <div style={{ fontSize: '13.5px', lineHeight: 1.75 }}>
                         <div>
                           <b>Endereço da Base Central:</b>{' '}
                           {hasConfiguredSupabaseUrl() ? (
@@ -3774,10 +3776,10 @@ export default function App() {
 
                   {/* PAINEL DE MIGRAÇÃO E CONTROLE LOCAL */}
                   <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '16px' }}>
-                    <h4 style={{ fontSize: '13px', fontWeight: 700, margin: '0 0 10px', color: '#0f172a' }}>
+                    <h4 style={{ fontSize: '15px', fontWeight: 700, margin: '0 0 10px', color: '#0f172a' }}>
                       Migração Segura de Registros Locais para a Base Central
                     </h4>
-                    <p style={{ fontSize: '11px', color: '#64748b', margin: '0 0 14px' }}>
+                    <p style={{ fontSize: '13.5px', lineHeight: 1.5, color: '#475569', margin: '0 0 14px' }}>
                       Os dados salvos no navegador ficam armazenados em cache local para contingência. A migração envia os registros existentes sem criar duplicidades (atualizando registros com o mesmo ID).
                     </p>
 
@@ -3788,11 +3790,11 @@ export default function App() {
                           <div
                             key={k}
                             style={{
-                              padding: '6px 12px',
+                              padding: '7px 12px',
                               borderRadius: '8px',
                               background: '#f1f5f9',
-                              fontSize: '11px',
-                              color: '#334155'
+                              fontSize: '13px',
+                              color: '#1e293b'
                             }}
                           >
                             <span style={{ textTransform: 'capitalize' }}>{k}:</span> <b>{count}</b> local(is)
@@ -3836,7 +3838,7 @@ export default function App() {
                       </button>
 
                       {migrationSummary && (
-                        <span style={{ fontSize: '11px', color: migrationSummary.errorCount > 0 ? '#b45309' : '#059669' }}>
+                        <span style={{ fontSize: '13.5px', color: migrationSummary.errorCount > 0 ? '#92400e' : '#065f46' }}>
                           Resultado: <b>{migrationSummary.totalMigrated}</b> enviados ·{' '}
                           <b>{migrationSummary.errorCount}</b> erro(s).
                         </span>
@@ -3845,14 +3847,14 @@ export default function App() {
 
                     {/* RELATÓRIO DETALHADO DE MIGRAÇÃO */}
                     {migrationSummary && migrationSummary.summaries.length > 0 && (
-                      <div style={{ marginTop: '14px', padding: '12px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '11px' }}>
+                      <div style={{ marginTop: '14px', padding: '14px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}>
                         <strong style={{ display: 'block', marginBottom: '8px' }}>Resumo por coleção:</strong>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '8px' }}>
                           {migrationSummary.summaries.map(s => (
-                            <div key={s.collection} style={{ padding: '6px 10px', background: '#ffffff', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
+                            <div key={s.collection} style={{ padding: '8px 10px', background: '#ffffff', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
                               <b style={{ textTransform: 'capitalize' }}>{s.collection}</b>: {s.migrated}/{s.totalLocal} migrados
                               {s.errors.length > 0 && (
-                                <div style={{ color: '#dc2626', fontSize: '10px', marginTop: '4px' }}>
+                                <div style={{ color: '#dc2626', fontSize: '12.5px', marginTop: '4px' }}>
                                   {s.errors.length} erro(s): {s.errors.slice(0, 2).join('; ')}
                                 </div>
                               )}
@@ -3863,14 +3865,14 @@ export default function App() {
                     )}
 
                     {/* SALVAGUARDA DE LIMPEZA LOCAL APENAS APÓS CONFERÊNCIA */}
-                    <div style={{ marginTop: '20px', padding: '14px', background: '#fffbeb', borderRadius: '10px', border: '1px solid #fef3c7' }}>
-                      <strong style={{ fontSize: '12px', color: '#92400e', display: 'block', marginBottom: '6px' }}>
+                    <div style={{ marginTop: '20px', padding: '16px', background: '#fffbeb', borderRadius: '10px', border: '1px solid #fde68a' }}>
+                      <strong style={{ fontSize: '14.5px', color: '#92400e', display: 'block', marginBottom: '6px' }}>
                         Salvaguarda do Armazenamento Local
                       </strong>
-                      <p style={{ fontSize: '11px', color: '#78350f', margin: '0 0 10px' }}>
+                      <p style={{ fontSize: '13.5px', lineHeight: 1.5, color: '#78350f', margin: '0 0 10px' }}>
                         Por segurança, o Administra Barragens nunca apaga o armazenamento local automaticamente. A remoção da cópia local só deve ser realizada após confirmar que todos os registros estão sincronizados na base central.
                       </p>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', color: '#78350f', cursor: 'pointer', marginBottom: '10px' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', color: '#78350f', cursor: 'pointer', marginBottom: '12px' }}>
                         <input
                           type="checkbox"
                           checked={confirmLocalClear}
@@ -3882,7 +3884,7 @@ export default function App() {
                         type="button"
                         className="btn light small"
                         disabled={!confirmLocalClear}
-                        style={{ color: confirmLocalClear ? '#dc2626' : '#94a3b8', borderColor: confirmLocalClear ? '#fca5a5' : '#e2e8f0' }}
+                        style={{ color: confirmLocalClear ? '#dc2626' : '#475569', borderColor: confirmLocalClear ? '#fca5a5' : '#cbd5e1' }}
                         onClick={() => {
                           if (!confirmLocalClear) return;
                           if (window.confirm('Tem certeza absoluta de que deseja limpar os dados locais deste navegador? Os registros salvos na base central NÃO serão afetados.')) {
@@ -3908,7 +3910,7 @@ export default function App() {
                 <div className="panel-head">
                   <div>
                     <h3>Credenciais de Integração dos Demais Sistemas</h3>
-                    <small style={{ color: '#64748b' }}>
+                    <small style={{ color: '#475569', fontSize: '13px', display: 'block', marginTop: '4px' }}>
                       Leitura dinâmica das variáveis de servidor para Notifica, Classifica e Fiscaliza (sem expor chaves no código ou no navegador).
                     </small>
                   </div>
@@ -3951,7 +3953,7 @@ export default function App() {
                   </div>
                 </div>
                 <div className="panel-body">
-                  <div className="notice slate" style={{ marginBottom: '14px', fontSize: '11px' }}>
+                  <div className="notice slate" style={{ marginBottom: '14px', fontSize: '13.5px' }}>
                     Por segurança, as chaves de acesso (<code>service_role</code>) dos sistemas consumidores são configuradas exclusivamente nas variáveis de ambiente do servidor (<code>.env</code> / Vercel) e nunca são exibidas ou gravadas no navegador.
                     {integrationsCheckedAt && (
                       <span style={{ display: 'block', marginTop: '4px', color: '#475569' }}>
@@ -3961,7 +3963,7 @@ export default function App() {
                   </div>
 
                   {integrationsError && (
-                    <div className="notice amber" style={{ marginBottom: '14px', fontSize: '11px' }}>
+                    <div className="notice amber" style={{ marginBottom: '14px', fontSize: '13.5px' }}>
                       {integrationsError}
                     </div>
                   )}
@@ -3978,12 +3980,12 @@ export default function App() {
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px' }}>
-                          <strong style={{ fontSize: '13px', color: '#0f172a' }}>{sys.sistema}</strong>
+                          <strong style={{ fontSize: '15px', color: '#0f172a' }}>{sys.sistema}</strong>
                           <span className={`badge ${sys.configurado ? 'green' : 'amber'}`}>
                             {sys.configurado ? 'Configurado no servidor' : 'Pendente no ambiente'}
                           </span>
                         </div>
-                        <p style={{ margin: '0 0 10px', fontSize: '11px', color: '#64748b' }}>
+                        <p style={{ margin: '0 0 10px', fontSize: '13px', lineHeight: 1.45, color: '#475569' }}>
                           {sys.descricao}
                         </p>
                         <div style={{ display: 'grid', gap: '6px' }}>
@@ -3995,18 +3997,18 @@ export default function App() {
                                 justifyContent: 'space-between',
                                 alignItems: 'center',
                                 gap: '8px',
-                                padding: '6px 8px',
+                                padding: '8px 10px',
                                 borderRadius: '6px',
                                 background: '#ffffff',
-                                border: '1px solid #e2e8f0',
-                                fontSize: '11px'
+                                border: '1px solid #cbd5e1',
+                                fontSize: '12.5px'
                               }}
                             >
                               <div style={{ minWidth: 0 }}>
                                 <div style={{ fontFamily: 'monospace', fontWeight: 600, color: '#0f172a', wordBreak: 'break-all' }}>
                                   {v.nome}
                                 </div>
-                                <div style={{ fontSize: '10px', color: '#64748b' }}>{v.rotulo}</div>
+                                <div style={{ fontSize: '12px', color: '#475569' }}>{v.rotulo}</div>
                               </div>
                               <span className={`badge ${v.configurada && v.formatoValido ? 'green' : v.configurada ? 'red' : 'gray'}`}>
                                 {v.configurada && v.formatoValido
@@ -4085,7 +4087,7 @@ export default function App() {
                     <h3>Princípios para a etapa de integração</h3>
                   </div>
                   <div className="panel-body">
-                    <ul style={{ paddingLeft: '18px', color: '#64748b', fontSize: '11px', lineHeight: 1.9, margin: 0 }}>
+                    <ul style={{ paddingLeft: '20px', color: '#334155', fontSize: '13.5px', lineHeight: 1.85, margin: 0 }}>
                       <li>Identificadores estáveis para relacionar registros.</li>
                       <li>Origem, data e responsável identificáveis nas alterações.</li>
                       <li>Preservação dos dados originais recebidos de cada sistema.</li>
@@ -4120,7 +4122,7 @@ export default function App() {
                     O catálogo municipal deve ser mantido nesta referência central e utilizado pelos formulários do Administra. Na integração, Classifica 2.0, Notifica e Fiscaliza Campo consultarão a mesma fonte, evitando manutenção duplicada.
                   </div>
                   <div style={{ marginTop: '14px' }} className="splitline">
-                    <span className="muted" style={{ fontSize: '11px' }}>
+                    <span className="muted" style={{ fontSize: '13.5px' }}>
                       Registros de referência carregados: <b>{db.municipios.length}</b>
                     </span>
                     <span className="badge amber">Aguardando definição da fonte oficial</span>
@@ -4245,8 +4247,8 @@ export default function App() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '18px', color: '#047857' }}>✓</span>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700 }}>Aprovar Solicitação de Acesso</h3>
-                  <p style={{ margin: 0, fontSize: '11px', color: '#6b7280' }}>
+                  <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700 }}>Aprovar Solicitação de Acesso</h3>
+                  <p style={{ margin: 0, fontSize: '13px', color: '#475569' }}>
                     Defina a função para provisionar a credencial de acesso institucional
                   </p>
                 </div>
@@ -4259,9 +4261,9 @@ export default function App() {
                   padding: '12px 14px',
                   background: '#f8fafc',
                   borderRadius: '8px',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid #cbd5e1',
                   marginBottom: '14px',
-                  fontSize: '12px',
+                  fontSize: '13.5px',
                   lineHeight: '1.6'
                 }}
               >
@@ -4273,7 +4275,7 @@ export default function App() {
               </div>
 
               <div className="form-field">
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '4px' }}>
                   Atribuir Função / Papel Institucional (RBAC) *
                 </label>
                 <select
@@ -4289,7 +4291,7 @@ export default function App() {
                 </select>
               </div>
 
-              <p style={{ fontSize: '11px', color: '#64748b', marginTop: '10px' }}>
+              <p style={{ fontSize: '13px', color: '#475569', lineHeight: 1.5, marginTop: '10px' }}>
                 Ao confirmar, a conta é provisionada por fluxo seguro de convite institucional e o status é alterado para <strong>Ativo</strong>.
               </p>
             </div>
@@ -4308,13 +4310,13 @@ export default function App() {
       {/* REJECTION MODAL (Administrador recusa solicitação sem conceder acesso) */}
       {userToReject && (
         <div className="modal-back">
-          <div className="modal" style={{ maxWidth: '440px', width: '100%' }}>
+          <div className="modal" style={{ maxWidth: '460px', width: '100%' }}>
             <div className="modal-head">
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '18px', color: '#dc2626' }}>✕</span>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#991b1b' }}>Recusar Solicitação de Acesso</h3>
-                  <p style={{ margin: 0, fontSize: '11px', color: '#6b7280' }}>
+                  <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#991b1b' }}>Recusar Solicitação de Acesso</h3>
+                  <p style={{ margin: 0, fontSize: '13px', color: '#475569' }}>
                     O usuário não terá acesso concedido ao sistema
                   </p>
                 </div>
@@ -4322,11 +4324,11 @@ export default function App() {
               <button type="button" className="modal-close" onClick={() => setUserToReject(null)}>×</button>
             </div>
             <div className="modal-body">
-              <p style={{ fontSize: '12px', color: '#374151', margin: '0 0 12px' }}>
+              <p style={{ fontSize: '14px', color: '#1e293b', lineHeight: 1.5, margin: '0 0 12px' }}>
                 Confirma a recusa da solicitação de acesso de <strong>{userToReject.nome}</strong> ({userToReject.email})?
               </p>
               <div className="form-field">
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: '4px' }}>
                   Motivo da recusa (opcional)
                 </label>
                 <input
@@ -4359,13 +4361,13 @@ export default function App() {
       {/* PASSWORD RESET MODAL (Administrador redefine senha no servidor via DEFAULT_TEMP_PASSWORD) */}
       {userToResetPassword && (
         <div className="modal-back">
-          <div className="modal" style={{ maxWidth: '460px', width: '100%' }}>
+          <div className="modal" style={{ maxWidth: '480px', width: '100%' }}>
             <div className="modal-head">
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '18px', color: '#b45309' }}>🔑</span>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700 }}>Redefinir Senha de Acesso</h3>
-                  <p style={{ margin: 0, fontSize: '11px', color: '#6b7280' }}>
+                  <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700 }}>Redefinir Senha de Acesso</h3>
+                  <p style={{ margin: 0, fontSize: '13px', color: '#475569' }}>
                     Aplica a senha temporária institucional e exige troca no próximo login
                   </p>
                 </div>
@@ -4373,18 +4375,18 @@ export default function App() {
               <button type="button" className="modal-close" onClick={() => setUserToResetPassword(null)}>×</button>
             </div>
             <div className="modal-body">
-              <p style={{ fontSize: '12px', color: '#374151', margin: '0 0 12px', lineHeight: '1.5' }}>
+              <p style={{ fontSize: '14px', color: '#1e293b', margin: '0 0 12px', lineHeight: '1.5' }}>
                 Confirma a redefinição de senha para <strong>{userToResetPassword.nome}</strong>?
               </p>
               <div
                 style={{
-                  padding: '10px 12px',
+                  padding: '12px 14px',
                   background: '#fffbeb',
                   border: '1px solid #fde68a',
                   borderRadius: '8px',
-                  fontSize: '11.5px',
+                  fontSize: '13.5px',
                   color: '#92400e',
-                  lineHeight: '1.45'
+                  lineHeight: '1.5'
                 }}
               >
                 A nova senha temporária é aplicada exclusivamente no servidor e não será exibida na tela. No próximo acesso, o servidor será bloqueado até cadastrar uma senha pessoal.

@@ -232,7 +232,7 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
       <div className="panel-head" style={{ gap: '12px', flexWrap: 'wrap' }}>
         <div>
           <h3>Política S2S · Integração Classifica</h3>
-          <small style={{ color: '#64748b' }}>
+          <small style={{ display: 'block', marginTop: '4px', fontSize: '13px', color: '#475569' }}>
             Controle administrativo exclusivo da operação{' '}
             <code>{TARGET_S2S_OPERACAO}</code> para o sistema{' '}
             <code>{TARGET_S2S_SISTEMA}</code> via sessão autenticada.
@@ -261,7 +261,7 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
           </div>
         ) : (
           <>
-            <div className="notice slate" style={{ marginBottom: '14px', fontSize: '11px' }}>
+            <div className="notice slate" style={{ marginBottom: '14px' }}>
               <strong>Regra padrão (bloqueado por padrão):</strong> Este painel gerencia somente{' '}
               <code>{TARGET_S2S_SISTEMA}</code> + <code>{TARGET_S2S_OPERACAO}</code> sempre em modo{' '}
               <code>{TARGET_S2S_MODO}</code>. Políticas de outros sistemas e operações não são
@@ -334,17 +334,17 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
                   <div>
                     <div
                       style={{
-                        fontSize: '10px',
+                        fontSize: '12px',
                         textTransform: 'uppercase',
-                        letterSpacing: '0.6px',
-                        color: '#64748b',
+                        letterSpacing: '0.45px',
+                        color: '#475569',
                         fontWeight: 800,
                         marginBottom: '4px'
                       }}
                     >
                       Sistema de origem
                     </div>
-                    <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>
                       <code>{policy.sistemaOrigem}</code>
                     </div>
                   </div>
@@ -352,17 +352,17 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
                   <div>
                     <div
                       style={{
-                        fontSize: '10px',
+                        fontSize: '12px',
                         textTransform: 'uppercase',
-                        letterSpacing: '0.6px',
-                        color: '#64748b',
+                        letterSpacing: '0.45px',
+                        color: '#475569',
                         fontWeight: 800,
                         marginBottom: '4px'
                       }}
                     >
                       Operação autorizada
                     </div>
-                    <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>
                       <code>{policy.operacao}</code>
                     </div>
                   </div>
@@ -370,17 +370,17 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
                   <div>
                     <div
                       style={{
-                        fontSize: '10px',
+                        fontSize: '12px',
                         textTransform: 'uppercase',
-                        letterSpacing: '0.6px',
-                        color: '#64748b',
+                        letterSpacing: '0.45px',
+                        color: '#475569',
                         fontWeight: 800,
                         marginBottom: '4px'
                       }}
                     >
                       Modo obrigatório
                     </div>
-                    <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>
                       <code>{policy.modo}</code>
                     </div>
                   </div>
@@ -388,10 +388,10 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
                   <div>
                     <div
                       style={{
-                        fontSize: '10px',
+                        fontSize: '12px',
                         textTransform: 'uppercase',
-                        letterSpacing: '0.6px',
-                        color: '#64748b',
+                        letterSpacing: '0.45px',
+                        color: '#475569',
                         fontWeight: 800,
                         marginBottom: '4px'
                       }}
@@ -422,8 +422,9 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
                     display: 'grid',
                     gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
                     gap: '10px',
-                    fontSize: '11px',
-                    color: '#475569',
+                    fontSize: '13.5px',
+                    lineHeight: 1.5,
+                    color: '#334155',
                     marginBottom: '16px',
                     fontVariantNumeric: 'tabular-nums'
                   }}
@@ -464,7 +465,7 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
                         >
                           Ativar política
                         </button>
-                        <span style={{ fontSize: '11px', color: '#64748b' }}>
+                        <span style={{ fontSize: '13px', color: '#475569' }}>
                           Exige confirmação explícita antes de liberar a execução direta.
                         </span>
                       </div>
@@ -472,7 +473,7 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
                       <div
                         className="notice amber"
                         data-testid="s2s-politica-confirm-box"
-                        style={{ display: 'grid', gap: '10px' }}
+                        style={{ display: 'grid', gap: '12px' }}
                       >
                         <div>
                           <strong style={{ display: 'block', marginBottom: '4px' }}>
@@ -491,9 +492,9 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
                             htmlFor="s2s-politica-motivo-ativar"
                             style={{
                               display: 'block',
-                              fontSize: '11px',
+                              fontSize: '13px',
                               fontWeight: 700,
-                              marginBottom: '4px'
+                              marginBottom: '5px'
                             }}
                           >
                             Motivo da alteração (opcional, registrado em auditoria)
@@ -515,7 +516,8 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
                             display: 'flex',
                             alignItems: 'flex-start',
                             gap: '8px',
-                            fontSize: '11px',
+                            fontSize: '13.5px',
+                            lineHeight: 1.45,
                             cursor: saving ? 'not-allowed' : 'pointer'
                           }}
                         >
@@ -525,6 +527,7 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
                             checked={confirmActivateChecked}
                             onChange={e => setConfirmActivateChecked(e.target.checked)}
                             data-testid="s2s-politica-confirm-checkbox"
+                            style={{ marginTop: '3px' }}
                           />
                           <span>
                             Confirmo que desejo ativar somente{' '}
@@ -559,16 +562,16 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
                     )}
                   </div>
                 ) : (
-                  <div style={{ display: 'grid', gap: '10px' }}>
+                  <div style={{ display: 'grid', gap: '12px' }}>
                     <div>
                       <label
                         htmlFor="s2s-politica-motivo-desativar"
                         style={{
                           display: 'block',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           fontWeight: 700,
                           color: '#334155',
-                          marginBottom: '4px'
+                          marginBottom: '5px'
                         }}
                       >
                         Motivo da desativação (opcional, registrado em auditoria)
@@ -595,7 +598,7 @@ export const IntegracaoPoliticaClassificaPanel: React.FC<IntegracaoPoliticaClass
                       >
                         {saving ? 'Desativando...' : 'Desativar política'}
                       </button>
-                      <span style={{ fontSize: '11px', color: '#64748b' }}>
+                      <span style={{ fontSize: '13px', color: '#475569' }}>
                         Mantém o modo <code>{TARGET_S2S_MODO}</code> e bloqueia novas chamadas do
                         Classifica para esta operação.
                       </span>

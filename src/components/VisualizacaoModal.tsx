@@ -306,10 +306,10 @@ export function VisualizacaoModal({
           background: isOpen ? '#e0f2fe' : '#f8fafc',
           border: '1px solid #cbd5e1',
           borderRadius: '6px',
-          padding: '3px 8px',
+          padding: '6px 11px',
           color: '#0369a1',
           cursor: 'pointer',
-          fontSize: '11px',
+          fontSize: '12.5px',
           fontWeight: 700
         }}
       >
@@ -356,11 +356,11 @@ export function VisualizacaoModal({
       <div
         key={expandKey}
         style={{
-          padding: '9px 11px',
+          padding: '12px 14px',
           background: isOpen ? '#ffffff' : '#f8fafc',
           borderRadius: '8px',
           border: isOpen ? '1.5px solid #059669' : '1px solid #cbd5e1',
-          fontSize: '12px'
+          fontSize: '13.5px'
         }}
       >
         <div
@@ -372,14 +372,14 @@ export function VisualizacaoModal({
             gap: '8px'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            <strong style={{ color: '#0f172a', fontSize: '12.5px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <strong style={{ color: '#0f172a', fontSize: '14.5px' }}>
               {bar.nome || bar.nomeBarragem || 'Barragem'}
             </strong>
             {hasDpaClassificada && (
               <span
                 className={`badge ${dpaVal === 'Alto' ? 'red' : dpaVal === 'Médio' ? 'amber' : 'green'}`}
-                style={{ fontSize: '10px' }}
+                style={{ fontSize: '12px' }}
               >
                 DPA: {dpaVal}
               </span>
@@ -387,9 +387,9 @@ export function VisualizacaoModal({
             {docsDaDam.length > 0 && (
               <span
                 style={{
-                  fontSize: '10px',
+                  fontSize: '12px',
                   fontWeight: 700,
-                  padding: '1px 6px',
+                  padding: '2px 8px',
                   borderRadius: '4px',
                   backgroundColor: '#e0f2fe',
                   color: '#0369a1'
@@ -417,10 +417,10 @@ export function VisualizacaoModal({
           style={{
             display: 'flex',
             flexWrap: 'wrap',
-            gap: '10px',
-            marginTop: '4px',
+            gap: '12px',
+            marginTop: '6px',
             color: '#475569',
-            fontSize: '11.5px'
+            fontSize: '13px'
           }}
         >
           <span>
@@ -475,12 +475,12 @@ export function VisualizacaoModal({
             {rtsDaDam.length > 0 && (
               <div
                 style={{
-                  fontSize: '11.5px',
-                  color: '#334155',
+                  fontSize: '13.5px',
+                  color: '#1e293b',
                   background: '#f8fafc',
-                  padding: '6px 8px',
-                  borderRadius: '5px',
-                  border: '1px solid #e2e8f0'
+                  padding: '8px 10px',
+                  borderRadius: '6px',
+                  border: '1px solid #cbd5e1'
                 }}
               >
                 <strong>RT(s): </strong>
@@ -489,19 +489,19 @@ export function VisualizacaoModal({
             )}
 
             {docsDaDam.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <strong style={{ fontSize: '10.5px', color: '#0369a1' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <strong style={{ fontSize: '12.5px', color: '#0369a1' }}>
                   Documentos emitidos ({docsDaDam.length}):
                 </strong>
                 {docsDaDam.map((doc, dIdx) => (
                   <div
                     key={`${doc.id}-${dIdx}`}
                     style={{
-                      fontSize: '11px',
-                      color: '#334155',
+                      fontSize: '13.5px',
+                      color: '#1e293b',
                       background: '#f0f9ff',
-                      padding: '5px 8px',
-                      borderRadius: '5px',
+                      padding: '8px 10px',
+                      borderRadius: '6px',
                       border: '1px solid #bae6fd'
                     }}
                   >
@@ -644,18 +644,18 @@ export function VisualizacaoModal({
         </DetailFieldGrid>
 
         {provenance.titularidades.length > 0 && (
-          <div style={{ marginTop: '4px' }}>
+          <div style={{ marginTop: '6px' }}>
             <div
               style={{
-                fontSize: '11px',
+                fontSize: '13px',
                 fontWeight: 700,
                 color: '#065f46',
-                marginBottom: '6px'
+                marginBottom: '8px'
               }}
             >
               Histórico de Titularidade ({provenance.titularidades.length})
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {provenance.titularidades.map(tit => {
                 const titActor = resolveAuditActorDisplay(tit.aprovadoPor, {
                   usuarios,
@@ -670,8 +670,8 @@ export function VisualizacaoModal({
                       background: '#ffffff',
                       border: '1px solid #bbf7d0',
                       borderRadius: '7px',
-                      padding: '8px 10px',
-                      fontSize: '11.5px'
+                      padding: '10px 12px',
+                      fontSize: '13.5px'
                     }}
                   >
                     <div
@@ -688,14 +688,14 @@ export function VisualizacaoModal({
                         </span>{' '}
                         <strong>{empNome}</strong>
                       </span>
-                      <span style={{ color: '#64748b', fontVariantNumeric: 'tabular-nums' }}>
+                      <span style={{ color: '#475569', fontSize: '12.5px', fontVariantNumeric: 'tabular-nums' }}>
                         Início: {formatDateTimePtBr(tit.inicioEm, TEXT_NAO_REGISTRADO)}
                         {tit.fimEm
                           ? ` · Fim: ${formatDateTimePtBr(tit.fimEm, TEXT_NAO_REGISTRADO)}`
                           : ''}
                       </span>
                     </div>
-                    <div style={{ color: '#475569', marginTop: '4px', fontSize: '11px' }}>
+                    <div style={{ color: '#334155', marginTop: '5px', fontSize: '13px' }}>
                       Origem: <b>{formatSystemLabel(tit.origem)}</b> · Aprovado por:{' '}
                       <b>{titActor.displayName}</b>
                       {tit.motivo ? ` · Motivo: ${tit.motivo}` : ''}
@@ -719,10 +719,10 @@ export function VisualizacaoModal({
       >
         {provenance.proveniencias.length > 0 && (
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
+            <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a', marginBottom: '6px' }}>
               Proveniência vigente por campo ({provenance.proveniencias.length})
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               {provenance.proveniencias.map(prov => {
                 const aceitoActor = resolveAuditActorDisplay(prov.aceitoPor, {
                   usuarios,
@@ -734,10 +734,10 @@ export function VisualizacaoModal({
                     key={prov.id}
                     style={{
                       background: '#f8fafc',
-                      border: '1px solid #e2e8f0',
+                      border: '1px solid #cbd5e1',
                       borderRadius: '6px',
-                      padding: '6px 10px',
-                      fontSize: '11.5px'
+                      padding: '8px 12px',
+                      fontSize: '13.5px'
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
@@ -750,7 +750,7 @@ export function VisualizacaoModal({
                         {prov.camadaOrigem ? ` · ${prov.camadaOrigem}` : ''}
                       </span>
                     </div>
-                    <div style={{ color: '#64748b', fontSize: '10.5px', marginTop: '2px', fontVariantNumeric: 'tabular-nums' }}>
+                    <div style={{ color: '#475569', fontSize: '12.5px', marginTop: '4px', fontVariantNumeric: 'tabular-nums' }}>
                       Aceito por <b>{aceitoActor.displayName}</b> em{' '}
                       {formatDateTimePtBr(prov.aceitoEm, TEXT_NAO_REGISTRADO)}
                       {prov.motivo ? ` · Motivo: ${prov.motivo}` : ''}
@@ -764,7 +764,7 @@ export function VisualizacaoModal({
 
         {provenance.historicoCampos.length > 0 ? (
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
+            <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a', marginBottom: '6px' }}>
               Linha do tempo de alterações de campo ({provenance.historicoCampos.length})
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -779,25 +779,25 @@ export function VisualizacaoModal({
                     key={h.id}
                     style={{
                       background: '#f8fafc',
-                      border: '1px solid #e2e8f0',
+                      border: '1px solid #cbd5e1',
                       borderRadius: '6px',
-                      padding: '7px 10px',
-                      fontSize: '11.5px'
+                      padding: '9px 12px',
+                      fontSize: '13.5px'
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
                       <span>
                         <strong>{h.campoNome}</strong> ({formatSystemLabel(h.fonteOrigem)})
                       </span>
-                      <span style={{ color: '#64748b', fontVariantNumeric: 'tabular-nums' }}>
+                      <span style={{ color: '#475569', fontSize: '12.5px', fontVariantNumeric: 'tabular-nums' }}>
                         {formatDateTimePtBr(h.alteradoEm, TEXT_NAO_REGISTRADO)}
                       </span>
                     </div>
-                    <div style={{ marginTop: '3px', color: '#334155' }}>
+                    <div style={{ marginTop: '4px', color: '#1e293b' }}>
                       De: <code>{sanitizeSensitiveFieldVal(h.campoNome, h.valorAnterior)}</code> → Para:{' '}
                       <code>{sanitizeSensitiveFieldVal(h.campoNome, h.valorNovo)}</code>
                     </div>
-                    <div style={{ marginTop: '2px', fontSize: '10.5px', color: '#64748b' }}>
+                    <div style={{ marginTop: '4px', fontSize: '12.5px', color: '#475569' }}>
                       Responsável: <b>{altActor.displayName}</b>
                       {h.motivo ? ` · Justificativa: ${h.motivo}` : ''}
                     </div>
@@ -807,11 +807,11 @@ export function VisualizacaoModal({
             </div>
           </div>
         ) : (
-          <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+          <div style={{ fontSize: '13.5px', color: '#475569' }}>
             {provenance.proveniencias.length === 0
               ? 'Nenhum evento de proveniência ou alteração de campo registrado nas tabelas de consulta do cliente para este cadastro.'
               : 'Nenhuma alteração anterior de campo registrada nesta linha do tempo.'}{' '}
-            <span style={{ display: 'block', marginTop: '3px', fontSize: '10.5px', color: '#94a3b8' }}>
+            <span style={{ display: 'block', marginTop: '4px', fontSize: '12.5px', color: '#475569' }}>
               Observação: a trilha completa de auditoria bruta de banco permanece restrita à camada administrativa de servidor.
             </span>
           </div>
@@ -824,15 +824,15 @@ export function VisualizacaoModal({
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div
         className="modal"
-        style={{ width: 'min(900px, 98vw)', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}
+        style={{ width: 'min(940px, 98vw)', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}
       >
         {/* Cabeçalho do Modal de Visualização */}
-        <div className="modal-head" style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '12px' }}>
+        <div className="modal-head" style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
-            <span style={{ fontSize: '18px', color: '#0284c7', flexShrink: 0 }}>{moduloIcone}</span>
+            <span style={{ fontSize: '20px', color: '#0284c7', flexShrink: 0 }}>{moduloIcone}</span>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <h3 style={{ margin: 0, fontSize: '16px', color: '#0f172a', wordBreak: 'break-word' }}>
+                <h3 style={{ margin: 0, fontSize: '18px', color: '#0f172a', wordBreak: 'break-word' }}>
                   {record.nome ||
                     record.nomeBarragem ||
                     record.razaoSocial ||
@@ -843,9 +843,9 @@ export function VisualizacaoModal({
                   style={{
                     backgroundColor: '#e0f2fe',
                     color: '#0369a1',
-                    fontSize: '10px',
+                    fontSize: '12px',
                     fontWeight: 700,
-                    padding: '2px 8px',
+                    padding: '3px 9px',
                     borderRadius: '12px',
                     border: '1px solid #bae6fd'
                   }}
@@ -862,8 +862,8 @@ export function VisualizacaoModal({
                   </span>
                 )}
               </div>
-              <span style={{ fontSize: '11px', color: '#64748b' }}>
-                {moduloNome} · ID: <code style={{ fontSize: '10px' }}>{record.id || TEXT_NAO_REGISTRADO}</code>
+              <span style={{ display: 'block', marginTop: '3px', fontSize: '13px', color: '#475569' }}>
+                {moduloNome} · ID: <code style={{ fontSize: '12.5px' }}>{record.id || TEXT_NAO_REGISTRADO}</code>
                 {!canViewUnmaskedPii(userRole) && ' · Documentos pessoais mascarados para este perfil'}
               </span>
             </div>
@@ -877,8 +877,8 @@ export function VisualizacaoModal({
         <div
           style={{
             display: 'flex',
-            gap: '6px',
-            padding: '10px 18px 0',
+            gap: '8px',
+            padding: '10px 20px 0',
             borderBottom: '1px solid #e2e8f0',
             backgroundColor: '#fafbfc',
             flexWrap: 'wrap'
@@ -888,7 +888,7 @@ export function VisualizacaoModal({
             type="button"
             className={`btn light small ${activeTab === 'geral' ? 'green' : ''}`}
             onClick={() => setActiveTab('geral')}
-            style={{ fontSize: '11.5px', borderRadius: '6px 6px 0 0' }}
+            style={{ fontSize: '13px', padding: '8px 14px', borderRadius: '6px 6px 0 0' }}
           >
             Ficha Completa & Auditoria
           </button>
@@ -897,7 +897,7 @@ export function VisualizacaoModal({
               type="button"
               className={`btn light small ${activeTab === 'vinculos' ? 'green' : ''}`}
               onClick={() => setActiveTab('vinculos')}
-              style={{ fontSize: '11.5px', borderRadius: '6px 6px 0 0' }}
+              style={{ fontSize: '13px', padding: '8px 14px', borderRadius: '6px 6px 0 0' }}
             >
               Empreendimentos e Barragens ({(record.empreendimentos?.length || 0) + (empVinculos?.barragensVinculadas.length || 0)})
             </button>
@@ -907,7 +907,7 @@ export function VisualizacaoModal({
               type="button"
               className={`btn light small ${activeTab === 'documentos' ? 'green' : ''}`}
               onClick={() => setActiveTab('documentos')}
-              style={{ fontSize: '11.5px', borderRadius: '6px 6px 0 0' }}
+              style={{ fontSize: '13px', padding: '8px 14px', borderRadius: '6px 6px 0 0' }}
             >
               Documentos Vinculados ({docsBarragem.length})
             </button>
@@ -917,7 +917,7 @@ export function VisualizacaoModal({
               type="button"
               className={`btn light small ${activeTab === 'vinculos' ? 'green' : ''}`}
               onClick={() => setActiveTab('vinculos')}
-              style={{ fontSize: '11.5px', borderRadius: '6px 6px 0 0' }}
+              style={{ fontSize: '13px', padding: '8px 14px', borderRadius: '6px 6px 0 0' }}
             >
               ARTs e Barragens ({record.vinculos?.length || (record.art || record.artRrt ? 1 : 0)})
             </button>
@@ -925,7 +925,7 @@ export function VisualizacaoModal({
         </div>
 
         {/* Corpo */}
-        <div className="modal-body" style={{ overflowY: 'auto', padding: '16px 20px', flex: 1 }}>
+        <div className="modal-body" style={{ overflowY: 'auto', padding: '18px 22px', flex: 1 }}>
           {/* 1. EMPREENDEDOR */}
           {moduleKey === 'empreendedores' && (
             <>
@@ -935,7 +935,7 @@ export function VisualizacaoModal({
                   border: '1px solid #bae6fd',
                   borderLeft: '4px solid #0284c7',
                   borderRadius: '10px',
-                  padding: '12px 16px',
+                  padding: '14px 16px',
                   marginBottom: '14px',
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -947,7 +947,7 @@ export function VisualizacaoModal({
                 <div>
                   <span
                     style={{
-                      fontSize: '10px',
+                      fontSize: '12px',
                       fontWeight: 700,
                       textTransform: 'uppercase',
                       letterSpacing: '0.06em',
@@ -957,23 +957,23 @@ export function VisualizacaoModal({
                   >
                     Empreendedor Cadastrado
                   </span>
-                  <div style={{ fontSize: '17px', fontWeight: 800, color: '#0f172a', lineHeight: 1.25 }}>
+                  <div style={{ fontSize: '19px', fontWeight: 800, color: '#0f172a', lineHeight: 1.3 }}>
                     {displayTextOrFallback(record.nome || record.razaoSocial || record.nomeFantasia)}
                   </div>
-                  <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
+                  <div style={{ fontSize: '13.5px', color: '#475569', marginTop: '3px' }}>
                     Nome fantasia: <strong>{displayTextOrFallback(record.nomeFantasia)}</strong>
                   </div>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                  <div style={{ background: '#fff', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '6px 10px' }}>
-                    <span style={{ fontSize: '10px', color: '#64748b', display: 'block' }}>CPF / CNPJ</span>
-                    <strong style={{ fontSize: '13px', fontFamily: 'monospace' }}>
+                  <div style={{ background: '#fff', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '8px 12px' }}>
+                    <span style={{ fontSize: '12px', color: '#475569', display: 'block' }}>CPF / CNPJ</span>
+                    <strong style={{ fontSize: '14px', fontFamily: 'monospace', color: '#0f172a' }}>
                       {formatDocumentByPermission(record.cpfCnpj, userRole)}
                     </strong>
                   </div>
-                  <div style={{ background: '#fff', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '6px 10px' }}>
-                    <span style={{ fontSize: '10px', color: '#64748b', display: 'block' }}>Tipo de Pessoa</span>
-                    <strong style={{ fontSize: '12.5px' }}>
+                  <div style={{ background: '#fff', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '8px 12px' }}>
+                    <span style={{ fontSize: '12px', color: '#475569', display: 'block' }}>Tipo de Pessoa</span>
+                    <strong style={{ fontSize: '14px', color: '#0f172a' }}>
                       {displayTextOrFallback(record.tipoPessoa)}
                     </strong>
                   </div>
@@ -1041,10 +1041,10 @@ export function VisualizacaoModal({
                         }}
                       >
                         <div>
-                          <strong style={{ fontSize: '12px', color: '#0369a1', display: 'block' }}>
+                          <strong style={{ fontSize: '14px', color: '#0369a1', display: 'block' }}>
                             Consulta Pública na Base da SEMA-MT
                           </strong>
-                          <span style={{ fontSize: '11px', color: '#475569' }}>
+                          <span style={{ fontSize: '13px', color: '#475569' }}>
                             Consulte imóveis rurais no CAR/MT, licenças ambientais, notificações e autos de infração.
                           </span>
                         </div>
@@ -1063,7 +1063,7 @@ export function VisualizacaoModal({
                     title={`Empreendimentos / Imóveis Cadastrados (${record.empreendimentos?.length || 0})`}
                   >
                     {!record.empreendimentos || record.empreendimentos.length === 0 ? (
-                      <span style={{ fontSize: '12px', color: '#64748b' }}>
+                      <span style={{ fontSize: '13.5px', color: '#475569' }}>
                         Nenhum empreendimento cadastrado para este empreendedor.
                       </span>
                     ) : (
@@ -1105,7 +1105,7 @@ export function VisualizacaoModal({
                                 <DetailFieldItem label="Observações" value={emp.observacoes} fullWidth />
                               </DetailFieldGrid>
                               {barragensDoCar.length > 0 && (
-                                <div style={{ marginTop: '6px', fontSize: '11px', color: '#065f46', fontWeight: 700 }}>
+                                <div style={{ marginTop: '8px', fontSize: '13px', color: '#065f46', fontWeight: 700 }}>
                                   Barragens relacionadas pelo CAR: {barragensDoCar.map((b: any) => b.nome).join(', ')}
                                 </div>
                               )}
@@ -1120,7 +1120,7 @@ export function VisualizacaoModal({
                     title={`Barragens Vinculadas (${empVinculos?.barragensVinculadas.length || 0})`}
                   >
                     {!empVinculos || empVinculos.barragensVinculadas.length === 0 ? (
-                      <span style={{ fontSize: '12px', color: '#64748b' }}>
+                      <span style={{ fontSize: '13.5px', color: '#475569' }}>
                         Nenhuma barragem vinculada a este empreendedor.
                       </span>
                     ) : (
@@ -1142,7 +1142,7 @@ export function VisualizacaoModal({
                     title={`Barragens Vinculadas (${empVinculos?.barragensVinculadas.length || 0})`}
                   >
                     {!empVinculos || empVinculos.barragensVinculadas.length === 0 ? (
-                      <span style={{ fontSize: '12px', color: '#64748b' }}>
+                      <span style={{ fontSize: '13.5px', color: '#475569' }}>
                         Nenhuma barragem vinculada a este empreendedor.
                       </span>
                     ) : (
@@ -1158,7 +1158,7 @@ export function VisualizacaoModal({
                     title={`Empreendimentos e Imóveis Rurais (${record.empreendimentos?.length || 0})`}
                   >
                     {!record.empreendimentos || record.empreendimentos.length === 0 ? (
-                      <span style={{ fontSize: '12px', color: '#64748b' }}>
+                      <span style={{ fontSize: '13.5px', color: '#475569' }}>
                         Nenhum empreendimento vinculado diretamente a este empreendedor.
                       </span>
                     ) : (
@@ -1191,7 +1191,7 @@ export function VisualizacaoModal({
                                 <DetailFieldItem label="Código IBGE" value={emp.municipioIbge} mono />
                               </DetailFieldGrid>
                               {barragensDoCar.length > 0 && (
-                                <div style={{ marginTop: '6px', fontSize: '11.5px', color: '#065f46', fontWeight: 600 }}>
+                                <div style={{ marginTop: '8px', fontSize: '13px', color: '#065f46', fontWeight: 600 }}>
                                   Barragem(ns) no mesmo CAR: {barragensDoCar.map((b: any) => b.nome || 'Barragem').join(', ')}
                                 </div>
                               )}
@@ -1335,25 +1335,25 @@ export function VisualizacaoModal({
                           {vinculosOpen ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                               <div>
-                                <strong style={{ fontSize: '11px', color: '#0369a1', display: 'block', marginBottom: '4px' }}>
+                                <strong style={{ fontSize: '13px', color: '#0369a1', display: 'block', marginBottom: '4px' }}>
                                   Responsáveis Técnicos ({rtsDaBarragem.length})
                                 </strong>
                                 {rtsDaBarragem.length === 0 ? (
-                                  <span style={{ fontSize: '11.5px', color: '#64748b' }}>
+                                  <span style={{ fontSize: '13.5px', color: '#475569' }}>
                                     Nenhum responsável técnico vinculado.
                                   </span>
                                 ) : (
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                     {rtsDaBarragem.map((r, rIdx) => (
                                       <div
                                         key={rIdx}
                                         style={{
-                                          fontSize: '11.5px',
+                                          fontSize: '13.5px',
                                           color: '#0f172a',
                                           background: '#f8fafc',
-                                          padding: '6px 8px',
-                                          borderRadius: '5px',
-                                          border: '1px solid #e2e8f0'
+                                          padding: '8px 10px',
+                                          borderRadius: '6px',
+                                          border: '1px solid #cbd5e1'
                                         }}
                                       >
                                         <strong>{r.nome}</strong>
@@ -1372,24 +1372,24 @@ export function VisualizacaoModal({
                               </div>
 
                               <div>
-                                <strong style={{ fontSize: '11px', color: '#0369a1', display: 'block', marginBottom: '4px' }}>
+                                <strong style={{ fontSize: '13px', color: '#0369a1', display: 'block', marginBottom: '4px' }}>
                                   Documentos Emitidos ({docsBarragem.length})
                                 </strong>
                                 {docsBarragem.length === 0 ? (
-                                  <span style={{ fontSize: '11.5px', color: '#64748b' }}>
+                                  <span style={{ fontSize: '13.5px', color: '#475569' }}>
                                     Nenhum documento emitido localizado para esta barragem.
                                   </span>
                                 ) : (
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                     {docsBarragem.map((doc: any, dIdx: number) => (
                                       <div
                                         key={doc.id || dIdx}
                                         style={{
-                                          fontSize: '11.5px',
+                                          fontSize: '13.5px',
                                           color: '#0f172a',
                                           background: '#f0f9ff',
-                                          padding: '6px 8px',
-                                          borderRadius: '5px',
+                                          padding: '8px 10px',
+                                          borderRadius: '6px',
                                           border: '1px solid #bae6fd'
                                         }}
                                       >
@@ -1404,7 +1404,7 @@ export function VisualizacaoModal({
                               </div>
                             </div>
                           ) : (
-                            <span style={{ fontSize: '11.5px', color: '#64748b' }}>
+                            <span style={{ fontSize: '13.5px', color: '#475569' }}>
                               Clique em “Expandir RTs e documentos” para detalhar os vínculos técnicos e atos emitidos.
                             </span>
                           )}
@@ -1433,11 +1433,11 @@ export function VisualizacaoModal({
                       rts: db.rts || []
                     }}
                   />
-                  <h4 style={{ fontSize: '13px', margin: '0 0 4px', color: '#334155' }}>
+                  <h4 style={{ fontSize: '14px', margin: '0 0 4px', color: '#0f172a' }}>
                     Documentos Oficiais Vinculados a esta Barragem ({docsBarragem.length})
                   </h4>
                   {docsBarragem.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '24px', color: '#64748b', fontSize: '12px' }}>
+                    <div style={{ textAlign: 'center', padding: '24px', color: '#475569', fontSize: '14px' }}>
                       Nenhum documento (Parecer, Notificação, Ofício) vinculado a esta barragem no catálogo do Administra.
                     </div>
                   ) : (
@@ -1445,18 +1445,18 @@ export function VisualizacaoModal({
                       {docsBarragem.map((doc: any, i: number) => (
                         <div
                           key={doc.id || i}
-                          style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 14px' }}
+                          style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px 14px' }}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                             <div>
-                              <span className="badge blue" style={{ fontSize: '10px', marginRight: '6px' }}>
+                              <span className="badge blue" style={{ fontSize: '12px', marginRight: '8px' }}>
                                 {doc.tipo || doc.sistemaOrigem}
                               </span>
-                              <strong style={{ fontSize: '12px', color: '#0f172a' }}>
+                              <strong style={{ fontSize: '14px', color: '#0f172a' }}>
                                 {doc.titulo || doc.numero || 'Documento'}
                               </strong>
                             </div>
-                            <span style={{ fontSize: '11px', color: '#64748b' }}>
+                            <span style={{ fontSize: '13px', color: '#475569' }}>
                               {formatDatePtBr(doc.dataEmissao)}
                             </span>
                           </div>
@@ -1524,7 +1524,7 @@ export function VisualizacaoModal({
                       tone="warning"
                       title="Pendência de Conciliação de Vínculo"
                     >
-                      <p style={{ margin: 0, fontSize: '12px', color: '#92400e' }}>
+                      <p style={{ margin: 0, fontSize: '14px', color: '#92400e', lineHeight: 1.5 }}>
                         {record.reviewReason ||
                           'Este responsável técnico possui dados recebidos de sistemas externos que necessitam de conferência e confirmação na base central.'}
                       </p>
@@ -1635,7 +1635,7 @@ export function VisualizacaoModal({
             gap: '8px'
           }}
         >
-          <div style={{ fontSize: '11px', color: '#64748b' }}>
+          <div style={{ fontSize: '13px', color: '#475569' }}>
             Somente leitura · Metadados refletem exclusivamente dados persistidos.
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>

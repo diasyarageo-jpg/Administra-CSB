@@ -165,7 +165,7 @@ export const BarragemSelectorField: React.FC<BarragemSelectorFieldProps> = props
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
       {label && (
-        <label style={{ fontSize: '11px', fontWeight: 700, color: '#334155' }}>
+        <label style={{ fontSize: '13px', fontWeight: 700, color: '#334155' }}>
           {label}
           {required ? ' *' : ''}
         </label>
@@ -187,7 +187,7 @@ export const BarragemSelectorField: React.FC<BarragemSelectorFieldProps> = props
       >
         <div style={{ flex: 1, minWidth: '180px' }}>
           {selectedSummaries.length === 0 ? (
-            <span style={{ fontSize: '12px', color: '#64748b' }}>
+            <span style={{ fontSize: '13.5px', color: '#475569' }}>
               {props.multiple ? 'Nenhuma barragem selecionada' : emptyOptionLabel}
             </span>
           ) : (
@@ -207,7 +207,7 @@ export const BarragemSelectorField: React.FC<BarragemSelectorFieldProps> = props
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: '12px', color: '#0f172a' }}>{sel.nome}</strong>
+                    <strong style={{ fontSize: '14px', color: '#0f172a' }}>{sel.nome}</strong>
                     <span className="micro muted">
                       {sel.municipio !== '—' ? `${sel.municipio} · ` : ''}
                       {sel.snisb !== '—' ? `SNISB ${sel.snisb} · ` : ''}
@@ -343,7 +343,7 @@ export const BarragemSelectorField: React.FC<BarragemSelectorFieldProps> = props
                         flexWrap: 'wrap'
                       }}
                     >
-                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#0f172a' }}>
+                      <span style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
                         {props.multiple ? (isSelected ? '☑ ' : '☐ ') : isSelected ? '● ' : ''}
                         {entry.nome}
                       </span>
@@ -380,7 +380,7 @@ export const BarragemSelectorField: React.FC<BarragemSelectorFieldProps> = props
               gap: '8px',
               paddingTop: '4px',
               borderTop: '1px solid #e2e8f0',
-              fontSize: '11px',
+              fontSize: '13px',
               color: '#475569'
             }}
           >

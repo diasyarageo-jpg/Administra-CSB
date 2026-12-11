@@ -105,12 +105,12 @@ export function LoginModal({ isOpen, onSuccess, onClose, allowClose = false }: L
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '20px' }}>🔒</span>
             <div>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#0f172a' }}>
                 {mode === 'login' && 'Autenticação de Usuário'}
                 {mode === 'forgot' && 'Recuperação de Senha'}
                 {mode === 'reset' && 'Definição de Nova Senha'}
               </h3>
-              <p style={{ margin: 0, fontSize: '11px', color: '#6b7280' }}>
+              <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: '#475569' }}>
                 Administra-CSB · SEMA-MT / SURH / CSB
               </p>
             </div>
@@ -164,8 +164,9 @@ export function LoginModal({ isOpen, onSuccess, onClose, allowClose = false }: L
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: '#2563eb',
-                      fontSize: '11px',
+                      color: '#0369a1',
+                      fontSize: '13px',
+                      fontWeight: 600,
                       cursor: 'pointer',
                       padding: 0
                     }}
@@ -196,7 +197,7 @@ export function LoginModal({ isOpen, onSuccess, onClose, allowClose = false }: L
                 </button>
               </div>
 
-              <p style={{ marginTop: '14px', fontSize: '11px', color: '#6b7280', textAlign: 'center' }}>
+              <p style={{ marginTop: '14px', fontSize: '12.5px', color: '#475569', textAlign: 'center', lineHeight: 1.45 }}>
                 Cadastro público desativado. Contas de acesso são criadas exclusivamente pela Administração da CSB.
               </p>
             </form>
@@ -204,7 +205,7 @@ export function LoginModal({ isOpen, onSuccess, onClose, allowClose = false }: L
 
           {mode === 'forgot' && (
             <form onSubmit={handleForgot}>
-              <p style={{ fontSize: '12px', color: '#4b5563', marginBottom: '14px' }}>
+              <p style={{ fontSize: '14px', color: '#334155', marginBottom: '14px', lineHeight: 1.5 }}>
                 Informe o seu e-mail institucional cadastrado. Enviaremos um link seguro para você redefinir sua senha de acesso.
               </p>
 

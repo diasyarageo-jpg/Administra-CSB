@@ -65,9 +65,7 @@ export const EmpreendimentoCarCompactCell: React.FC<EmpreendimentoCarCompactCell
 
   return (
     <div style={{ minWidth: 0 }}>
-      <div className="td-main" style={{ fontSize: '11px' }}>
-        {line1}
-      </div>
+      <div className="td-main">{line1}</div>
       <span className="td-sub">{loc}</span>
     </div>
   );
@@ -95,9 +93,7 @@ export const OrigemCompactCell: React.FC<OrigemCompactCellProps> = ({
 
   return (
     <div style={{ minWidth: 0 }}>
-      <div className="td-main" style={{ fontSize: '11px' }}>
-        {sysDisplay}
-      </div>
+      <div className="td-main">{sysDisplay}</div>
       <span className="td-sub">{autorDisplay}</span>
       <span className="td-sub" style={{ fontVariantNumeric: 'tabular-nums' }}>
         {dtDisplay}
@@ -139,10 +135,10 @@ export const DetailSection: React.FC<DetailSectionProps> = ({
         background: st.bg,
         border: `1px solid ${st.border}`,
         borderRadius: '10px',
-        padding: '12px 14px',
+        padding: '14px 16px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '10px'
+        gap: '12px'
       }}
     >
       <div
@@ -158,17 +154,18 @@ export const DetailSection: React.FC<DetailSectionProps> = ({
           <h4
             style={{
               margin: 0,
-              fontSize: '12px',
-              fontWeight: 800,
+              fontSize: '13.5px',
+              fontWeight: 850,
               textTransform: 'uppercase',
               letterSpacing: '0.04em',
-              color: st.titleColor
+              color: st.titleColor,
+              lineHeight: 1.35
             }}
           >
             {title}
           </h4>
           {subtitle && (
-            <p style={{ margin: '2px 0 0', fontSize: '11px', color: '#64748b' }}>
+            <p style={{ margin: '3px 0 0', fontSize: '12.5px', lineHeight: 1.45, color: '#475569' }}>
               {subtitle}
             </p>
           )}
@@ -206,30 +203,32 @@ export const DetailFieldItem: React.FC<DetailFieldItemProps> = ({
     <div
       style={{
         background: '#ffffff',
-        padding: '8px 10px',
-        borderRadius: '7px',
-        border: '1px solid #e2e8f0',
+        padding: '10px 12px',
+        borderRadius: '8px',
+        border: '1px solid #dbe3ec',
         gridColumn: fullWidth ? '1 / -1' : undefined,
         minWidth: 0
       }}
     >
       <span
         style={{
-          fontSize: '10px',
-          fontWeight: 700,
+          fontSize: '12px',
+          fontWeight: 750,
           textTransform: 'uppercase',
-          letterSpacing: '0.04em',
-          color: '#64748b',
+          letterSpacing: '0.03em',
+          color: '#475569',
           display: 'block',
-          marginBottom: '2px'
+          marginBottom: '4px',
+          lineHeight: 1.3
         }}
       >
         {label}
       </span>
       <div
         style={{
-          fontSize: '12.5px',
+          fontSize: '14px',
           fontWeight: 700,
+          lineHeight: 1.45,
           color: '#0f172a',
           fontFamily: mono ? 'ui-monospace, SFMono-Regular, Menlo, monospace' : undefined,
           fontVariantNumeric: tabularNums ? 'tabular-nums' : undefined,
@@ -240,7 +239,7 @@ export const DetailFieldItem: React.FC<DetailFieldItemProps> = ({
         {renderedValue}
       </div>
       {subvalue && (
-        <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '2px', wordBreak: 'break-word' }}>
+        <div style={{ fontSize: '12.5px', lineHeight: 1.45, color: '#475569', marginTop: '3px', wordBreak: 'break-word' }}>
           {subvalue}
         </div>
       )}
@@ -250,13 +249,13 @@ export const DetailFieldItem: React.FC<DetailFieldItemProps> = ({
 
 export const DetailFieldGrid: React.FC<{ children: React.ReactNode; minColWidth?: number }> = ({
   children,
-  minColWidth = 200
+  minColWidth = 220
 }) => (
   <div
     style={{
       display: 'grid',
       gridTemplateColumns: `repeat(auto-fit, minmax(${minColWidth}px, 1fr))`,
-      gap: '8px'
+      gap: '10px'
     }}
   >
     {children}

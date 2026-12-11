@@ -88,14 +88,14 @@ export function GeoportalSyncModal({
             border: '1px solid #e2e8f0',
             borderRadius: '6px',
             marginBottom: '16px',
-            fontSize: '12px'
+            fontSize: '13.5px'
           }}>
-            <div style={{ color: '#64748b', fontWeight: 600, marginBottom: '6px' }}>
+            <div style={{ color: '#475569', fontWeight: 600, marginBottom: '6px' }}>
               Estado da Base Local de Consulta:
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <div>
-                <span style={{ color: '#64748b' }}>Última sincronização: </span>
+                <span style={{ color: '#475569' }}>Última sincronização: </span>
                 <strong>
                   {lastSyncInfo.ultimaSincronizacao
                     ? new Date(lastSyncInfo.ultimaSincronizacao).toLocaleString('pt-BR')
@@ -103,7 +103,7 @@ export function GeoportalSyncModal({
                 </strong>
               </div>
               <div>
-                <span style={{ color: '#64748b' }}>Situação: </span>
+                <span style={{ color: '#475569' }}>Situação: </span>
                 <span className={`badge ${lastSyncInfo.status === 'sucesso' ? 'green' : lastSyncInfo.status === 'em_andamento' ? 'blue' : lastSyncInfo.status === 'parcial' ? 'amber' : 'gray'}`}>
                   {lastSyncInfo.status.toUpperCase()}
                 </span>
@@ -114,7 +114,7 @@ export function GeoportalSyncModal({
           {/* Estado de confirmação inicial */}
           {isConfirming && !isLoading && !syncResult && (
             <div>
-              <p style={{ fontSize: '13px', color: '#334155', lineHeight: '1.5', marginBottom: '14px' }}>
+              <p style={{ fontSize: '14px', color: '#334155', lineHeight: '1.5', marginBottom: '14px' }}>
                 Esta rotina consulta a base pública da <strong>SEMA-MT</strong> (CAR/MT, Fiscalização e Licenciamento) e atualiza a base de referência em lotes seguros.
               </p>
 
@@ -123,7 +123,7 @@ export function GeoportalSyncModal({
                 backgroundColor: '#f0fdf4',
                 border: '1px solid #bbf7d0',
                 borderRadius: '6px',
-                fontSize: '12px',
+                fontSize: '13.5px',
                 color: '#166534',
                 marginBottom: '14px'
               }}>
@@ -136,7 +136,7 @@ export function GeoportalSyncModal({
                   backgroundColor: '#fef2f2',
                   border: '1px solid #fecaca',
                   borderRadius: '6px',
-                  fontSize: '12px',
+                  fontSize: '13.5px',
                   color: '#991b1b',
                   marginBottom: '14px'
                 }}>
@@ -153,7 +153,7 @@ export function GeoportalSyncModal({
               <strong style={{ fontSize: '14px', color: '#0369a1', display: 'block', marginBottom: '6px' }}>
                 Sincronizando com o Geoportal SEMA-MT...
               </strong>
-              <span style={{ fontSize: '12px', color: '#64748b' }}>
+              <span style={{ fontSize: '13.5px', color: '#475569' }}>
                 Processando camadas oficiais em lotes seguros. Por favor, aguarde sem fechar a janela.
               </span>
             </div>
@@ -176,7 +176,7 @@ export function GeoportalSyncModal({
                     : 'Sincronização concluída com sucesso!'}
                 </span>
               </div>
-              <div style={{ fontSize: '12px', color: syncResult.status === 'parcial' ? '#78350f' : '#15803d', lineHeight: '1.5' }}>
+              <div style={{ fontSize: '13.5px', color: syncResult.status === 'parcial' ? '#78350f' : '#15803d', lineHeight: '1.5' }}>
                 <div><strong>Horário:</strong> {new Date(syncResult.sincronizadoEm).toLocaleString('pt-BR')}</div>
                 <div><strong>Registros consultados/processados:</strong> {syncResult.registrosProcessados}</div>
                 <div><strong>Bases abrangidas:</strong> {syncResult.camadas?.join(', ') || 'CAR / Imóveis'}</div>
@@ -195,7 +195,7 @@ export function GeoportalSyncModal({
               border: '1px solid #fecaca',
               borderRadius: '6px',
               color: '#991b1b',
-              fontSize: '12px',
+              fontSize: '13.5px',
               marginBottom: '14px'
             }}>
               <strong>Falha na operação:</strong> {errorMsg}

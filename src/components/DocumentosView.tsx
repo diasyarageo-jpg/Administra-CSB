@@ -350,7 +350,7 @@ export const DocumentosView: React.FC<DocumentosViewProps> = ({
           <div>
             <div className="label">Total no Catálogo</div>
             <div className="value">{documentos.length}</div>
-            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '3px' }}>
+            <div style={{ fontSize: '12.5px', color: '#475569', marginTop: '4px', fontWeight: 600 }}>
               Somente consulta
             </div>
           </div>
@@ -376,10 +376,10 @@ export const DocumentosView: React.FC<DocumentosViewProps> = ({
                 <div className="value">{count}</div>
                 <div
                   style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    color: conectado ? '#059669' : '#b45309',
-                    marginTop: '3px'
+                    fontSize: '12.5px',
+                    fontWeight: 750,
+                    color: conectado ? '#047857' : '#92400e',
+                    marginTop: '4px'
                   }}
                 >
                   {conectado ? '● Integrado' : '○ Aguardando conexão'}
@@ -752,7 +752,7 @@ export const DocumentosView: React.FC<DocumentosViewProps> = ({
                         />
                       </td>
 
-                      <td style={{ whiteSpace: 'normal', minWidth: '210px', maxWidth: '280px' }}>
+                      <td style={{ whiteSpace: 'normal', minWidth: '230px', maxWidth: '380px' }}>
                         <span className="td-main" style={{ display: 'block' }}>
                           {displayTextOrFallback(doc.titulo, TEXT_NAO_INFORMADO)}
                         </span>
@@ -765,7 +765,7 @@ export const DocumentosView: React.FC<DocumentosViewProps> = ({
                         </span>
                       </td>
 
-                      <td style={{ whiteSpace: 'normal', minWidth: '185px' }}>
+                      <td style={{ whiteSpace: 'normal', minWidth: '195px' }}>
                         <EmpreendedorCompactCell
                           nome={doc.empreendedorNome}
                           cpfCnpj={formatDocumentByPermission(
@@ -776,7 +776,7 @@ export const DocumentosView: React.FC<DocumentosViewProps> = ({
                         />
                       </td>
 
-                      <td style={{ whiteSpace: 'normal', minWidth: '190px' }}>
+                      <td style={{ whiteSpace: 'normal', minWidth: '205px' }}>
                         <EmpreendimentoCarCompactCell
                           empreendimento={doc.empreendimentoNome || doc.barragemNome}
                           car={doc.carMt || TEXT_NAO_INFORMADO}
@@ -787,8 +787,8 @@ export const DocumentosView: React.FC<DocumentosViewProps> = ({
                         )}
                       </td>
 
-                      <td style={{ whiteSpace: 'normal', minWidth: '155px' }}>
-                        <div className="td-main" style={{ fontSize: '11.5px' }}>
+                      <td style={{ whiteSpace: 'normal', minWidth: '175px' }}>
+                        <div className="td-main">
                           {doc.responsavelTecnicoNome ? `RT: ${doc.responsavelTecnicoNome}` : 'RT: Não informado'}
                         </div>
                         <span className="td-sub">{vinculoLabel}</span>

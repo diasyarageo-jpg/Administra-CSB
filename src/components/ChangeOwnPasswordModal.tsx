@@ -162,10 +162,10 @@ export function ChangeOwnPasswordModal({
       <div className="modal" style={{ maxWidth: '460px', width: '100%' }}>
         <div className="modal-head">
           <div>
-            <h3 id="change-own-password-title" style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>
+            <h3 id="change-own-password-title" style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#0f172a' }}>
               Alterar minha senha
             </h3>
-            <p style={{ margin: 0, fontSize: '11px', color: '#64748b' }}>
+            <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: '#475569' }}>
               {profile?.nome || profile?.login || 'Usuário autenticado'} · Mínimo de {MIN_PASSWORD_LENGTH} caracteres
             </p>
           </div>
@@ -220,9 +220,9 @@ export function ChangeOwnPasswordModal({
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
-                    fontSize: '11px',
+                    fontSize: '12.5px',
                     fontWeight: 600,
-                    color: '#475569'
+                    color: '#334155'
                   }}
                 >
                   {showCurrentPassword ? 'Ocultar' : 'Ver'}
@@ -260,9 +260,9 @@ export function ChangeOwnPasswordModal({
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
-                    fontSize: '11px',
+                    fontSize: '12.5px',
                     fontWeight: 600,
-                    color: '#475569'
+                    color: '#334155'
                   }}
                 >
                   {showNewPassword ? 'Ocultar' : 'Ver'}
@@ -297,9 +297,9 @@ export function ChangeOwnPasswordModal({
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
-                    fontSize: '11px',
+                    fontSize: '12.5px',
                     fontWeight: 600,
-                    color: '#475569'
+                    color: '#334155'
                   }}
                 >
                   {showConfirmPassword ? 'Ocultar' : 'Ver'}
@@ -326,7 +326,7 @@ export function ChangeOwnPasswordModal({
           >
             {!confirmDefaultReset ? (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-                <span style={{ fontSize: '11.5px', color: '#475569' }}>
+                <span style={{ fontSize: '13px', color: '#334155', lineHeight: 1.4 }}>
                   Precisa retornar para a senha padrão institucional?
                 </span>
                 <button
@@ -351,7 +351,7 @@ export function ChangeOwnPasswordModal({
                   border: '1px solid #fde68a'
                 }}
               >
-                <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: '#92400e', fontWeight: 600 }}>
+                <p style={{ margin: '0 0 10px 0', fontSize: '13.5px', color: '#92400e', fontWeight: 600, lineHeight: 1.45 }}>
                   {DEFAULT_RESET_CONFIRMATION_MESSAGE}
                 </p>
                 <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>

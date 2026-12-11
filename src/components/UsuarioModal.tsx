@@ -261,14 +261,14 @@ export function UsuarioModal({ record, isNew, onClose, onSave }: UsuarioModalPro
                   padding: '12px'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#374151' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#1e293b' }}>
                     Vínculo de Autenticação:
                   </span>
                   <span
                     style={{
-                      fontSize: '11px',
-                      padding: '2px 8px',
+                      fontSize: '12.5px',
+                      padding: '3px 9px',
                       borderRadius: '4px',
                       background: record.authUserId ? '#dcfce7' : '#fef3c7',
                       color: record.authUserId ? '#166534' : '#92400e',
@@ -280,7 +280,7 @@ export function UsuarioModal({ record, isNew, onClose, onSave }: UsuarioModalPro
                 </div>
 
                 {isNew && (
-                  <div style={{ marginTop: '10px', fontSize: '11.5px', color: '#475569', lineHeight: '1.5' }}>
+                  <div style={{ marginTop: '10px', fontSize: '13px', color: '#475569', lineHeight: '1.5' }}>
                     A conta será criada no serviço de autenticação do servidor com a senha inicial padrão institucional e exigirá definição de nova senha no primeiro acesso.
                   </div>
                 )}

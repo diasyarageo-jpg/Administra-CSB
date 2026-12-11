@@ -103,7 +103,7 @@ export const ConferenciaDocumentosPanel: React.FC<ConferenciaDocumentosPanelProp
         }}
       >
         <div>
-          <strong style={{ fontSize: '12px', color: '#0f172a' }}>{titulo}</strong>
+          <strong style={{ fontSize: '14px', color: '#0f172a' }}>{titulo}</strong>
           <div className="micro muted">
             Consulta informativa sob demanda por IDs estáveis e processo; não impede salvar nem enviar.
           </div>
@@ -121,12 +121,12 @@ export const ConferenciaDocumentosPanel: React.FC<ConferenciaDocumentosPanelProp
       {errorMsg && <div className="notice amber">{errorMsg}</div>}
 
       {result && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '11.5px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13.5px' }}>
           <div className="notice slate">{result.resumoTexto}</div>
 
           {result.confirmadosPorId.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '11px', fontWeight: 700, color: '#047857' }}>
+              <span style={{ fontSize: '13px', fontWeight: 700, color: '#047857' }}>
                 Confirmados por ID estável / processo ({result.confirmadosPorId.length})
               </span>
               {result.confirmadosPorId.slice(0, 5).map(doc => (
@@ -159,7 +159,7 @@ export const ConferenciaDocumentosPanel: React.FC<ConferenciaDocumentosPanelProp
 
           {result.candidatosPendentes.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '11px', fontWeight: 700, color: '#b45309' }}>
+              <span style={{ fontSize: '13px', fontWeight: 700, color: '#b45309' }}>
                 Sugestões por CAR compartilhado — pendentes de confirmação ({result.candidatosPendentes.length})
               </span>
               {result.candidatosPendentes.slice(0, 4).map(doc => (
