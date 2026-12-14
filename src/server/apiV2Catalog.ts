@@ -785,6 +785,6 @@ export function extractEmpreendimentosCatalogFromEmpreendedores(
     }
   }
 
-  items.sort((a, b) => a.cursorId.localeCompare(b.cursorId, 'en'));
+  items.sort((a, b) => (a.cursorId < b.cursorId ? -1 : a.cursorId > b.cursorId ? 1 : 0));
   return items;
 }

@@ -245,7 +245,8 @@ BEGIN
     SELECT count(*)::int, COALESCE(jsonb_agg(b.id ORDER BY b.id), '[]'::jsonb)
     INTO v_cnt, v_ids
     FROM public.barragens b
-    WHERE b.empreendedor_id = v_id;
+    WHERE b.empreendedor_id = v_id
+      AND COALESCE(b.situacao, 'Ativa') NOT IN ('Inativo', 'Inativa');
 
     IF v_cnt > 0 THEN
       v_total := v_total + v_cnt;
@@ -318,8 +319,11 @@ BEGIN
     SELECT count(*)::int, COALESCE(jsonb_agg(b.id ORDER BY b.id), '[]'::jsonb)
     INTO v_cnt, v_ids
     FROM public.barragens b
-    WHERE (v_emp_barragem_id IS NOT NULL AND b.id = v_emp_barragem_id)
-       OR (v_pai_id IS NOT NULL AND b.empreendedor_id = v_pai_id AND btrim(COALESCE(b.empreendimento, '')) = v_id);
+    WHERE COALESCE(b.situacao, 'Ativa') NOT IN ('Inativo', 'Inativa')
+      AND (
+        (v_emp_barragem_id IS NOT NULL AND b.id = v_emp_barragem_id)
+        OR (v_pai_id IS NOT NULL AND b.empreendedor_id = v_pai_id AND btrim(COALESCE(b.empreendimento, '')) = v_id)
+      );
 
     IF v_cnt > 0 THEN
       v_total := v_total + v_cnt;
@@ -333,7 +337,8 @@ BEGIN
     SELECT count(*)::int, COALESCE(jsonb_agg(r.id ORDER BY r.id), '[]'::jsonb)
     INTO v_cnt, v_ids
     FROM public.responsaveis_tecnicos_barragens r
-    WHERE r.barragem_id = v_id;
+    WHERE r.barragem_id = v_id
+      AND COALESCE(r.situacao, 'Ativo') NOT IN ('Inativo', 'Inativa');
 
     IF v_cnt > 0 THEN
       v_total := v_total + v_cnt;
@@ -406,7 +411,8 @@ BEGIN
     SELECT count(*)::int, COALESCE(jsonb_agg(r.id ORDER BY r.id), '[]'::jsonb)
     INTO v_cnt, v_ids
     FROM public.responsaveis_tecnicos_barragens r
-    WHERE r.rt_id = v_id;
+    WHERE r.rt_id = v_id
+      AND COALESCE(r.situacao, 'Ativo') NOT IN ('Inativo', 'Inativa');
 
     IF v_cnt > 0 THEN
       v_total := v_total + v_cnt;

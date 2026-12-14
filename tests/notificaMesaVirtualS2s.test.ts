@@ -240,13 +240,13 @@ function createNotificaMockSupabase(options: {
         .map(b => String(b.id));
     } else if (entidadeTipo === 'barragem') {
       rtIds = state.rtVinculos
-        .filter(v => v.barragem_id === registroId && v.status !== 'Inativo')
+        .filter(v => v.barragem_id === registroId && v.situacao !== 'Inativo')
         .map(v => String(v.id));
       titIds = state.titularidades.filter(t => t.barragem_id === registroId).map(t => String(t.id));
       vistIds = state.solicitacoesVistoria.filter(s => s.barragem_id === registroId).map(s => String(s.id));
     } else if (entidadeTipo === 'rt') {
       rtIds = state.rtVinculos
-        .filter(v => v.rt_id === registroId && v.status !== 'Inativo')
+        .filter(v => v.rt_id === registroId && v.situacao !== 'Inativo')
         .map(v => String(v.id));
     }
 
@@ -472,7 +472,7 @@ function createNotificaMockSupabase(options: {
           evento: 'CRIADA',
           status_anterior: null,
           status_novo: 'Pendente',
-          ator_tipo: 'S2S',
+          ator_tipo: 's2s',
           sistema_origem: params.p_sistema_origem,
           ator_login: params.p_usuario_origem,
           ator_matricula: params.p_matricula_origem ?? null,
@@ -565,7 +565,7 @@ function createNotificaMockSupabase(options: {
           evento: 'CRIADA',
           status_anterior: null,
           status_novo: 'Pendente',
-          ator_tipo: 'S2S',
+          ator_tipo: 's2s',
           sistema_origem: params.p_sistema_origem,
           ator_login: params.p_usuario_origem,
           ator_matricula: params.p_matricula_origem ?? null,
@@ -622,7 +622,7 @@ function createNotificaMockSupabase(options: {
             evento: 'REJEITADA',
             status_anterior: 'Pendente',
             status_novo: 'Rejeitada',
-            ator_tipo: 'ADMINISTRADOR',
+            ator_tipo: 'admin',
             sistema_origem: 'administra',
             ator_login: admin.login,
             ator_matricula: null,
@@ -678,7 +678,7 @@ function createNotificaMockSupabase(options: {
           evento: 'APROVADA',
           status_anterior: 'Pendente',
           status_novo: 'Aprovada',
-          ator_tipo: 'ADMINISTRADOR',
+          ator_tipo: 'admin',
           sistema_origem: 'administra',
           ator_login: admin.login,
           ator_matricula: null,
@@ -779,8 +779,8 @@ test('1. Consultas oficiais GET /api/v2/rts e /api/v2/empreendimentos respeitam 
         id: '55555555-5555-4555-8555-555555555555',
         rt_id: rtId2,
         barragem_id: damId,
-        art_numero: 'ART-2026-001',
-        status: 'Ativo'
+        art_rrt: 'ART-2026-001',
+        situacao: 'Ativo'
       }
     ],
     barragens: [
@@ -812,6 +812,14 @@ test('1. Consultas oficiais GET /api/v2/rts e /api/v2/empreendimentos respeitam 
             uf: 'MT',
             barragemId: damId,
             situacao: 'Ativo'
+          },
+          {
+            id: 'empd-oficial-2',
+            nome: 'Fazenda Vitória',
+            car: 'MT-5103403-DEF456',
+            municipio: 'Várzea Grande',
+            uf: 'MT',
+            situacao: 'Inativo'
           }
         ],
         created_at: '2026-12-02T10:00:00Z',
@@ -843,14 +851,14 @@ test('1. Consultas oficiais GET /api/v2/rts e /api/v2/empreendimentos respeitam 
     assert.equal(rtBody.items[0].vinculosOficiais.length, 1);
     assert.equal(rtBody.items[0].vinculosOficiais[0].barragemId, damId);
 
-    // /api/v2/empreendimentos
+    // /api/v2/empreendimentos com filtro (q + situacao) e paginação por cursor
     const reqEmpd = createSignedS2sRequest({
       method: 'GET',
-      url: '/api/v2/empreendimentos?q=Esperan',
+      url: '/api/v2/empreendimentos?q=Esperan&situacao=Ativo',
       kid: 'notifica-k1',
       privateKey,
       consumerUserId: 'analista.notifica',
-      query: { resource: 'empreendimentos', q: 'Esperan' }
+      query: { resource: 'empreendimentos', q: 'Esperan', situacao: 'Ativo' }
     });
     const resEmpd = createMockRes();
     await resourceHandler(reqEmpd, resEmpd);
@@ -862,6 +870,37 @@ test('1. Consultas oficiais GET /api/v2/rts e /api/v2/empreendimentos respeitam 
     assert.equal(empdBody.items[0].barragensVinculadasIds[0], damId);
     assert.ok(String(empdBody.items[0].empreendedorCpfCnpj).includes('***'));
     assert.notEqual(empdBody.items[0].empreendedorCpfCnpj, '11222333000181');
+
+    const reqEmpdP1 = createSignedS2sRequest({
+      method: 'GET',
+      url: '/api/v2/empreendimentos?limit=1',
+      kid: 'notifica-k1',
+      privateKey,
+      consumerUserId: 'analista.notifica',
+      query: { resource: 'empreendimentos', limit: '1' }
+    });
+    const resEmpdP1 = createMockRes();
+    await resourceHandler(reqEmpdP1, resEmpdP1);
+    assert.equal(resEmpdP1.getStatus(), 200);
+    assert.equal(resEmpdP1.getBody().items.length, 1);
+    assert.equal(resEmpdP1.getBody().pagination.hasMore, true);
+    const nextCursor = resEmpdP1.getBody().pagination.nextCursor;
+    assert.ok(nextCursor);
+
+    const reqEmpdP2 = createSignedS2sRequest({
+      method: 'GET',
+      url: `/api/v2/empreendimentos?limit=1&cursor=${nextCursor}`,
+      kid: 'notifica-k1',
+      privateKey,
+      consumerUserId: 'analista.notifica',
+      query: { resource: 'empreendimentos', limit: '1', cursor: nextCursor }
+    });
+    const resEmpdP2 = createMockRes();
+    await resourceHandler(reqEmpdP2, resEmpdP2);
+    assert.equal(resEmpdP2.getStatus(), 200);
+    assert.equal(resEmpdP2.getBody().items.length, 1);
+    assert.equal(resEmpdP2.getBody().items[0].id, 'empd-oficial-2');
+    assert.equal(resEmpdP2.getBody().pagination.hasMore, false);
 
     // Regressão: /api/v2/barragens continua rejeitando filtro situacao=Ativa com 400
     const reqDamInvalid = createSignedS2sRequest({
@@ -978,7 +1017,7 @@ test('2. Identidade obrigatória via x-consumer-user-id, preservação de zeros 
         autorOrigem: { usuario: 'joao.mesa', matricula: '00042' },
         registroId: empId,
         justificativa: 'Atualização de endereço validada na Mesa Virtual.',
-        dados: { endereco: 'Rua das Flores, 100' }
+        dados: { observacoes: 'Atualizado via Mesa Virtual' }
       }
     });
     const resOk = createMockRes();
@@ -986,7 +1025,7 @@ test('2. Identidade obrigatória via x-consumer-user-id, preservação de zeros 
     assert.equal(resOk.getStatus(), 202);
     assert.equal(resOk.getBody().matriculaOrigem, '00042');
     assert.equal(mock._state.solicitacoes[0].matricula_origem, '00042');
-    assert.equal(mock._state.empreendedores[0].endereco, undefined); // Nunca muta diretamente!
+    assert.equal(mock._state.empreendedores[0].observacoes, undefined); // Nunca muta diretamente!
   } finally {
     setTestSupabaseAdminForSemaAudit(null);
   }
@@ -1218,7 +1257,7 @@ test('5 & 6. Consulta S2S isolada por sistema+solicitante e decisão administrat
         evento: 'CRIADA',
         status_anterior: null,
         status_novo: 'Pendente',
-        ator_tipo: 'S2S',
+        ator_tipo: 's2s',
         sistema_origem: 'notifica',
         ator_login: 'usuario.a',
         ator_matricula: '00101',

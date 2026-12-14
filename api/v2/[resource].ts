@@ -1,10 +1,15 @@
 // api/v2/[resource].ts
 import {
+  BARRAGENS_RELATIONS_SELECT_COLUMNS,
   BARRAGENS_SELECT_COLUMNS,
   EMPREENDEDORES_SELECT_COLUMNS,
+  RTS_SELECT_COLUMNS,
+  RT_VINCULOS_SELECT_COLUMNS,
   encodeV2Cursor,
+  extractEmpreendimentosCatalogFromEmpreendedores,
   mapBarragemRowToV2Dto,
   mapEmpreendedorRowToV2Dto,
+  mapRtRowToV2Dto,
   parseV2PaginationParams,
   sendV2Json,
   sendV2Unavailable,
@@ -19,7 +24,7 @@ import {
 } from '../../src/server/s2sAuth.js';
 import {
   handleAdminPoliticasRequest,
-  handleAdminSolicitacoesRequest,
+  handleSolicitacoesRequest,
   handleS2sOperacoesRequest
 } from '../../src/server/s2sOperacoes.js';
 
@@ -39,30 +44,45 @@ export type V2EndpointResource =
   | 'politicas'
   | 'solicitacoes';
 
-interface CatalogResourceSpec {
-  requiredScope: 'barragens:read' | 'empreendedores:read';
-  table: 'barragens' | 'empreendedores';
+interface BaseCatalogResourceSpec {
+  requiredScope: 'barragens:read' | 'empreendedores:read' | 'rts:read';
+  table: 'barragens' | 'empreendedores' | 'rts';
   selectColumns: readonly string[];
+  searchColumns: readonly string[];
   mapRow: (row: Record<string, any>) => BarragemV2Dto | EmpreendedorV2Dto;
 }
 
-const RESOURCE_SPECS: Record<V2CatalogResource, CatalogResourceSpec> = {
+const BASE_RESOURCE_SPECS: Record<'barragens' | 'empreendedores' | 'rts', BaseCatalogResourceSpec> = {
   barragens: {
     requiredScope: 'barragens:read',
     table: 'barragens',
     selectColumns: BARRAGENS_SELECT_COLUMNS,
+    searchColumns: ['nome', 'car', 'municipio', 'snisb'],
     mapRow: mapBarragemRowToV2Dto
   },
   empreendedores: {
     requiredScope: 'empreendedores:read',
     table: 'empreendedores',
     selectColumns: EMPREENDEDORES_SELECT_COLUMNS,
+    searchColumns: ['nome', 'nome_fantasia', 'municipio'],
     mapRow: mapEmpreendedorRowToV2Dto
+  },
+  rts: {
+    requiredScope: 'rts:read',
+    table: 'rts',
+    selectColumns: RTS_SELECT_COLUMNS,
+    searchColumns: ['nome', 'conselho', 'registro', 'especialidades'],
+    mapRow: row => mapRtRowToV2Dto(row, []) as any
   }
 };
 
 function isV2CatalogResource(value: unknown): value is V2CatalogResource {
-  return value === 'barragens' || value === 'empreendedores';
+  return (
+    value === 'barragens' ||
+    value === 'empreendedores' ||
+    value === 'empreendimentos' ||
+    value === 'rts'
+  );
 }
 
 function isV2EndpointResource(value: unknown): value is V2EndpointResource {
@@ -254,13 +274,11 @@ export default async function handler(
   }
 
   if (resource === 'solicitacoes') {
-    await handleAdminSolicitacoesRequest(publicReq as any, res);
+    await handleSolicitacoesRequest(publicReq as any, res);
     return;
   }
 
-  const spec = RESOURCE_SPECS[resource];
   const method = String(req?.method || 'GET').trim().toUpperCase();
-
   if (method !== 'GET') {
     res.setHeader('Allow', 'GET');
     sendV2Json(res, 405, {
@@ -270,9 +288,12 @@ export default async function handler(
     return;
   }
 
-  const auth = await authenticateS2sRequest(publicReq, {
-    requiredScope: spec.requiredScope
-  });
+  const requiredScope =
+    resource === 'empreendimentos'
+      ? 'empreendimentos:read'
+      : BASE_RESOURCE_SPECS[resource].requiredScope;
+
+  const auth = await authenticateS2sRequest(publicReq, { requiredScope });
 
   if (auth.ok === false) {
     if (auth.httpStatus === 503) {
@@ -296,9 +317,74 @@ export default async function handler(
   }
 
   try {
-    let query = auth.supabaseAdmin
+    if (resource === 'empreendimentos') {
+      const [empRes, barRes] = await Promise.all([
+        auth.supabaseAdmin
+          .from('empreendedores')
+          .select(EMPREENDEDORES_SELECT_COLUMNS.join(', '))
+          .order('id', { ascending: true }),
+        auth.supabaseAdmin
+          .from('barragens')
+          .select(BARRAGENS_RELATIONS_SELECT_COLUMNS.join(', '))
+      ]);
+
+      if (empRes.error || !Array.isArray(empRes.data) || barRes.error || !Array.isArray(barRes.data)) {
+        sendV2Unavailable(res);
+        return;
+      }
+
+      const allItems = extractEmpreendimentosCatalogFromEmpreendedores(
+        empRes.data as Array<Record<string, any>>,
+        barRes.data as Array<Record<string, any>>,
+        { q: pagination.q, situacao: pagination.situacao }
+      );
+
+      const filteredAfterCursor =
+        pagination.cursorLastId !== null
+          ? allItems.filter(item => item.cursorId > pagination.cursorLastId!)
+          : allItems;
+
+      const hasMore = filteredAfterCursor.length > pagination.limit;
+      const pageItems = hasMore
+        ? filteredAfterCursor.slice(0, pagination.limit)
+        : filteredAfterCursor;
+
+      const nextCursor =
+        hasMore && pageItems.length > 0
+          ? encodeV2Cursor('empreendimentos', pageItems[pageItems.length - 1].cursorId)
+          : null;
+
+      const publicItems = pageItems.map(({ cursorId: _cursorId, ...dto }) => dto);
+
+      sendV2Json(res, 200, {
+        success: true,
+        apiVersion: '2.0',
+        items: publicItems,
+        pagination: {
+          limit: pagination.limit,
+          hasMore,
+          nextCursor
+        },
+        maskingPolicy: 'masked'
+      });
+      return;
+    }
+
+    const spec = BASE_RESOURCE_SPECS[resource];
+    let query: any = auth.supabaseAdmin
       .from(spec.table)
       .select(spec.selectColumns.join(', '));
+
+    if (pagination.situacao && resource === 'rts') {
+      query = query.eq('situacao', pagination.situacao);
+    }
+
+    if (pagination.q) {
+      const orClause = spec.searchColumns
+        .map(col => `${col}.ilike.%${pagination.q}%`)
+        .join(',');
+      query = query.or(orClause);
+    }
 
     if (pagination.cursorLastId !== null) {
       query = query.gt('id', pagination.cursorLastId);
@@ -307,6 +393,7 @@ export default async function handler(
     const { data, error } = await query
       .order('id', { ascending: true })
       .limit(pagination.limit + 1);
+
     if (error || !Array.isArray(data)) {
       sendV2Unavailable(res);
       return;
@@ -314,7 +401,28 @@ export default async function handler(
 
     const hasMore = data.length > pagination.limit;
     const pageRows = hasMore ? data.slice(0, pagination.limit) : data;
-    const items = pageRows.map(row => spec.mapRow(row as Record<string, any>));
+
+    let items: any[];
+    if (resource === 'rts') {
+      const rtIds = pageRows.map((r: any) => String(r?.id || '').trim()).filter(Boolean);
+      let vinculosRows: Array<Record<string, any>> = [];
+      if (rtIds.length > 0) {
+        const vincRes = await auth.supabaseAdmin
+          .from('responsaveis_tecnicos_barragens')
+          .select(RT_VINCULOS_SELECT_COLUMNS.join(', '))
+          .in('rt_id', rtIds);
+
+        if (vincRes.error || !Array.isArray(vincRes.data)) {
+          sendV2Unavailable(res);
+          return;
+        }
+        vinculosRows = vincRes.data as Array<Record<string, any>>;
+      }
+
+      items = pageRows.map(row => mapRtRowToV2Dto(row as Record<string, any>, vinculosRows));
+    } else {
+      items = pageRows.map(row => spec.mapRow(row as Record<string, any>));
+    }
 
     const nextCursor =
       hasMore && items.length > 0
