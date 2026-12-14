@@ -1378,11 +1378,20 @@ test('5 & 6. Consulta S2S isolada por sistema+solicitante e decisão administrat
   }
 });
 
-test('7. Migration incremental 20261211 impõe RLS, proposta_aprovacao e não usa DELETE físico em cadastros mestres', () => {
+test('7. Migration incremental 20261211 impõe RLS, imutabilidade real, proteção de concorrência/JTI, compatibilidade de tipos e proposta_aprovacao', () => {
   assert.equal(fs.existsSync(MIGRATION_PATH), true);
   const sql = fs.readFileSync(MIGRATION_PATH, 'utf8');
 
+  // 1. Preservação de constraints existentes e pré-validação de dados
+  assert.match(sql, /chk_s2s_pol_cancelar_pendente_direto/);
+  assert.match(sql, /chk_s2s_pol_operacoes_bloqueadas_inativas/);
+  assert.match(sql, /MIGRATION_COMPAT_ERROR/);
+  assert.doesNotMatch(sql, /pg_get_constraintdef\([^)]*\)\s+ILIKE/i);
+
+  // 2. Histórico append-only com imutabilidade real (FK RESTRICT, REVOKE inclusive service_role, triggers)
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.integracao_s2s_solicitacoes_historico/i);
+  assert.match(sql, /REFERENCES public\.integracao_s2s_solicitacoes\(id\) ON DELETE RESTRICT/i);
+  assert.doesNotMatch(sql, /integracao_s2s_solicitacoes_historico[\s\S]{0,400}ON DELETE CASCADE/i);
   assert.match(
     sql,
     /ALTER TABLE public\.integracao_s2s_solicitacoes_historico ENABLE ROW LEVEL SECURITY/i
@@ -1391,11 +1400,46 @@ test('7. Migration incremental 20261211 impõe RLS, proposta_aprovacao e não us
     sql,
     /REVOKE ALL ON TABLE public\.integracao_s2s_solicitacoes_historico FROM PUBLIC, anon, authenticated/i
   );
-  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.s2s_verificar_vinculos_bloqueantes/i);
+  assert.match(
+    sql,
+    /REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public\.integracao_s2s_solicitacoes_historico FROM service_role/i
+  );
+  assert.match(sql, /GRANT SELECT, INSERT ON TABLE public\.integracao_s2s_solicitacoes_historico TO service_role/i);
+  assert.match(sql, /trg_s2s_solic_hist_no_update_delete/);
+  assert.match(sql, /trg_s2s_solic_hist_no_truncate/);
+
+  // 3. Compatibilidade de tipos e verificação defensiva de tabelas sem DDL versionado
+  assert.match(sql, /b\.empreendedor_id::text\s*=\s*v_id/);
+  assert.match(sql, /r\.barragem_id::text\s*=\s*v_id/);
+  assert.match(sql, /r\.rt_id::text\s*=\s*v_id/);
+  assert.match(sql, /lower\(btrim\(COALESCE\(sv\.status::text,\s*''''\)\)\)\s*<>\s*''cancelada''/);
+  assert.match(sql, /to_regclass\('public\.documento_vinculos'\)/);
+
+  // 4. Concorrência, replay de JTI e idempotência atômica
+  assert.match(sql, /pg_advisory_xact_lock\([\s\S]*?'s2s_jti:'/);
+  assert.match(sql, /pg_advisory_xact_lock\([\s\S]*?'s2s_idem:'/);
+  assert.match(sql, /JTI_REPLAY/);
+  assert.match(sql, /uq_s2s_op_log_sistema_jti_sucesso/);
+  assert.match(sql, /'em_processamento'/);
+  assert.match(sql, /WHEN unique_violation THEN/i);
+
+  // 5 & 6. Integridade JSONB, exclusão controlada, vínculos bloqueantes e travas de concorrência
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.s2s_verificar_vinculos_bloqueantes[\s\S]*?\nVOLATILE\b/i);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.s2s_criar_solicitacao_exclusao/i);
+  assert.match(sql, /AMBIGUOUS_TARGET_RECORD/);
+  assert.match(sql, /TARGET_UPDATE_NO_EFFECT/);
+  assert.match(sql, /EMPTY_CHANGESET/);
   assert.match(sql, /BLOCKING_LINKS_EXIST/);
   assert.match(sql, /proposta_aprovacao/);
   assert.doesNotMatch(sql, /\bDELETE\s+FROM\s+public\.(empreendedores|barragens|rts)\b/i);
+
+  // 7 & 8. Auditoria real do Admin decisor e backfill de estados inicial e finais
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\._resolver_ator_auditoria/i);
+  assert.match(sql, /set_config\('app\.solicitacao_externa_id'/);
+  assert.match(sql, /INSERT INTO public\.historico_alteracoes_dados/);
+  assert.match(sql, /WHEN 'Aprovada' THEN 'APROVADA'/);
+  assert.match(sql, /WHEN 'Rejeitada' THEN 'REJEITADA'/);
+  assert.match(sql, /WHEN 'Cancelada' THEN 'CANCELADA'/);
 });
 
 test('8. Serviço cliente e painel administrativo S2S respeitam RBAC, bloqueio por vínculos e isolamento de módulos server', async () => {
