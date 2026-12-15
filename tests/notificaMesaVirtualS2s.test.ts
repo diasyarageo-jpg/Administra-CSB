@@ -95,6 +95,7 @@ function createSignedS2sRequest(opts: {
   body?: unknown;
   consumerUserId?: string;
   consumerRole?: string;
+  jti?: string;
   query?: Record<string, string | string[] | undefined>;
 }) {
   const method = (opts.method || 'GET').toUpperCase();
@@ -102,7 +103,7 @@ function createSignedS2sRequest(opts: {
     opts.body !== undefined ? Buffer.from(JSON.stringify(opts.body), 'utf8') : Buffer.alloc(0);
   const contentType = opts.body !== undefined ? 'application/json' : '';
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const jti = crypto.randomUUID();
+  const jti = opts.jti || crypto.randomUUID();
   const bodySha = sha256BodyHexLower(rawBody);
 
   const qIdx = opts.url.indexOf('?');
@@ -410,6 +411,43 @@ function createNotificaMockSupabase(options: {
       }
 
       if (fn === 's2s_criar_solicitacao_alteracao') {
+        const jtiHit = state.logs.some(
+          l =>
+            l.sistema_origem === params.p_sistema_origem &&
+            l.jti === params.p_jti &&
+            (l.status_execucao === 'sucesso' || l.status_execucao === 'em_processamento')
+        );
+        if (jtiHit) {
+          return {
+            data: { success: false, http_status: 409, code: 'JTI_REPLAY', error: 'JTI já utilizado.' },
+            error: null
+          };
+        }
+
+        const existingIdem = state.logs.find(
+          l =>
+            l.sistema_origem === params.p_sistema_origem &&
+            l.idempotency_key === params.p_idempotency_key &&
+            l.status_execucao === 'sucesso'
+        );
+        if (existingIdem) {
+          if (
+            existingIdem.operacao !== params.p_operacao ||
+            existingIdem.request_hash_sha256 !== params.p_request_hash_sha256
+          ) {
+            return {
+              data: {
+                success: false,
+                http_status: 409,
+                code: 'IDEMPOTENCY_CONFLICT',
+                error: 'Chave de idempotência já utilizada com operação ou payload divergente.'
+              },
+              error: null
+            };
+          }
+          return { data: { ...existingIdem.resultado_resumo, idempotent_replay: true }, error: null };
+        }
+
         const isEmpreendimento = params.p_operacao === 'propor_alteracao_empreendimento_vinculado';
         let target: any = null;
         if (isEmpreendimento) {
@@ -455,6 +493,8 @@ function createNotificaMockSupabase(options: {
           entidade_pai_id: params.p_entidade_pai_id ?? null,
           tabela_nome: tabelaNome,
           registro_id: params.p_registro_id,
+          idempotency_key: params.p_idempotency_key,
+          jti: params.p_jti,
           usuario_origem: params.p_usuario_origem,
           matricula_origem: params.p_matricula_origem ?? null,
           referencia_externa: params.p_referencia_externa ?? null,
@@ -480,17 +520,29 @@ function createNotificaMockSupabase(options: {
           created_at: now
         });
 
+        const resObj = {
+          success: true,
+          http_status: 202,
+          solicitacao_id: solicId,
+          status: 'Pendente',
+          entidade_tipo: entidadeTipo,
+          entidade_pai_id: params.p_entidade_pai_id ?? null,
+          tabela_nome: tabelaNome,
+          registro_id: params.p_registro_id
+        };
+        state.logs.push({
+          id: crypto.randomUUID(),
+          sistema_origem: params.p_sistema_origem,
+          jti: params.p_jti,
+          operacao: params.p_operacao,
+          idempotency_key: params.p_idempotency_key,
+          request_hash_sha256: params.p_request_hash_sha256,
+          status_execucao: 'sucesso',
+          resultado_resumo: resObj
+        });
+
         return {
-          data: {
-            success: true,
-            http_status: 202,
-            solicitacao_id: solicId,
-            status: 'Pendente',
-            entidade_tipo: entidadeTipo,
-            entidade_pai_id: params.p_entidade_pai_id ?? null,
-            tabela_nome: tabelaNome,
-            registro_id: params.p_registro_id
-          },
+          data: resObj,
           error: null
         };
       }
@@ -708,11 +760,9 @@ function createNotificaMockSupabase(options: {
 function activePoliciesForNotifica() {
   const ops = [
     ['propor_alteracao_empreendedor', 'proposta_aprovacao'],
-    ['propor_alteracao_empreendimento_vinculado', 'proposta_aprovacao'],
     ['propor_alteracao_barragem', 'proposta_aprovacao'],
     ['propor_alteracao_rt', 'proposta_aprovacao'],
     ['propor_exclusao_empreendedor', 'proposta_aprovacao'],
-    ['propor_exclusao_empreendimento', 'proposta_aprovacao'],
     ['propor_exclusao_barragem', 'proposta_aprovacao'],
     ['propor_exclusao_rt', 'proposta_aprovacao']
   ];
@@ -1031,7 +1081,7 @@ test('2. Identidade obrigatória via x-consumer-user-id, preservação de zeros 
   }
 });
 
-test('3 & 4. Alteração de empreendimento vinculado e exclusão controlada com bloqueio por vínculos oficiais no servidor', async () => {
+test('3 & 4. Operações de escrita de empreendimento bloqueadas, proposta de barragem e exclusão controlada com vínculos oficiais no servidor', async () => {
   const { publicKeyPem, privateKey } = createKeyPair();
   const empId = '77777777-7777-4777-8777-777777777777';
   const damId = '88888888-8888-4888-8888-888888888888';
@@ -1047,6 +1097,16 @@ test('3 & 4. Alteração de empreendimento vinculado e exclusão controlada com 
         ativo: true
       }
     ],
+    usuarios: {
+      'jwt-admin': {
+        id: 'u-adm',
+        auth_user_id: 'auth-adm',
+        papel: 'Administrador',
+        situacao: 'Ativo',
+        login: 'admin.csb',
+        nome: 'Admin CSB'
+      }
+    },
     politicas: activePoliciesForNotifica(),
     empreendedores: [
       {
@@ -1070,6 +1130,7 @@ test('3 & 4. Alteração de empreendimento vinculado e exclusão controlada com 
       {
         id: damId,
         nome: 'Barragem Vinculada',
+        municipio: 'Sinop',
         empreendedor_id: empId,
         situacao: 'Ativa'
       }
@@ -1079,8 +1140,55 @@ test('3 & 4. Alteração de empreendimento vinculado e exclusão controlada com 
   setTestSupabaseAdminForSemaAudit(mock);
 
   try {
-    // Alteração de empreendimento vinculado cria proposta Pendente sem mutar JSONB
-    const reqAltEmpd = createSignedS2sRequest({
+    // Operações de escrita de empreendimento permanecem bloqueadas (403 OPERATION_BLOCKED)
+    for (const blockedOp of [
+      'propor_alteracao_empreendimento_vinculado',
+      'propor_exclusao_empreendimento'
+    ] as const) {
+      const reqBlocked = createSignedS2sRequest({
+        method: 'POST',
+        url: '/api/v2/operacoes',
+        kid: 'notifica-k1',
+        privateKey,
+        consumerUserId: 'analista.mesa',
+        query: { resource: 'operacoes' },
+        body: {
+          operacao: blockedOp,
+          idempotencyKey: `blocked-${blockedOp}-1`,
+          autorOrigem: { usuario: 'analista.mesa', matricula: '00711' },
+          entidadePaiId: empId,
+          registroId: 'empd-1',
+          justificativa: 'Tentativa de operação em empreendimento bloqueada por divergência de schema.',
+          ...(blockedOp === 'propor_alteracao_empreendimento_vinculado'
+            ? { dados: { municipio: 'Sorriso' } }
+            : {})
+        }
+      });
+      const resBlocked = createMockRes();
+      await resourceHandler(reqBlocked, resBlocked);
+      assert.equal(resBlocked.getStatus(), 403);
+      assert.equal(resBlocked.getBody().code, 'OPERATION_BLOCKED');
+
+      const reqActivateBlocked = createAdminRequest({
+        method: 'POST',
+        url: '/api/v2/politicas',
+        jwt: 'jwt-admin',
+        query: { resource: 'politicas' },
+        body: {
+          sistemaOrigem: 'notifica',
+          operacao: blockedOp,
+          modo: 'proposta_aprovacao',
+          ativo: true
+        }
+      });
+      const resActivateBlocked = createMockRes();
+      await resourceHandler(reqActivateBlocked, resActivateBlocked);
+      assert.equal(resActivateBlocked.getStatus(), 422);
+      assert.equal(resActivateBlocked.getBody().code, 'OPERATION_BLOCKED');
+    }
+
+    // Alteração de barragem não aceita empreendimento_id enquanto empreendimentos estiver bloqueado
+    const reqBarEmpId = createSignedS2sRequest({
       method: 'POST',
       url: '/api/v2/operacoes',
       kid: 'notifica-k1',
@@ -1088,20 +1196,41 @@ test('3 & 4. Alteração de empreendimento vinculado e exclusão controlada com 
       consumerUserId: 'analista.mesa',
       query: { resource: 'operacoes' },
       body: {
-        operacao: 'propor_alteracao_empreendimento_vinculado',
-        idempotencyKey: 'alt-empd-1',
+        operacao: 'propor_alteracao_barragem',
+        idempotencyKey: 'alt-bar-empd-id-1',
         autorOrigem: { usuario: 'analista.mesa', matricula: '00711' },
-        entidadePaiId: empId,
-        registroId: 'empd-1',
-        justificativa: 'Correção de município e CAR na Mesa Virtual.',
+        registroId: damId,
+        justificativa: 'Tentativa de alterar empreendimento_id diretamente.',
+        dados: { empreendimento_id: 'empd-1' }
+      }
+    });
+    const resBarEmpId = createMockRes();
+    await resourceHandler(reqBarEmpId, resBarEmpId);
+    assert.equal(resBarEmpId.getStatus(), 400);
+    assert.equal(resBarEmpId.getBody().code, 'INVALID_PAYLOAD');
+
+    // Alteração suportada de barragem cria proposta Pendente sem mutar registro mestre
+    const reqAltBar = createSignedS2sRequest({
+      method: 'POST',
+      url: '/api/v2/operacoes',
+      kid: 'notifica-k1',
+      privateKey,
+      consumerUserId: 'analista.mesa',
+      query: { resource: 'operacoes' },
+      body: {
+        operacao: 'propor_alteracao_barragem',
+        idempotencyKey: 'alt-bar-1',
+        autorOrigem: { usuario: 'analista.mesa', matricula: '00711' },
+        registroId: damId,
+        justificativa: 'Correção de município na Mesa Virtual.',
         dados: { municipio: 'Sorriso' }
       }
     });
-    const resAltEmpd = createMockRes();
-    await resourceHandler(reqAltEmpd, resAltEmpd);
-    assert.equal(resAltEmpd.getStatus(), 202);
-    assert.equal(resAltEmpd.getBody().status, 'Pendente');
-    assert.equal(mock._state.empreendedores[0].empreendimentos[0].municipio, 'Sinop');
+    const resAltBar = createMockRes();
+    await resourceHandler(reqAltBar, resAltBar);
+    assert.equal(resAltBar.getStatus(), 202);
+    assert.equal(resAltBar.getBody().status, 'Pendente');
+    assert.equal(mock._state.barragens[0].municipio, 'Sinop');
 
     // Exclusão de empreendedor com barragem vinculada -> 409 BLOCKING_LINKS_EXIST
     const reqExclBlocked = createSignedS2sRequest({
@@ -1378,14 +1507,28 @@ test('5 & 6. Consulta S2S isolada por sistema+solicitante e decisão administrat
   }
 });
 
-test('7. Migration incremental 20261211 impõe RLS, imutabilidade real, proteção de concorrência/JTI, compatibilidade de tipos e proposta_aprovacao', () => {
+test('7. Migration incremental 20261211 impõe RLS, gate de compatibilidade pré-DDL, vínculos fail-closed, triggers de concorrência, JTI 409 e imutabilidade', () => {
   assert.equal(fs.existsSync(MIGRATION_PATH), true);
   const sql = fs.readFileSync(MIGRATION_PATH, 'utf8');
 
-  // 1. Preservação de constraints existentes e pré-validação de dados
+  // 1. Gate de compatibilidade pré-DDL (Seção 0 executa antes de ALTER/CREATE TABLE/FUNCTION)
+  const compatIdx = sql.indexOf('-- 0. PRÉ-VALIDAÇÃO ESTRUTURAL');
+  const firstAlterIdx = sql.indexOf('ALTER TABLE public.integracao_s2s_politicas');
+  const firstFuncIdx = sql.indexOf('CREATE OR REPLACE FUNCTION');
+  assert.notEqual(compatIdx, -1);
+  assert.ok(compatIdx < firstAlterIdx);
+  assert.ok(compatIdx < firstFuncIdx);
   assert.match(sql, /chk_s2s_pol_cancelar_pendente_direto/);
   assert.match(sql, /chk_s2s_pol_operacoes_bloqueadas_inativas/);
+  assert.match(
+    sql,
+    /chk_s2s_pol_operacoes_bloqueadas_inativas[\s\S]*?'propor_alteracao_empreendimento_vinculado'[\s\S]*?'propor_exclusao_empreendimento'/
+  );
+  assert.match(sql, /chk_s2s_solic_entidade_tipo CHECK \(\s*entidade_tipo IN \('empreendedor', 'barragem', 'rt'\)\s*\)/i);
   assert.match(sql, /MIGRATION_COMPAT_ERROR/);
+  assert.match(sql, /IF v_col_check <> 13 THEN/);
+  assert.match(sql, /v_has_fk_cascade[\s\S]*?confdeltype = 'c'/);
+  assert.match(sql, /v_has_fk_restrict[\s\S]*?confdeltype = 'r'/);
   assert.doesNotMatch(sql, /pg_get_constraintdef\([^)]*\)\s+ILIKE/i);
 
   // 2. Histórico append-only com imutabilidade real (FK RESTRICT, REVOKE inclusive service_role, triggers)
@@ -1408,38 +1551,70 @@ test('7. Migration incremental 20261211 impõe RLS, imutabilidade real, proteç�
   assert.match(sql, /trg_s2s_solic_hist_no_update_delete/);
   assert.match(sql, /trg_s2s_solic_hist_no_truncate/);
 
-  // 3. Compatibilidade de tipos e verificação defensiva de tabelas sem DDL versionado
+  // 3. Compatibilidade de tipos, vínculos em documento_vinculos/documentos_catalogo com guardas e filtro fail-closed
   assert.match(sql, /b\.empreendedor_id::text\s*=\s*v_id/);
+  assert.match(sql, /b\.empreendimento_id::text\s*=\s*\$1/);
   assert.match(sql, /r\.barragem_id::text\s*=\s*v_id/);
   assert.match(sql, /r\.rt_id::text\s*=\s*v_id/);
-  assert.match(sql, /lower\(btrim\(COALESCE\(sv\.status::text,\s*''''\)\)\)\s*<>\s*''cancelada''/);
+  assert.match(sql, /lower\(btrim\(COALESCE\(sv\.status::text,\s*''''\)\)\)\s*NOT IN\s*\(''cancelada'',\s*''cancelado''\)/);
+  assert.match(sql, /dv\.empreendedor_id::text\s*=\s*\$1/);
+  assert.match(sql, /d\.responsavel_tecnico_id::text\s*=\s*\$1/);
+  assert.match(sql, /dv\.rt_id::text\s*=\s*\$1/);
   assert.match(sql, /to_regclass\('public\.documento_vinculos'\)/);
+  assert.doesNotMatch(sql, /dv\.empreendimento_id/i);
+  assert.doesNotMatch(sql, /FROM\s+public\.documento_vinculos[\s\S]{0,160}empreendimento_id/i);
+  assert.doesNotMatch(
+    sql,
+    /table_name\s*=\s*'documento_vinculos'[\s\S]{0,80}column_name\s*=\s*'empreendimento_id'/i
+  );
+  const empBranchMatch = sql.match(
+    /ELSIF\s+v_tipo\s*=\s*'empreendimento'\s+THEN([\s\S]*?)ELSIF\s+v_tipo\s*=\s*'barragem'\s+THEN/i
+  );
+  assert.ok(empBranchMatch && empBranchMatch[1]);
+  assert.doesNotMatch(empBranchMatch[1], /documento_vinculos/i);
+  assert.match(sql, /INVALID_FOREIGN_KEY/);
+  assert.match(sql, /WHEN foreign_key_violation THEN/i);
+  assert.match(sql, /FOREIGN_KEY_VIOLATION/);
 
-  // 4. Concorrência, replay de JTI e idempotência atômica
+  // 4. Concorrência livre de deadlock (triggers BEFORE INSERT OR UPDATE FOR SHARE -> pais em ordem canônica) e JTI 409
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.trg_s2s_proteger_vinculos_contra_inativacao/i);
+  assert.match(sql, /CREATE TRIGGER trg_s2s_guard_parent_ref BEFORE INSERT OR UPDATE ON public\.%I/i);
+  assert.match(sql, /REFERENCED_ENTITY_INACTIVE/);
+  assert.doesNotMatch(sql, /FROM public\.responsaveis_tecnicos_barragens r WHERE r\.barragem_id::text = v_solic\.registro_id FOR SHARE/i);
   assert.match(sql, /pg_advisory_xact_lock\([\s\S]*?'s2s_jti:'/);
   assert.match(sql, /pg_advisory_xact_lock\([\s\S]*?'s2s_idem:'/);
-  assert.match(sql, /JTI_REPLAY/);
+  assert.match(sql, /'http_status',\s*409,\s*'code',\s*'JTI_REPLAY'/);
+  assert.doesNotMatch(sql, /'http_status',\s*401,\s*'code',\s*'JTI_REPLAY'/);
   assert.match(sql, /uq_s2s_op_log_sistema_jti_sucesso/);
   assert.match(sql, /'em_processamento'/);
   assert.match(sql, /WHEN unique_violation THEN/i);
 
-  // 5 & 6. Integridade JSONB, exclusão controlada, vínculos bloqueantes e travas de concorrência
+  // 5 & 6. Exclusão controlada, vínculos bloqueantes e bloqueio integral de escrita de empreendimento
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.s2s_verificar_vinculos_bloqueantes[\s\S]*?\nVOLATILE\b/i);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.s2s_executar_cadastro_novo/i);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.s2s_criar_solicitacao_exclusao/i);
-  assert.match(sql, /AMBIGUOUS_TARGET_RECORD/);
-  assert.match(sql, /TARGET_UPDATE_NO_EFFECT/);
+  assert.match(sql, /OPERATION_BLOCKED/);
   assert.match(sql, /EMPTY_CHANGESET/);
   assert.match(sql, /BLOCKING_LINKS_EXIST/);
   assert.match(sql, /proposta_aprovacao/);
-  assert.doesNotMatch(sql, /\bDELETE\s+FROM\s+public\.(empreendedores|barragens|rts)\b/i);
+  assert.doesNotMatch(sql, /\bDELETE\s+FROM\s+public\.(empreendedores|barragens|rts|empreendimentos)\b/i);
 
-  // 7 & 8. Auditoria real do Admin decisor e backfill de estados inicial e finais
+  // 7 & 8. Auditoria real do Admin decisor, backfill e scripts de teste em staging
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\._resolver_ator_auditoria/i);
   assert.match(sql, /set_config\('app\.solicitacao_externa_id'/);
   assert.match(sql, /INSERT INTO public\.historico_alteracoes_dados/);
   assert.match(sql, /WHEN 'Aprovada' THEN 'APROVADA'/);
   assert.match(sql, /WHEN 'Rejeitada' THEN 'REJEITADA'/);
   assert.match(sql, /WHEN 'Cancelada' THEN 'CANCELADA'/);
+
+  assert.equal(
+    fs.existsSync(path.join(ROOT_DIR, 'supabase', 'tests', '20261211_pg_staging_contracts.sql')),
+    true
+  );
+  assert.equal(
+    fs.existsSync(path.join(ROOT_DIR, 'supabase', 'tests', '20261211_pg_staging_concurrency.sh')),
+    true
+  );
 });
 
 test('8. Serviço cliente e painel administrativo S2S respeitam RBAC, bloqueio por vínculos e isolamento de módulos server', async () => {
@@ -1565,4 +1740,134 @@ test('8. Serviço cliente e painel administrativo S2S respeitam RBAC, bloqueio p
   });
   assert.equal(detailRes.ok, true);
   assert.equal(detailRes.solicitacao?.matriculaOrigem, '00042');
+});
+
+test('9. Matriz de idempotência e replay de JTI (casos a, b, c e d concorrente) na camada API/S2S', async () => {
+  const { publicKeyPem, privateKey } = createKeyPair();
+  const rtId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  const mock = createNotificaMockSupabase({
+    clients: [
+      {
+        sistema: 'notifica',
+        kid: 'notifica-k1',
+        public_key_pem: publicKeyPem,
+        escopos: ['operacoes:write'],
+        ativo: true
+      }
+    ],
+    politicas: activePoliciesForNotifica(),
+    rts: [{ id: rtId, nome: 'RT Original', situacao: 'Ativo' }]
+  });
+  setTestSupabaseAdminForSemaAudit(mock);
+
+  try {
+    const fixedBody = {
+      operacao: 'propor_alteracao_rt',
+      idempotencyKey: 'idem-matrix-0001',
+      autorOrigem: { usuario: 'analista.mesa', matricula: '00042' },
+      registroId: rtId,
+      justificativa: 'Correção cadastral de teste.',
+      dados: { nome: 'RT Corrigido' }
+    };
+    const fixedJti = crypto.randomUUID();
+
+    // Chamada inicial
+    const req1 = createSignedS2sRequest({
+      method: 'POST',
+      url: '/api/v2/operacoes',
+      kid: 'notifica-k1',
+      privateKey,
+      jti: fixedJti,
+      consumerUserId: 'analista.mesa',
+      query: { resource: 'operacoes' },
+      body: fixedBody
+    });
+    const res1 = createMockRes();
+    await resourceHandler(req1, res1);
+    assert.equal(res1.getStatus(), 202);
+    const solicId1 = res1.getBody().solicitacaoId;
+    assert.ok(solicId1);
+
+    // (a) Retry legítimo: mesma idempotencyKey + mesmo payload/operação com NOVO jti -> 200 idempotentReplay: true
+    const reqA = createSignedS2sRequest({
+      method: 'POST',
+      url: '/api/v2/operacoes',
+      kid: 'notifica-k1',
+      privateKey,
+      consumerUserId: 'analista.mesa',
+      query: { resource: 'operacoes' },
+      body: fixedBody
+    });
+    const resA = createMockRes();
+    await resourceHandler(reqA, resA);
+    assert.equal(resA.getStatus(), 200);
+    assert.equal(resA.getBody().idempotentReplay, true);
+    assert.equal(resA.getBody().solicitacaoId, solicId1);
+    assert.equal(mock._state.solicitacoes.length, 1);
+
+    // (b) Colisão de chave: mesma idempotencyKey + payload divergente com NOVO jti -> 409 IDEMPOTENCY_CONFLICT
+    const reqB = createSignedS2sRequest({
+      method: 'POST',
+      url: '/api/v2/operacoes',
+      kid: 'notifica-k1',
+      privateKey,
+      consumerUserId: 'analista.mesa',
+      query: { resource: 'operacoes' },
+      body: { ...fixedBody, dados: { nome: 'Outro Nome Divergente' } }
+    });
+    const resB = createMockRes();
+    await resourceHandler(reqB, resB);
+    assert.equal(resB.getStatus(), 409);
+    assert.equal(resB.getBody().code, 'IDEMPOTENCY_CONFLICT');
+
+    // (c) Replay de JTI: reutilização de fixedJti -> 409 JTI_REPLAY
+    const reqC = createSignedS2sRequest({
+      method: 'POST',
+      url: '/api/v2/operacoes',
+      kid: 'notifica-k1',
+      privateKey,
+      jti: fixedJti,
+      consumerUserId: 'analista.mesa',
+      query: { resource: 'operacoes' },
+      body: { ...fixedBody, idempotencyKey: 'idem-matrix-0002' }
+    });
+    const resC = createMockRes();
+    await resourceHandler(reqC, resC);
+    assert.equal(resC.getStatus(), 409);
+    assert.equal(resC.getBody().code, 'JTI_REPLAY');
+
+    // (d) Chamadas concorrentes na API com mesma idempotencyKey e JTIs distintos -> 1 cria (202), 1 replay (200)
+    const idemConc = 'idem-matrix-conc-01';
+    const concBody = { ...fixedBody, idempotencyKey: idemConc };
+    const reqD1 = createSignedS2sRequest({
+      method: 'POST',
+      url: '/api/v2/operacoes',
+      kid: 'notifica-k1',
+      privateKey,
+      consumerUserId: 'analista.mesa',
+      query: { resource: 'operacoes' },
+      body: concBody
+    });
+    const reqD2 = createSignedS2sRequest({
+      method: 'POST',
+      url: '/api/v2/operacoes',
+      kid: 'notifica-k1',
+      privateKey,
+      consumerUserId: 'analista.mesa',
+      query: { resource: 'operacoes' },
+      body: concBody
+    });
+    const resD1 = createMockRes();
+    const resD2 = createMockRes();
+    await Promise.all([resourceHandler(reqD1, resD1), resourceHandler(reqD2, resD2)]);
+    const statuses = [resD1.getStatus(), resD2.getStatus()].sort((x, y) => x - y);
+    assert.deepEqual(statuses, [200, 202]);
+    assert.equal(
+      mock._state.solicitacoes.filter((s: any) => s.idempotency_key === idemConc).length,
+      1
+    );
+  } finally {
+    setTestSupabaseAdminForSemaAudit(null);
+  }
 });

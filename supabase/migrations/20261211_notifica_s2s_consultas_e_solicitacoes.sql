@@ -10,8 +10,17 @@
 --   - Nenhuma solicitação S2S altera ou exclui registros diretamente; toda
 --     alteração ou inativação controlada exige política ativa em modo
 --     `proposta_aprovacao` e decisão explícita de Administrador ativo.
---   - Empreendimentos continuam persistidos em `public.empreendedores.empreendimentos`
---     (JSONB), sem fabricar tabela `public.empreendimentos` inexistente.
+--   - No schema real do banco, coexistem a tabela `public.empreendimentos` (id text,
+--     referenciada por `barragens.empreendimento_id ON DELETE RESTRICT`, sem coluna
+--     `empreendedor_id`) e a coluna JSONB `public.empreendedores.empreendimentos`
+--     (atualmente lida/gravada pela UI e por `GET /api/v2/empreendimentos`), sem
+--     sincronização automática demonstrada. Por isso, todas as operações de escrita
+--     de `empreendimento` (`cadastrar_empreendimento`, `propor_alteracao_empreendimento`,
+--     `propor_alteracao_empreendimento_vinculado`, `propor_exclusao_empreendimento`)
+--     permanecem bloqueadas (`ativo = false` e `OPERATION_BLOCKED`).
+--   - Nenhuma alteração física (`DELETE FROM`) é executada em cadastros mestres;
+--     `propor_exclusao_*` executa apenas inativação lógica controlada após decisão
+--     de Administrador ativo e verificação autoritativa de FKs e vínculos reais.
 --   - Tabelas externas sem DDL versionado neste repositório (`solicitacoes_vistoria`,
 --     `documentos_catalogo`, `documento_vinculos`) são verificadas defensivamente
 --     em runtime via `to_regclass` + `information_schema.columns` e comparações `::text`.
@@ -20,15 +29,18 @@
 BEGIN;
 
 -- ----------------------------------------------------------------------------
--- 1. ATUALIZAR CONSTRAINTS DE public.integracao_s2s_politicas (PRESERVANDO DADOS E REGRAS)
+-- 0. PRÉ-VALIDAÇÃO ESTRUTURAL E DE COMPATIBILIDADE (ABORTA ANTES DE ALTERAR SCHEMA)
 -- ----------------------------------------------------------------------------
 DO $$
 DECLARE
-  v_con record;
   v_bad_count integer := 0;
+  v_col_check integer := 0;
+  v_has_fk_restrict boolean := false;
+  v_has_fk_cascade boolean := false;
+  v_chk_cols integer := 0;
 BEGIN
+  -- 0.1. Compatibilidade de public.integracao_s2s_politicas
   IF to_regclass('public.integracao_s2s_politicas') IS NOT NULL THEN
-    -- Pré-validação de compatibilidade dos dados existentes antes de substituir/aplicar CHECKs
     SELECT count(*)::int INTO v_bad_count
     FROM public.integracao_s2s_politicas p
     WHERE p.operacao NOT IN (
@@ -75,6 +87,8 @@ BEGIN
     WHERE p.operacao IN (
       'cadastrar_empreendimento',
       'propor_alteracao_empreendimento',
+      'propor_alteracao_empreendimento_vinculado',
+      'propor_exclusao_empreendimento',
       'registrar_documento',
       'desativar_cadastro',
       'cancelar_ato_aplicado',
@@ -84,9 +98,172 @@ BEGIN
     IF v_bad_count > 0 THEN
       RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Existem % operação(ões) bloqueada(s) marcada(s) como ativa(s) em public.integracao_s2s_politicas.', v_bad_count;
     END IF;
+  END IF;
 
+  -- 0.2. Compatibilidade prévia de public.integracao_s2s_solicitacoes (antes de qualquer ALTER TABLE)
+  IF to_regclass('public.integracao_s2s_solicitacoes') IS NOT NULL THEN
+    SELECT count(*)::int INTO v_bad_count
+    FROM public.integracao_s2s_solicitacoes s
+    WHERE s.operacao NOT IN (
+      'propor_alteracao_empreendedor',
+      'propor_alteracao_barragem',
+      'propor_alteracao_rt',
+      'propor_exclusao_empreendedor',
+      'propor_exclusao_barragem',
+      'propor_exclusao_rt'
+    )
+    OR s.entidade_tipo NOT IN ('empreendedor', 'barragem', 'rt')
+    OR s.tabela_nome NOT IN ('empreendedores', 'barragens', 'rts');
+    IF v_bad_count > 0 THEN
+      RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Existem % linha(s) incompatíveis em public.integracao_s2s_solicitacoes (operações/entidades fora do escopo suportado).', v_bad_count;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'integracao_s2s_solicitacoes' AND column_name = 'tipo_solicitacao'
+    ) THEN
+      EXECUTE 'SELECT count(*)::int FROM public.integracao_s2s_solicitacoes WHERE tipo_solicitacao IS NOT NULL AND btrim(tipo_solicitacao::text) <> '''' AND tipo_solicitacao::text NOT IN (''ALTERACAO'', ''EXCLUSAO'')'
+      INTO v_bad_count;
+      IF v_bad_count > 0 THEN
+        RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Coluna tipo_solicitacao já existente em public.integracao_s2s_solicitacoes possui % valor(es) incompatível(is).', v_bad_count;
+      END IF;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'integracao_s2s_solicitacoes' AND column_name = 'vinculos_verificados'
+    ) THEN
+      EXECUTE 'SELECT count(*)::int FROM public.integracao_s2s_solicitacoes WHERE vinculos_verificados IS NOT NULL AND jsonb_typeof(vinculos_verificados) <> ''object'''
+      INTO v_bad_count;
+      IF v_bad_count > 0 THEN
+        RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Coluna vinculos_verificados já existente em public.integracao_s2s_solicitacoes possui % linha(s) não-objeto.', v_bad_count;
+      END IF;
+    END IF;
+  END IF;
+
+  -- 0.3. Garantia de ausência de duplicatas de (sistema_origem, jti) no log S2S antes do índice único
+  IF to_regclass('public.integracao_s2s_operacoes_log') IS NOT NULL
+     AND to_regclass('public.uq_s2s_op_log_sistema_jti_sucesso') IS NULL THEN
+    SELECT count(*)::int INTO v_bad_count
+    FROM (
+      SELECT sistema_origem, jti
+      FROM public.integracao_s2s_operacoes_log
+      WHERE status_execucao IN ('em_processamento', 'sucesso')
+      GROUP BY sistema_origem, jti
+      HAVING count(*) > 1
+    ) dup;
+    IF v_bad_count > 0 THEN
+      RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Existem % par(es) duplicado(s) (sistema_origem, jti) em public.integracao_s2s_operacoes_log que impedem uq_s2s_op_log_sistema_jti_sucesso.', v_bad_count;
+    END IF;
+  END IF;
+
+  -- 0.4. Validação estrutural completa caso public.integracao_s2s_solicitacoes_historico já exista
+  IF to_regclass('public.integracao_s2s_solicitacoes_historico') IS NOT NULL THEN
+    -- Verifica presença, tipo (udt_name) e nulidade das 13 colunas obrigatórias
+    SELECT count(*)::int INTO v_col_check
+    FROM (
+      VALUES
+        ('id', 'uuid', 'NO'),
+        ('solicitacao_id', 'uuid', 'NO'),
+        ('evento', 'text', 'NO'),
+        ('status_anterior', 'text', 'YES'),
+        ('status_novo', 'text', 'NO'),
+        ('ator_tipo', 'text', 'NO'),
+        ('sistema_origem', 'text', 'YES'),
+        ('ator_uid', 'uuid', 'YES'),
+        ('ator_login', 'text', 'NO'),
+        ('ator_matricula', 'text', 'YES'),
+        ('justificativa', 'text', 'YES'),
+        ('detalhes', 'jsonb', 'NO'),
+        ('created_at', 'timestamptz', 'NO')
+    ) AS req(col_name, req_udt, req_nullable)
+    JOIN information_schema.columns c
+      ON c.table_schema = 'public'
+     AND c.table_name = 'integracao_s2s_solicitacoes_historico'
+     AND c.column_name = req.col_name
+     AND c.udt_name = req.req_udt
+     AND (req.req_nullable = 'YES' OR c.is_nullable = 'NO');
+
+    IF v_col_check <> 13 THEN
+      RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Tabela preexistente integracao_s2s_solicitacoes_historico possui schema divergente (% de 13 colunas compatíveis em nome, tipo e NOT NULL).', v_col_check;
+    END IF;
+
+    -- Verifica PK em id e CHECKs essenciais nas colunas críticas
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_constraint c
+      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+      WHERE c.conrelid = 'public.integracao_s2s_solicitacoes_historico'::regclass
+        AND c.contype = 'p'
+        AND a.attname = 'id'
+    ) THEN
+      RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Tabela preexistente integracao_s2s_solicitacoes_historico não possui PRIMARY KEY em id.';
+    END IF;
+
+    SELECT count(DISTINCT a.attname)::int INTO v_chk_cols
+    FROM pg_constraint c
+    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+    WHERE c.conrelid = 'public.integracao_s2s_solicitacoes_historico'::regclass
+      AND c.contype = 'c'
+      AND a.attname IN ('evento', 'status_novo', 'ator_tipo', 'detalhes');
+
+    IF v_chk_cols < 4 THEN
+      RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Tabela preexistente integracao_s2s_solicitacoes_historico não possui todas as CHECK constraints esperadas em (evento, status_novo, ator_tipo, detalhes).';
+    END IF;
+
+    -- Valida dados existentes contra os domínios do contrato
+    SELECT count(*)::int INTO v_bad_count
+    FROM public.integracao_s2s_solicitacoes_historico h
+    WHERE h.evento NOT IN ('CRIADA', 'APROVADA', 'REJEITADA', 'CANCELADA')
+       OR h.status_novo NOT IN ('Pendente', 'Aprovada', 'Rejeitada', 'Cancelada')
+       OR h.ator_tipo NOT IN ('s2s', 'admin')
+       OR jsonb_typeof(h.detalhes) <> 'object';
+    IF v_bad_count > 0 THEN
+      RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Tabela preexistente integracao_s2s_solicitacoes_historico contém % linha(s) com valores fora dos CHECKs permitidos.', v_bad_count;
+    END IF;
+
+    -- Valida FK solicitacao_id -> integracao_s2s_solicitacoes(id) com confdeltype = 'r' (RESTRICT), rejeitando confdeltype = 'c' (deleção em cascata)
+    IF to_regclass('public.integracao_s2s_solicitacoes') IS NULL THEN
+      RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Tabela integracao_s2s_solicitacoes ausente para validar FK de historico.';
+    END IF;
+
+    SELECT
+      bool_or(c.confdeltype = 'r'),
+      bool_or(c.confdeltype = 'c')
+    INTO v_has_fk_restrict, v_has_fk_cascade
+    FROM pg_constraint c
+    JOIN pg_attribute a_src
+      ON a_src.attrelid = c.conrelid AND a_src.attnum = c.conkey[1]
+    JOIN pg_attribute a_ref
+      ON a_ref.attrelid = c.confrelid AND a_ref.attnum = c.confkey[1]
+    WHERE c.conrelid = 'public.integracao_s2s_solicitacoes_historico'::regclass
+      AND c.contype = 'f'
+      AND c.confrelid = 'public.integracao_s2s_solicitacoes'::regclass
+      AND array_length(c.conkey, 1) = 1
+      AND a_src.attname = 'solicitacao_id'
+      AND a_ref.attname = 'id';
+
+    IF COALESCE(v_has_fk_cascade, false) THEN
+      RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: FK preexistente em historico utiliza deleção em cascata (confdeltype = c), incompatível com trilha imutável; exige RESTRICT (confdeltype = r).';
+    END IF;
+
+    IF NOT COALESCE(v_has_fk_restrict, false) THEN
+      RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: FK preexistente (solicitacao_id -> integracao_s2s_solicitacoes(id)) com ação RESTRICT (confdeltype = r) ausente ou incompatível.';
+    END IF;
+  END IF;
+END
+$$;
+
+-- ----------------------------------------------------------------------------
+-- 1. ATUALIZAR CONSTRAINTS DE public.integracao_s2s_politicas (PRESERVANDO DADOS E REGRAS)
+-- ----------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_con record;
+BEGIN
+  IF to_regclass('public.integracao_s2s_politicas') IS NOT NULL THEN
     -- Remove apenas o CHECK antigo da coluna isolada `operacao` e os CHECKs explicitamente substituídos.
-    -- Preserva sistema_origem, modo, parametros, restricoes, chk_s2s_pol_cancelar_pendente_direto e chk_s2s_pol_operacoes_bloqueadas_inativas.
+    -- Preserva sistema_origem, modo, parametros, restricoes, unique e chk_s2s_pol_cancelar_pendente_direto.
     FOR v_con IN
       SELECT c.conname
       FROM pg_constraint c
@@ -96,7 +273,8 @@ BEGIN
           c.conname IN (
             'chk_s2s_pol_operacao_allowlist',
             'chk_s2s_pol_alteracao_exige_aprovacao',
-            'chk_s2s_pol_exclusao_exige_aprovacao'
+            'chk_s2s_pol_exclusao_exige_aprovacao',
+            'chk_s2s_pol_operacoes_bloqueadas_inativas'
           )
           OR (
             SELECT array_agg(a.attname::text ORDER BY u.ord)
@@ -134,6 +312,20 @@ BEGIN
       ),
       ADD CONSTRAINT chk_s2s_pol_alteracao_exige_aprovacao CHECK (
         operacao NOT LIKE 'propor_%' OR modo = 'proposta_aprovacao'
+      ),
+      ADD CONSTRAINT chk_s2s_pol_operacoes_bloqueadas_inativas CHECK (
+        operacao NOT IN (
+          'cadastrar_empreendimento',
+          'propor_alteracao_empreendimento',
+          'propor_alteracao_empreendimento_vinculado',
+          'propor_exclusao_empreendimento',
+          'registrar_documento',
+          'desativar_cadastro',
+          'cancelar_ato_aplicado',
+          'transferir_titularidade',
+          'reverter_ato'
+        )
+        OR ativo = false
       );
 
     IF NOT EXISTS (
@@ -146,26 +338,6 @@ BEGIN
           operacao <> 'cancelar_solicitacao_pendente' OR modo = 'execucao_direta'
         );
     END IF;
-
-    IF NOT EXISTS (
-      SELECT 1 FROM pg_constraint
-      WHERE conrelid = 'public.integracao_s2s_politicas'::regclass
-        AND conname = 'chk_s2s_pol_operacoes_bloqueadas_inativas'
-    ) THEN
-      ALTER TABLE public.integracao_s2s_politicas
-        ADD CONSTRAINT chk_s2s_pol_operacoes_bloqueadas_inativas CHECK (
-          operacao NOT IN (
-            'cadastrar_empreendimento',
-            'propor_alteracao_empreendimento',
-            'registrar_documento',
-            'desativar_cadastro',
-            'cancelar_ato_aplicado',
-            'transferir_titularidade',
-            'reverter_ato'
-          )
-          OR ativo = false
-        );
-    END IF;
   END IF;
 END
 $$;
@@ -176,7 +348,6 @@ $$;
 DO $$
 DECLARE
   v_con record;
-  v_bad_count integer := 0;
 BEGIN
   IF to_regclass('public.integracao_s2s_solicitacoes') IS NOT NULL THEN
     ALTER TABLE public.integracao_s2s_solicitacoes
@@ -202,29 +373,8 @@ BEGIN
       ALTER COLUMN vinculos_verificados SET DEFAULT '{}'::jsonb,
       ALTER COLUMN vinculos_verificados SET NOT NULL;
 
-    SELECT count(*)::int INTO v_bad_count
-    FROM public.integracao_s2s_solicitacoes s
-    WHERE s.operacao NOT IN (
-      'propor_alteracao_empreendedor',
-      'propor_alteracao_empreendimento_vinculado',
-      'propor_alteracao_barragem',
-      'propor_alteracao_rt',
-      'propor_exclusao_empreendedor',
-      'propor_exclusao_empreendimento',
-      'propor_exclusao_barragem',
-      'propor_exclusao_rt'
-    )
-    OR s.entidade_tipo NOT IN ('empreendedor', 'empreendimento', 'barragem', 'rt')
-    OR s.tabela_nome NOT IN ('empreendedores', 'barragens', 'rts')
-    OR s.tipo_solicitacao NOT IN ('ALTERACAO', 'EXCLUSAO')
-    OR jsonb_typeof(s.vinculos_verificados) <> 'object';
-
-    IF v_bad_count > 0 THEN
-      RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Existem % linha(s) incompatíveis em public.integracao_s2s_solicitacoes.', v_bad_count;
-    END IF;
-
     -- Remove apenas os CHECKs antigos de coluna única (`operacao`, `entidade_tipo`, `tabela_nome`, `tipo_solicitacao`)
-    -- e os nomes explícitos desta migração; preserva todas as demais constraints (`sistema_origem`, `status`, snapshots, unique, FK).
+    -- e os nomes explícitos desta migração; preserva todas as demais constraints (`sistema_origem`, `status`, snapshots, uq_s2s_solic_sistema_idempotency, FK).
     FOR v_con IN
       SELECT c.conname
       FROM pg_constraint c
@@ -257,17 +407,15 @@ BEGIN
       ADD CONSTRAINT chk_s2s_solic_operacao CHECK (
         operacao IN (
           'propor_alteracao_empreendedor',
-          'propor_alteracao_empreendimento_vinculado',
           'propor_alteracao_barragem',
           'propor_alteracao_rt',
           'propor_exclusao_empreendedor',
-          'propor_exclusao_empreendimento',
           'propor_exclusao_barragem',
           'propor_exclusao_rt'
         )
       ),
       ADD CONSTRAINT chk_s2s_solic_entidade_tipo CHECK (
-        entidade_tipo IN ('empreendedor', 'empreendimento', 'barragem', 'rt')
+        entidade_tipo IN ('empreendedor', 'barragem', 'rt')
       ),
       ADD CONSTRAINT chk_s2s_solic_tabela_nome CHECK (
         tabela_nome IN ('empreendedores', 'barragens', 'rts')
@@ -288,23 +436,14 @@ CREATE INDEX IF NOT EXISTS idx_s2s_solic_tipo_status_data
 CREATE INDEX IF NOT EXISTS idx_s2s_solic_sistema_usuario_data
   ON public.integracao_s2s_solicitacoes (sistema_origem, usuario_origem, solicitado_em DESC);
 
--- Índice único adicional por (sistema_origem, jti) nas execuções ativas/concluídas de log S2S,
--- desde que não existam duplicatas legadas anteriores à migração.
+-- Índice único por (sistema_origem, jti) nas execuções ativas/concluídas de log S2S (pré-validado na Seção 0).
 DO $$
 BEGIN
   IF to_regclass('public.integracao_s2s_operacoes_log') IS NOT NULL
      AND to_regclass('public.uq_s2s_op_log_sistema_jti_sucesso') IS NULL THEN
-    IF NOT EXISTS (
-      SELECT 1
-      FROM public.integracao_s2s_operacoes_log
-      WHERE status_execucao IN ('em_processamento', 'sucesso')
-      GROUP BY sistema_origem, jti
-      HAVING count(*) > 1
-    ) THEN
-      CREATE UNIQUE INDEX uq_s2s_op_log_sistema_jti_sucesso
-        ON public.integracao_s2s_operacoes_log (sistema_origem, jti)
-        WHERE status_execucao IN ('em_processamento', 'sucesso');
-    END IF;
+    CREATE UNIQUE INDEX uq_s2s_op_log_sistema_jti_sucesso
+      ON public.integracao_s2s_operacoes_log (sistema_origem, jti)
+      WHERE status_execucao IN ('em_processamento', 'sucesso');
   END IF;
 END
 $$;
@@ -312,6 +451,7 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 3. HISTÓRICO IMUTÁVEL DE CICLO DE VIDA DAS SOLICITAÇÕES S2S (APPEND-ONLY)
 -- ----------------------------------------------------------------------------
+-- Pré-validado integralmente na Seção 0 caso já exista no banco alvo.
 CREATE TABLE IF NOT EXISTS public.integracao_s2s_solicitacoes_historico (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   solicitacao_id uuid NOT NULL
@@ -333,42 +473,6 @@ CREATE TABLE IF NOT EXISTS public.integracao_s2s_solicitacoes_historico (
     CHECK (jsonb_typeof(detalhes) = 'object'),
   created_at timestamptz NOT NULL DEFAULT now()
 );
-
--- Caso a tabela já exista de revisão anterior com ON DELETE CASCADE, força ON DELETE RESTRICT
-DO $$
-DECLARE
-  v_fk record;
-  v_has_restrict boolean := false;
-BEGIN
-  IF to_regclass('public.integracao_s2s_solicitacoes_historico') IS NOT NULL
-     AND to_regclass('public.integracao_s2s_solicitacoes') IS NOT NULL THEN
-    FOR v_fk IN
-      SELECT c.conname, c.confdeltype
-      FROM pg_constraint c
-      WHERE c.conrelid = 'public.integracao_s2s_solicitacoes_historico'::regclass
-        AND c.contype = 'f'
-        AND c.confrelid = 'public.integracao_s2s_solicitacoes'::regclass
-    LOOP
-      IF v_fk.confdeltype <> 'r' THEN
-        EXECUTE format(
-          'ALTER TABLE public.integracao_s2s_solicitacoes_historico DROP CONSTRAINT IF EXISTS %I',
-          v_fk.conname
-        );
-      ELSE
-        v_has_restrict := true;
-      END IF;
-    END LOOP;
-
-    IF NOT v_has_restrict THEN
-      ALTER TABLE public.integracao_s2s_solicitacoes_historico
-        ADD CONSTRAINT fk_s2s_solic_hist_solicitacao
-        FOREIGN KEY (solicitacao_id)
-        REFERENCES public.integracao_s2s_solicitacoes(id)
-        ON DELETE RESTRICT;
-    END IF;
-  END IF;
-END
-$$;
 
 CREATE INDEX IF NOT EXISTS idx_s2s_solic_hist_solic_data
   ON public.integracao_s2s_solicitacoes_historico (solicitacao_id, created_at ASC);
@@ -594,6 +698,12 @@ GRANT EXECUTE ON FUNCTION public._resolver_ator_auditoria() TO authenticated, se
 -- ----------------------------------------------------------------------------
 -- 4. VERIFICAÇÃO SERVER-SIDE DE VÍNCULOS BLOQUEANTES (SOMENTE RELAÇÕES OFICIAIS)
 -- ----------------------------------------------------------------------------
+-- Política fail-closed de status/conciliação:
+--   * Em tabelas externas sem DDL versionado (`solicitacoes_vistoria`, `documentos_catalogo`,
+--     `documento_vinculos`), excluímos APENAS estados terminais explícitos de rejeição/cancelamento/
+--     inatividade (`inativo`, `inativa`, `cancelado`, `cancelada`, `rejeitado`, `rejeitada`).
+--   * Valores NULL, vazios ou desconhecidos permanecem bloqueantes (fail-closed) para impedir que um
+--     estado não catalogado ou pendente de conciliação permita inativação indevida do cadastro mestre.
 CREATE OR REPLACE FUNCTION public.s2s_verificar_vinculos_bloqueantes(
   p_entidade_tipo text,
   p_registro_id text,
@@ -616,13 +726,29 @@ DECLARE
   v_emp_barragem_id text;
   v_has_status boolean := false;
   v_has_situacao boolean := false;
+  v_dv_id_expr text := '''sem_id''';
 BEGIN
   IF v_id = '' THEN
     RETURN jsonb_build_object('has_blocking_links', false, 'total_links', 0, 'links', '[]'::jsonb);
   END IF;
 
+  -- Resolve expressão de identificador para public.documento_vinculos em runtime (documento_id vs id)
+  IF to_regclass('public.documento_vinculos') IS NOT NULL THEN
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'documento_vinculos' AND column_name = 'documento_id'
+    ) THEN
+      v_dv_id_expr := 'COALESCE(dv.documento_id::text, ''sem_id'')';
+    ELSIF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'documento_vinculos' AND column_name = 'id'
+    ) THEN
+      v_dv_id_expr := 'COALESCE(dv.id::text, ''sem_id'')';
+    END IF;
+  END IF;
+
   IF v_tipo = 'empreendedor' THEN
-    -- 1. Barragens vinculadas por FK empreendedor_id
+    -- 1. Barragens vinculadas por FK empreendedor_id (fail-closed: NULL/desconhecidos bloqueiam)
     IF to_regclass('public.barragens') IS NOT NULL THEN
       SELECT count(*)::int, COALESCE(jsonb_agg(b.id::text ORDER BY b.id::text), '[]'::jsonb)
       INTO v_cnt, v_ids
@@ -672,7 +798,7 @@ BEGIN
       END IF;
     END IF;
 
-    -- 4. Solicitações de vistoria vinculadas (exclui 'cancelada' / 'Cancelada')
+    -- 4. Solicitações de vistoria vinculadas (exclui apenas cancelada/cancelado; fail-closed para NULL/desconhecidos)
     IF to_regclass('public.solicitacoes_vistoria') IS NOT NULL
        AND EXISTS (
          SELECT 1 FROM information_schema.columns
@@ -688,7 +814,7 @@ BEGIN
       ) INTO v_has_status;
 
       IF v_has_status THEN
-        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(sv.id::text ORDER BY sv.id::text), ''[]''::jsonb) FROM public.solicitacoes_vistoria sv WHERE sv.empreendedor_id::text = $1 AND lower(btrim(COALESCE(sv.status::text, ''''))) <> ''cancelada'''
+        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(sv.id::text ORDER BY sv.id::text), ''[]''::jsonb) FROM public.solicitacoes_vistoria sv WHERE sv.empreendedor_id::text = $1 AND lower(btrim(COALESCE(sv.status::text, ''''))) NOT IN (''cancelada'', ''cancelado'')'
         INTO v_cnt, v_ids
         USING v_id;
       ELSE
@@ -705,8 +831,96 @@ BEGIN
       END IF;
     END IF;
 
+    -- 5. Documentos vinculados em documentos_catalogo por empreendedor_id (guarda de tabela/coluna; fail-closed)
+    IF to_regclass('public.documentos_catalogo') IS NOT NULL
+       AND EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'documentos_catalogo' AND column_name = 'id'
+       )
+       AND EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'documentos_catalogo' AND column_name = 'empreendedor_id'
+       ) THEN
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'documentos_catalogo' AND column_name = 'situacao'
+      ) INTO v_has_situacao;
+
+      IF v_has_situacao THEN
+        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(d.id::text ORDER BY d.id::text), ''[]''::jsonb) FROM public.documentos_catalogo d WHERE d.empreendedor_id::text = $1 AND lower(btrim(COALESCE(d.situacao::text, ''''))) NOT IN (''cancelado'', ''cancelada'', ''rejeitado'', ''rejeitada'', ''inativo'', ''inativa'')'
+        INTO v_cnt, v_ids
+        USING v_id;
+      ELSE
+        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(d.id::text ORDER BY d.id::text), ''[]''::jsonb) FROM public.documentos_catalogo d WHERE d.empreendedor_id::text = $1'
+        INTO v_cnt, v_ids
+        USING v_id;
+      END IF;
+
+      IF v_cnt > 0 THEN
+        v_total := v_total + v_cnt;
+        v_links := v_links || jsonb_build_array(
+          jsonb_build_object('tipo', 'documentos', 'tabela', 'documentos_catalogo', 'quantidade', v_cnt, 'ids', v_ids)
+        );
+      END IF;
+    END IF;
+
+    -- 6. Vínculos oficiais de documentos em documento_vinculos por empreendedor_id (guarda de tabela/coluna; fail-closed)
+    IF to_regclass('public.documento_vinculos') IS NOT NULL
+       AND EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'documento_vinculos' AND column_name = 'empreendedor_id'
+       ) THEN
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'documento_vinculos' AND column_name = 'conciliacao_status'
+      ) INTO v_has_status;
+
+      IF v_has_status THEN
+        EXECUTE format(
+          'SELECT count(*)::int, COALESCE(jsonb_agg(%s ORDER BY %s), ''[]''::jsonb) FROM public.documento_vinculos dv WHERE dv.empreendedor_id::text = $1 AND lower(btrim(COALESCE(dv.conciliacao_status::text, ''''))) NOT IN (''rejeitado'', ''rejeitada'', ''cancelado'', ''cancelada'', ''inativo'', ''inativa'')',
+          v_dv_id_expr,
+          v_dv_id_expr
+        )
+        INTO v_cnt, v_ids
+        USING v_id;
+      ELSE
+        EXECUTE format(
+          'SELECT count(*)::int, COALESCE(jsonb_agg(%s ORDER BY %s), ''[]''::jsonb) FROM public.documento_vinculos dv WHERE dv.empreendedor_id::text = $1',
+          v_dv_id_expr,
+          v_dv_id_expr
+        )
+        INTO v_cnt, v_ids
+        USING v_id;
+      END IF;
+
+      IF v_cnt > 0 THEN
+        v_total := v_total + v_cnt;
+        v_links := v_links || jsonb_build_array(
+          jsonb_build_object('tipo', 'documento_vinculos', 'tabela', 'documento_vinculos', 'quantidade', v_cnt, 'ids', v_ids)
+        );
+      END IF;
+    END IF;
+
   ELSIF v_tipo = 'empreendimento' THEN
-    -- Descobre barragemId persistido no item JSONB do empreendimento
+    -- 1. Vínculo oficial por FK real public.barragens.empreendimento_id -> public.empreendimentos(id) ON DELETE RESTRICT
+    IF to_regclass('public.barragens') IS NOT NULL
+       AND EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'barragens' AND column_name = 'empreendimento_id'
+       ) THEN
+      EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(b.id::text ORDER BY b.id::text), ''[]''::jsonb) FROM public.barragens b WHERE b.empreendimento_id::text = $1'
+      INTO v_cnt, v_ids
+      USING v_id;
+
+      IF v_cnt > 0 THEN
+        v_total := v_total + v_cnt;
+        v_links := v_links || jsonb_build_array(
+          jsonb_build_object('tipo', 'barragens_fk_empreendimento', 'tabela', 'barragens', 'quantidade', v_cnt, 'ids', v_ids)
+        );
+      END IF;
+    END IF;
+
+    -- 2. Descobre barragemId persistido no item JSONB do empreendimento (se entidade_pai_id informado)
     IF v_pai_id IS NOT NULL AND to_regclass('public.empreendedores') IS NOT NULL THEN
       SELECT NULLIF(btrim(COALESCE(elem ->> 'barragemId', elem ->> 'barragem_id', '')), '')
       INTO v_emp_barragem_id
@@ -719,8 +933,7 @@ BEGIN
       LIMIT 1;
     END IF;
 
-    -- Barragens vinculadas por relação persistida oficial (id da barragem no item ou referência exata no campo empreendimento sob o mesmo empreendedor)
-    IF to_regclass('public.barragens') IS NOT NULL THEN
+    IF to_regclass('public.barragens') IS NOT NULL AND (v_emp_barragem_id IS NOT NULL OR v_pai_id IS NOT NULL) THEN
       SELECT count(*)::int, COALESCE(jsonb_agg(b.id::text ORDER BY b.id::text), '[]'::jsonb)
       INTO v_cnt, v_ids
       FROM public.barragens b
@@ -734,6 +947,39 @@ BEGIN
         v_total := v_total + v_cnt;
         v_links := v_links || jsonb_build_array(
           jsonb_build_object('tipo', 'barragens', 'tabela', 'barragens', 'quantidade', v_cnt, 'ids', v_ids)
+        );
+      END IF;
+    END IF;
+
+    -- 3. Documentos vinculados em documentos_catalogo por empreendimento_id (quando tabela e coluna existirem)
+    IF to_regclass('public.documentos_catalogo') IS NOT NULL
+       AND EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'documentos_catalogo' AND column_name = 'id'
+       )
+       AND EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'documentos_catalogo' AND column_name = 'empreendimento_id'
+       ) THEN
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'documentos_catalogo' AND column_name = 'situacao'
+      ) INTO v_has_situacao;
+
+      IF v_has_situacao THEN
+        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(d.id::text ORDER BY d.id::text), ''[]''::jsonb) FROM public.documentos_catalogo d WHERE d.empreendimento_id::text = $1 AND lower(btrim(COALESCE(d.situacao::text, ''''))) NOT IN (''cancelado'', ''cancelada'', ''rejeitado'', ''rejeitada'', ''inativo'', ''inativa'')'
+        INTO v_cnt, v_ids
+        USING v_id;
+      ELSE
+        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(d.id::text ORDER BY d.id::text), ''[]''::jsonb) FROM public.documentos_catalogo d WHERE d.empreendimento_id::text = $1'
+        INTO v_cnt, v_ids
+        USING v_id;
+      END IF;
+
+      IF v_cnt > 0 THEN
+        v_total := v_total + v_cnt;
+        v_links := v_links || jsonb_build_array(
+          jsonb_build_object('tipo', 'documentos', 'tabela', 'documentos_catalogo', 'quantidade', v_cnt, 'ids', v_ids)
         );
       END IF;
     END IF;
@@ -788,7 +1034,7 @@ BEGIN
       END IF;
     END IF;
 
-    -- 4. Solicitações de vistoria (exclui 'cancelada' / 'Cancelada')
+    -- 4. Solicitações de vistoria (exclui apenas cancelada/cancelado; fail-closed para NULL/desconhecidos)
     IF to_regclass('public.solicitacoes_vistoria') IS NOT NULL
        AND EXISTS (
          SELECT 1 FROM information_schema.columns
@@ -804,7 +1050,7 @@ BEGIN
       ) INTO v_has_status;
 
       IF v_has_status THEN
-        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(sv.id::text ORDER BY sv.id::text), ''[]''::jsonb) FROM public.solicitacoes_vistoria sv WHERE sv.barragem_id::text = $1 AND lower(btrim(COALESCE(sv.status::text, ''''))) <> ''cancelada'''
+        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(sv.id::text ORDER BY sv.id::text), ''[]''::jsonb) FROM public.solicitacoes_vistoria sv WHERE sv.barragem_id::text = $1 AND lower(btrim(COALESCE(sv.status::text, ''''))) NOT IN (''cancelada'', ''cancelado'')'
         INTO v_cnt, v_ids
         USING v_id;
       ELSE
@@ -821,7 +1067,7 @@ BEGIN
       END IF;
     END IF;
 
-    -- 5. Documentos vinculados em documentos_catalogo (quando tabela e coluna existirem)
+    -- 5. Documentos vinculados em documentos_catalogo por barragem_id (guarda de tabela/coluna; fail-closed)
     IF to_regclass('public.documentos_catalogo') IS NOT NULL
        AND EXISTS (
          SELECT 1 FROM information_schema.columns
@@ -837,7 +1083,7 @@ BEGIN
       ) INTO v_has_situacao;
 
       IF v_has_situacao THEN
-        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(d.id::text ORDER BY d.id::text), ''[]''::jsonb) FROM public.documentos_catalogo d WHERE d.barragem_id::text = $1 AND lower(btrim(COALESCE(d.situacao::text, ''''))) <> ''cancelado'''
+        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(d.id::text ORDER BY d.id::text), ''[]''::jsonb) FROM public.documentos_catalogo d WHERE d.barragem_id::text = $1 AND lower(btrim(COALESCE(d.situacao::text, ''''))) NOT IN (''cancelado'', ''cancelada'', ''rejeitado'', ''rejeitada'', ''inativo'', ''inativa'')'
         INTO v_cnt, v_ids
         USING v_id;
       ELSE
@@ -854,12 +1100,8 @@ BEGIN
       END IF;
     END IF;
 
-    -- 6. Vínculos oficiais de documentos em documento_vinculos (quando tabela e colunas existirem)
+    -- 6. Vínculos oficiais de documentos em documento_vinculos por barragem_id (guarda de tabela/coluna; fail-closed)
     IF to_regclass('public.documento_vinculos') IS NOT NULL
-       AND EXISTS (
-         SELECT 1 FROM information_schema.columns
-         WHERE table_schema = 'public' AND table_name = 'documento_vinculos' AND column_name = 'documento_id'
-       )
        AND EXISTS (
          SELECT 1 FROM information_schema.columns
          WHERE table_schema = 'public' AND table_name = 'documento_vinculos' AND column_name = 'barragem_id'
@@ -870,11 +1112,19 @@ BEGIN
       ) INTO v_has_status;
 
       IF v_has_status THEN
-        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(dv.documento_id::text ORDER BY dv.documento_id::text), ''[]''::jsonb) FROM public.documento_vinculos dv WHERE dv.barragem_id::text = $1 AND lower(btrim(COALESCE(dv.conciliacao_status::text, ''''))) <> ''rejeitado'''
+        EXECUTE format(
+          'SELECT count(*)::int, COALESCE(jsonb_agg(%s ORDER BY %s), ''[]''::jsonb) FROM public.documento_vinculos dv WHERE dv.barragem_id::text = $1 AND lower(btrim(COALESCE(dv.conciliacao_status::text, ''''))) NOT IN (''rejeitado'', ''rejeitada'', ''cancelado'', ''cancelada'', ''inativo'', ''inativa'')',
+          v_dv_id_expr,
+          v_dv_id_expr
+        )
         INTO v_cnt, v_ids
         USING v_id;
       ELSE
-        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(dv.documento_id::text ORDER BY dv.documento_id::text), ''[]''::jsonb) FROM public.documento_vinculos dv WHERE dv.barragem_id::text = $1'
+        EXECUTE format(
+          'SELECT count(*)::int, COALESCE(jsonb_agg(%s ORDER BY %s), ''[]''::jsonb) FROM public.documento_vinculos dv WHERE dv.barragem_id::text = $1',
+          v_dv_id_expr,
+          v_dv_id_expr
+        )
         INTO v_cnt, v_ids
         USING v_id;
       END IF;
@@ -888,7 +1138,7 @@ BEGIN
     END IF;
 
   ELSIF v_tipo = 'rt' THEN
-    -- Vínculos formais de RT com barragens/ARTs
+    -- 1. Vínculos formais de RT com barragens/ARTs
     IF to_regclass('public.responsaveis_tecnicos_barragens') IS NOT NULL THEN
       SELECT count(*)::int, COALESCE(jsonb_agg(r.id::text ORDER BY r.id::text), '[]'::jsonb)
       INTO v_cnt, v_ids
@@ -903,6 +1153,76 @@ BEGIN
         );
       END IF;
     END IF;
+
+    -- 2. Documentos vinculados em documentos_catalogo por responsavel_tecnico_id (guarda de tabela/coluna; fail-closed)
+    IF to_regclass('public.documentos_catalogo') IS NOT NULL
+       AND EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'documentos_catalogo' AND column_name = 'id'
+       )
+       AND EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'documentos_catalogo' AND column_name = 'responsavel_tecnico_id'
+       ) THEN
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'documentos_catalogo' AND column_name = 'situacao'
+      ) INTO v_has_situacao;
+
+      IF v_has_situacao THEN
+        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(d.id::text ORDER BY d.id::text), ''[]''::jsonb) FROM public.documentos_catalogo d WHERE d.responsavel_tecnico_id::text = $1 AND lower(btrim(COALESCE(d.situacao::text, ''''))) NOT IN (''cancelado'', ''cancelada'', ''rejeitado'', ''rejeitada'', ''inativo'', ''inativa'')'
+        INTO v_cnt, v_ids
+        USING v_id;
+      ELSE
+        EXECUTE 'SELECT count(*)::int, COALESCE(jsonb_agg(d.id::text ORDER BY d.id::text), ''[]''::jsonb) FROM public.documentos_catalogo d WHERE d.responsavel_tecnico_id::text = $1'
+        INTO v_cnt, v_ids
+        USING v_id;
+      END IF;
+
+      IF v_cnt > 0 THEN
+        v_total := v_total + v_cnt;
+        v_links := v_links || jsonb_build_array(
+          jsonb_build_object('tipo', 'documentos', 'tabela', 'documentos_catalogo', 'quantidade', v_cnt, 'ids', v_ids)
+        );
+      END IF;
+    END IF;
+
+    -- 3. Vínculos oficiais de documentos em documento_vinculos por rt_id (guarda de tabela/coluna; fail-closed)
+    IF to_regclass('public.documento_vinculos') IS NOT NULL
+       AND EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'documento_vinculos' AND column_name = 'rt_id'
+       ) THEN
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'documento_vinculos' AND column_name = 'conciliacao_status'
+      ) INTO v_has_status;
+
+      IF v_has_status THEN
+        EXECUTE format(
+          'SELECT count(*)::int, COALESCE(jsonb_agg(%s ORDER BY %s), ''[]''::jsonb) FROM public.documento_vinculos dv WHERE dv.rt_id::text = $1 AND lower(btrim(COALESCE(dv.conciliacao_status::text, ''''))) NOT IN (''rejeitado'', ''rejeitada'', ''cancelado'', ''cancelada'', ''inativo'', ''inativa'')',
+          v_dv_id_expr,
+          v_dv_id_expr
+        )
+        INTO v_cnt, v_ids
+        USING v_id;
+      ELSE
+        EXECUTE format(
+          'SELECT count(*)::int, COALESCE(jsonb_agg(%s ORDER BY %s), ''[]''::jsonb) FROM public.documento_vinculos dv WHERE dv.rt_id::text = $1',
+          v_dv_id_expr,
+          v_dv_id_expr
+        )
+        INTO v_cnt, v_ids
+        USING v_id;
+      END IF;
+
+      IF v_cnt > 0 THEN
+        v_total := v_total + v_cnt;
+        v_links := v_links || jsonb_build_array(
+          jsonb_build_object('tipo', 'documento_vinculos', 'tabela', 'documento_vinculos', 'quantidade', v_cnt, 'ids', v_ids)
+        );
+      END IF;
+    END IF;
   END IF;
 
   RETURN jsonb_build_object(
@@ -911,6 +1231,195 @@ BEGIN
     'links', v_links
   );
 END;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- 4B. PROTEÇÃO TRANSACIONAL CONTRA CORRIDA ENTRE INATIVAÇÃO LÓGICA E NOVOS VÍNCULOS
+-- ----------------------------------------------------------------------------
+-- Por que NÃO usar `FOR SHARE` apenas em linhas filhas já existentes:
+--   * Em PostgreSQL (READ COMMITTED), `SELECT ... FROM child WHERE parent_id = $1 FOR SHARE`
+--     trava somente linhas que JÁ existem na tabela filha, não impedindo novos `INSERT`s nem
+--     `UPDATE`s de outras linhas que passem a apontar para `parent_id`, além de criar risco de
+--     deadlock se um escritor travar a filha antes do pai.
+-- Como esta proteção funciona de forma compatível com TODOS os escritores existentes
+-- (`notificaDataService`, `aceitar_campo_sema`, `executar_conciliacao_assistida`, `s2s_executar_cadastro_novo`,
+-- `criar_solicitacao_vistoria` e escritores locais em `documentos_catalogo`/`documento_vinculos`):
+--   1. `admin_decidir_solicitacao_s2s` adquire `FOR UPDATE` exclusivamente na linha alvo do cadastro mestre;
+--   2. Os gatilhos `BEFORE INSERT OR UPDATE` abaixo (nas tabelas filhas presentes no mesmo PostgreSQL)
+--      adquirem `FOR SHARE` sobre o(s) registro(s) mestre(s) referenciado(s) em ordem canônica
+--      (`barragens` -> `empreendedores` -> `rts`) e rejeitam vínculos ativos cujo pai esteja inativo
+--      (`REFERENCED_ENTITY_INACTIVE`, SQLSTATE 23514).
+--   3. Limitação documentada: tabelas externas inexistentes no momento desta migration ou gravadas
+--      em banco fisicamente separado não recebem o trigger automaticamente; se criadas depois no
+--      mesmo banco, é necessário anexar `trg_s2s_proteger_vinculos_contra_inativacao` após o DDL.
+CREATE OR REPLACE FUNCTION public.trg_s2s_proteger_vinculos_contra_inativacao()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_new jsonb := to_jsonb(NEW);
+  v_old jsonb := CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(OLD) ELSE '{}'::jsonb END;
+  v_barragem_id text := NULL;
+  v_empreendedor_id text := NULL;
+  v_rt_id text := NULL;
+  v_new_state text;
+  v_old_state text;
+  v_parent_situacao text;
+  v_is_reactivation boolean := false;
+BEGIN
+  IF TG_TABLE_NAME = 'barragens' THEN
+    v_new_state := lower(btrim(COALESCE(v_new ->> 'situacao', 'Ativa')));
+    IF v_new_state IN ('inativo', 'inativa') THEN
+      RETURN NEW;
+    END IF;
+    v_old_state := lower(btrim(COALESCE(v_old ->> 'situacao', 'Ativa')));
+    v_is_reactivation := (TG_OP = 'UPDATE' AND v_old_state IN ('inativo', 'inativa'));
+    IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'empreendedor_id') IS DISTINCT FROM (v_old ->> 'empreendedor_id') THEN
+      v_empreendedor_id := NULLIF(btrim(COALESCE(v_new ->> 'empreendedor_id', '')), '');
+    END IF;
+
+  ELSIF TG_TABLE_NAME = 'empreendedor_barragem_titularidade' THEN
+    IF COALESCE((v_new ->> 'vigente')::boolean, false) IS NOT TRUE THEN
+      RETURN NEW;
+    END IF;
+    v_is_reactivation := (TG_OP = 'UPDATE' AND COALESCE((v_old ->> 'vigente')::boolean, false) IS NOT TRUE);
+    IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'barragem_id') IS DISTINCT FROM (v_old ->> 'barragem_id') THEN
+      v_barragem_id := NULLIF(btrim(COALESCE(v_new ->> 'barragem_id', '')), '');
+    END IF;
+    IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'empreendedor_id') IS DISTINCT FROM (v_old ->> 'empreendedor_id') THEN
+      v_empreendedor_id := NULLIF(btrim(COALESCE(v_new ->> 'empreendedor_id', '')), '');
+    END IF;
+
+  ELSIF TG_TABLE_NAME = 'responsaveis_tecnicos_barragens' THEN
+    v_new_state := lower(btrim(COALESCE(v_new ->> 'situacao', 'Ativo')));
+    IF v_new_state IN ('inativo', 'inativa') THEN
+      RETURN NEW;
+    END IF;
+    v_old_state := lower(btrim(COALESCE(v_old ->> 'situacao', 'Ativo')));
+    v_is_reactivation := (TG_OP = 'UPDATE' AND v_old_state IN ('inativo', 'inativa'));
+    IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'barragem_id') IS DISTINCT FROM (v_old ->> 'barragem_id') THEN
+      v_barragem_id := NULLIF(btrim(COALESCE(v_new ->> 'barragem_id', '')), '');
+    END IF;
+    IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'rt_id') IS DISTINCT FROM (v_old ->> 'rt_id') THEN
+      v_rt_id := NULLIF(btrim(COALESCE(v_new ->> 'rt_id', '')), '');
+    END IF;
+
+  ELSIF TG_TABLE_NAME = 'solicitacoes_vistoria' THEN
+    v_new_state := lower(btrim(COALESCE(v_new ->> 'status', '')));
+    IF v_new_state IN ('cancelada', 'cancelado') THEN
+      RETURN NEW;
+    END IF;
+    v_old_state := lower(btrim(COALESCE(v_old ->> 'status', '')));
+    v_is_reactivation := (TG_OP = 'UPDATE' AND v_old_state IN ('cancelada', 'cancelado'));
+    IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'barragem_id') IS DISTINCT FROM (v_old ->> 'barragem_id') THEN
+      v_barragem_id := NULLIF(btrim(COALESCE(v_new ->> 'barragem_id', '')), '');
+    END IF;
+    IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'empreendedor_id') IS DISTINCT FROM (v_old ->> 'empreendedor_id') THEN
+      v_empreendedor_id := NULLIF(btrim(COALESCE(v_new ->> 'empreendedor_id', '')), '');
+    END IF;
+
+  ELSIF TG_TABLE_NAME = 'documentos_catalogo' THEN
+    v_new_state := lower(btrim(COALESCE(v_new ->> 'situacao', '')));
+    IF v_new_state IN ('cancelado', 'cancelada', 'rejeitado', 'rejeitada', 'inativo', 'inativa') THEN
+      RETURN NEW;
+    END IF;
+    v_old_state := lower(btrim(COALESCE(v_old ->> 'situacao', '')));
+    v_is_reactivation := (TG_OP = 'UPDATE' AND v_old_state IN ('cancelado', 'cancelada', 'rejeitado', 'rejeitada', 'inativo', 'inativa'));
+    IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'barragem_id') IS DISTINCT FROM (v_old ->> 'barragem_id') THEN
+      v_barragem_id := NULLIF(btrim(COALESCE(v_new ->> 'barragem_id', '')), '');
+    END IF;
+    IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'empreendedor_id') IS DISTINCT FROM (v_old ->> 'empreendedor_id') THEN
+      v_empreendedor_id := NULLIF(btrim(COALESCE(v_new ->> 'empreendedor_id', '')), '');
+    END IF;
+    IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'responsavel_tecnico_id') IS DISTINCT FROM (v_old ->> 'responsavel_tecnico_id') THEN
+      v_rt_id := NULLIF(btrim(COALESCE(v_new ->> 'responsavel_tecnico_id', '')), '');
+    END IF;
+
+  ELSIF TG_TABLE_NAME = 'documento_vinculos' THEN
+    v_new_state := lower(btrim(COALESCE(v_new ->> 'conciliacao_status', '')));
+    IF v_new_state IN ('rejeitado', 'rejeitada', 'cancelado', 'cancelada', 'inativo', 'inativa') THEN
+      RETURN NEW;
+    END IF;
+    v_old_state := lower(btrim(COALESCE(v_old ->> 'conciliacao_status', '')));
+    v_is_reactivation := (TG_OP = 'UPDATE' AND v_old_state IN ('rejeitado', 'rejeitada', 'cancelado', 'cancelada', 'inativo', 'inativa'));
+    IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'barragem_id') IS DISTINCT FROM (v_old ->> 'barragem_id') THEN
+      v_barragem_id := NULLIF(btrim(COALESCE(v_new ->> 'barragem_id', '')), '');
+    END IF;
+    IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'empreendedor_id') IS DISTINCT FROM (v_old ->> 'empreendedor_id') THEN
+      v_empreendedor_id := NULLIF(btrim(COALESCE(v_new ->> 'empreendedor_id', '')), '');
+    END IF;
+    IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'rt_id') IS DISTINCT FROM (v_old ->> 'rt_id') THEN
+      v_rt_id := NULLIF(btrim(COALESCE(v_new ->> 'rt_id', '')), '');
+    END IF;
+  END IF;
+
+  -- Ordem canônica de travamento FOR SHARE: barragens -> empreendedores -> rts
+  IF v_barragem_id IS NOT NULL AND to_regclass('public.barragens') IS NOT NULL THEN
+    SELECT b.situacao::text INTO v_parent_situacao
+    FROM public.barragens b
+    WHERE b.id::text = v_barragem_id
+    FOR SHARE;
+
+    IF FOUND AND lower(btrim(COALESCE(v_parent_situacao, 'Ativa'))) IN ('inativo', 'inativa') THEN
+      RAISE EXCEPTION 'REFERENCED_ENTITY_INACTIVE: Não é possível criar/alterar vínculo para barragem (%) porque está inativa.', v_barragem_id
+        USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  IF v_empreendedor_id IS NOT NULL AND to_regclass('public.empreendedores') IS NOT NULL THEN
+    SELECT e.situacao::text INTO v_parent_situacao
+    FROM public.empreendedores e
+    WHERE e.id::text = v_empreendedor_id
+    FOR SHARE;
+
+    IF FOUND AND lower(btrim(COALESCE(v_parent_situacao, 'Ativo'))) IN ('inativo', 'inativa') THEN
+      RAISE EXCEPTION 'REFERENCED_ENTITY_INACTIVE: Não é possível criar/alterar vínculo para empreendedor (%) porque está inativo.', v_empreendedor_id
+        USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  IF v_rt_id IS NOT NULL AND to_regclass('public.rts') IS NOT NULL THEN
+    SELECT r.situacao::text INTO v_parent_situacao
+    FROM public.rts r
+    WHERE r.id::text = v_rt_id
+    FOR SHARE;
+
+    IF FOUND AND lower(btrim(COALESCE(v_parent_situacao, 'Ativo'))) IN ('inativo', 'inativa') THEN
+      RAISE EXCEPTION 'REFERENCED_ENTITY_INACTIVE: Não é possível criar/alterar vínculo para rt (%) porque está inativo.', v_rt_id
+        USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.trg_s2s_proteger_vinculos_contra_inativacao() FROM PUBLIC, anon, authenticated;
+
+DO $$
+DECLARE
+  v_tbl text;
+BEGIN
+  FOREACH v_tbl IN ARRAY ARRAY[
+    'barragens',
+    'empreendedor_barragem_titularidade',
+    'responsaveis_tecnicos_barragens',
+    'solicitacoes_vistoria',
+    'documentos_catalogo',
+    'documento_vinculos'
+  ]
+  LOOP
+    IF to_regclass(format('public.%I', v_tbl)) IS NOT NULL THEN
+      EXECUTE format('DROP TRIGGER IF EXISTS trg_s2s_guard_parent_ref ON public.%I', v_tbl);
+      EXECUTE format(
+        'CREATE TRIGGER trg_s2s_guard_parent_ref BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.trg_s2s_proteger_vinculos_contra_inativacao()',
+        v_tbl
+      );
+    END IF;
+  END LOOP;
+END
 $$;
 
 -- ----------------------------------------------------------------------------
@@ -974,6 +1483,8 @@ BEGIN
   IF v_op IN (
     'cadastrar_empreendimento',
     'propor_alteracao_empreendimento',
+    'propor_alteracao_empreendimento_vinculado',
+    'propor_exclusao_empreendimento',
     'registrar_documento',
     'desativar_cadastro',
     'cancelar_ato_aplicado',
@@ -1046,7 +1557,521 @@ END;
 $$;
 
 -- ----------------------------------------------------------------------------
--- 6. PROPOSTA DE ALTERAÇÃO (EMPREENDIMENTO VINCULADO, IDEMPOTÊNCIA ATÔMICA, JTI E HISTÓRICO)
+-- 5B. ALINHAMENTO DE s2s_executar_cadastro_novo (JTI/IDEMPOTÊNCIA + PAI ATIVO)
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.s2s_executar_cadastro_novo(
+  p_sistema_origem text,
+  p_kid text,
+  p_jti uuid,
+  p_operacao text,
+  p_idempotency_key text,
+  p_request_hash_sha256 text,
+  p_usuario_origem text,
+  p_matricula_origem text DEFAULT NULL,
+  p_dados jsonb DEFAULT '{}'::jsonb,
+  p_motivo text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_pol public.integracao_s2s_politicas%ROWTYPE;
+  v_existing_log public.integracao_s2s_operacoes_log%ROWTYPE;
+  v_sistema text := lower(btrim(COALESCE(p_sistema_origem, '')));
+  v_kid text := NULLIF(btrim(COALESCE(p_kid, '')), '');
+  v_origem_sistema text;
+  v_op text := lower(btrim(COALESCE(p_operacao, '')));
+  v_idem text := btrim(COALESCE(p_idempotency_key, ''));
+  v_hash text := lower(btrim(COALESCE(p_request_hash_sha256, '')));
+  v_user text := NULLIF(btrim(COALESCE(p_usuario_origem, '')), '');
+  v_mat text := NULLIF(btrim(COALESCE(p_matricula_origem, '')), '');
+  v_ref_ext text := NULLIF(btrim(COALESCE(p_dados ->> 'referencia_externa', '')), '');
+  v_explicit_id text := NULLIF(btrim(COALESCE(p_dados ->> 'id', '')), '');
+  v_actor_tag text;
+  v_tabela text;
+  v_entidade_tipo text;
+  v_new_id text;
+  v_origem_registro_id text;
+  v_origin_row_id uuid;
+  v_existing_origin_entidade_id text;
+  v_existing_entity boolean := false;
+  v_existing_situacao text;
+  v_doc_digits text;
+  v_snisb text;
+  v_nome text;
+  v_municipio text;
+  v_emp_id text;
+  v_emp_situacao text;
+  v_conselho text;
+  v_uf_conselho text;
+  v_reg_norm text;
+  v_duplicate boolean := false;
+  v_hist_id text;
+  v_res jsonb;
+BEGIN
+  IF v_sistema NOT IN ('notifica', 'classifica', 'fiscaliza') THEN
+    RETURN jsonb_build_object('success', false, 'http_status', 403, 'code', 'SYSTEM_FORBIDDEN', 'error', 'Sistema de origem não autorizado.');
+  END IF;
+
+  v_origem_sistema := CASE v_sistema
+    WHEN 'classifica' THEN 'Classifica'
+    WHEN 'notifica' THEN 'Notifica'
+    WHEN 'fiscaliza' THEN 'Fiscaliza'
+    ELSE NULL
+  END;
+
+  IF v_origem_sistema IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'http_status', 403, 'code', 'SYSTEM_FORBIDDEN', 'error', 'Sistema de origem sem mapeamento explícito autorizado.');
+  END IF;
+
+  IF v_op NOT IN ('cadastrar_empreendedor', 'cadastrar_barragem', 'cadastrar_rt') THEN
+    RETURN jsonb_build_object('success', false, 'http_status', 403, 'code', 'OPERATION_FORBIDDEN', 'error', 'Operação não permitida para cadastro direto S2S.');
+  END IF;
+
+  IF v_kid IS NULL OR p_jti IS NULL OR v_idem = '' OR v_hash !~ '^[0-9a-f]{64}$' THEN
+    RETURN jsonb_build_object('success', false, 'http_status', 400, 'code', 'INVALID_PAYLOAD', 'error', 'Metadados criptográficos e chave de idempotência são obrigatórios.');
+  END IF;
+
+  IF v_user IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'http_status', 400, 'code', 'ACTOR_REQUIRED', 'error', 'Autor de origem é obrigatório.');
+  END IF;
+
+  IF v_ref_ext IS NOT NULL AND (length(v_ref_ext) > 160 OR v_ref_ext ~ '[[:cntrl:]]') THEN
+    RETURN jsonb_build_object('success', false, 'http_status', 400, 'code', 'INVALID_PAYLOAD', 'error', 'Identificador de referência externa inválido.');
+  END IF;
+
+  SELECT * INTO v_pol
+  FROM public.integracao_s2s_politicas
+  WHERE sistema_origem = v_sistema
+    AND operacao = v_op
+  FOR SHARE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'http_status', 403, 'code', 'POLICY_NOT_FOUND', 'error', 'Operação bloqueada: política S2S ausente.');
+  END IF;
+
+  IF v_pol.ativo IS NOT TRUE THEN
+    RETURN jsonb_build_object('success', false, 'http_status', 403, 'code', 'POLICY_INACTIVE', 'error', 'Operação bloqueada: política S2S desativada.');
+  END IF;
+
+  IF v_pol.modo <> 'execucao_direta' THEN
+    RETURN jsonb_build_object('success', false, 'http_status', 403, 'code', 'POLICY_MODE_MISMATCH', 'error', 'Política configurada não autoriza execução direta.');
+  END IF;
+
+  -- Trava determinística (sempre s2s_jti antes de s2s_idem)
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('s2s_jti:' || v_sistema || ':' || p_jti::text, 0));
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('s2s_idem:' || v_sistema || ':' || v_idem, 0));
+
+  -- Replay de JTI na camada SQL (retorna 409 JTI_REPLAY alinhado com s2sAuth.ts)
+  IF EXISTS (
+    SELECT 1 FROM public.integracao_s2s_operacoes_log l
+    WHERE l.sistema_origem = v_sistema
+      AND l.jti = p_jti
+      AND l.status_execucao IN ('em_processamento', 'sucesso')
+  ) OR EXISTS (
+    SELECT 1 FROM public.integracao_s2s_solicitacoes s
+    WHERE s.sistema_origem = v_sistema
+      AND s.jti = p_jti
+  ) THEN
+    RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'JTI_REPLAY', 'error', 'Identificador de requisição (jti) já utilizado.');
+  END IF;
+
+  -- Idempotência transacional por (sistema_origem, idempotency_key) independente da operação
+  SELECT * INTO v_existing_log
+  FROM public.integracao_s2s_operacoes_log
+  WHERE sistema_origem = v_sistema
+    AND idempotency_key = v_idem
+    AND status_execucao IN ('em_processamento', 'sucesso')
+  ORDER BY (operacao = v_op) DESC, created_at DESC
+  LIMIT 1
+  FOR UPDATE;
+
+  IF FOUND THEN
+    IF v_existing_log.status_execucao = 'em_processamento' THEN
+      RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'IDEMPOTENCY_IN_PROGRESS', 'error', 'Operação idempotente ainda em processamento.');
+    END IF;
+    IF v_existing_log.operacao <> v_op OR v_existing_log.request_hash_sha256 <> v_hash THEN
+      RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'IDEMPOTENCY_CONFLICT', 'error', 'Chave de idempotência já utilizada com operação ou payload divergente.');
+    END IF;
+    RETURN v_existing_log.resultado_resumo || jsonb_build_object('idempotent_replay', true);
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.integracao_s2s_solicitacoes s
+    WHERE s.sistema_origem = v_sistema
+      AND s.idempotency_key = v_idem
+  ) THEN
+    RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'IDEMPOTENCY_CONFLICT', 'error', 'Chave de idempotência já associada a outra solicitação S2S.');
+  END IF;
+
+  v_actor_tag := format('s2s:%s:%s', v_sistema, v_user);
+
+  IF v_op = 'cadastrar_empreendedor' THEN
+    v_tabela := 'empreendedores';
+    v_entidade_tipo := 'empreendedor';
+    v_nome := NULLIF(btrim(COALESCE(p_dados ->> 'nome', '')), '');
+    v_doc_digits := public.norm_digits_only(p_dados ->> 'cpf_cnpj');
+    v_new_id := COALESCE(v_explicit_id, 'emp_' || replace(gen_random_uuid()::text, '-', ''));
+
+    IF v_nome IS NULL OR v_doc_digits IS NULL OR length(v_doc_digits) NOT IN (11, 14) THEN
+      RETURN jsonb_build_object('success', false, 'http_status', 400, 'code', 'INVALID_PAYLOAD', 'error', 'Nome e CPF/CNPJ completo válido são obrigatórios para cadastrar empreendedor.');
+    END IF;
+
+  ELSIF v_op = 'cadastrar_barragem' THEN
+    v_tabela := 'barragens';
+    v_entidade_tipo := 'barragem';
+    v_nome := NULLIF(btrim(COALESCE(p_dados ->> 'nome', '')), '');
+    v_snisb := NULLIF(btrim(COALESCE(p_dados ->> 'snisb', '')), '');
+    v_municipio := NULLIF(btrim(COALESCE(p_dados ->> 'municipio', '')), '');
+    v_emp_id := NULLIF(btrim(COALESCE(p_dados ->> 'empreendedor_id', '')), '');
+    v_new_id := COALESCE(v_explicit_id, 'bar_' || replace(gen_random_uuid()::text, '-', ''));
+
+    IF v_nome IS NULL THEN
+      RETURN jsonb_build_object('success', false, 'http_status', 400, 'code', 'INVALID_PAYLOAD', 'error', 'Nome da barragem é obrigatório.');
+    END IF;
+
+  ELSIF v_op = 'cadastrar_rt' THEN
+    v_tabela := 'rts';
+    v_entidade_tipo := 'rt';
+    v_nome := NULLIF(btrim(COALESCE(p_dados ->> 'nome', '')), '');
+    v_doc_digits := public.norm_digits_only(p_dados ->> 'cpf');
+    v_conselho := COALESCE(NULLIF(upper(btrim(COALESCE(p_dados ->> 'conselho', ''))), ''), 'CREA-MT');
+    v_uf_conselho := COALESCE(NULLIF(upper(btrim(COALESCE(p_dados ->> 'uf_conselho', ''))), ''), 'MT');
+    v_reg_norm := NULLIF(upper(regexp_replace(COALESCE(p_dados ->> 'registro', ''), '[^A-Za-z0-9]', '', 'g')), '');
+    v_new_id := COALESCE(v_explicit_id, 'rt_' || replace(gen_random_uuid()::text, '-', ''));
+
+    IF v_nome IS NULL OR ((v_doc_digits IS NULL OR length(v_doc_digits) <> 11) AND v_reg_norm IS NULL) THEN
+      RETURN jsonb_build_object('success', false, 'http_status', 400, 'code', 'INVALID_PAYLOAD', 'error', 'Nome e CPF válido ou registro profissional são obrigatórios para cadastrar RT.');
+    END IF;
+  END IF;
+
+  v_origem_registro_id := COALESCE(v_ref_ext, v_new_id);
+
+  SELECT eo.entidade_id
+  INTO v_existing_origin_entidade_id
+  FROM public.entidade_origens eo
+  WHERE eo.entidade_tipo = v_entidade_tipo
+    AND eo.origem_sistema = v_origem_sistema
+    AND eo.origem_registro_id = v_origem_registro_id
+  LIMIT 1
+  FOR SHARE;
+
+  IF FOUND THEN
+    IF v_explicit_id IS NULL THEN
+      RETURN jsonb_build_object(
+        'success', false,
+        'http_status', 409,
+        'code', 'ORIGIN_REFERENCE_CONFLICT',
+        'error', 'Referência externa já vinculada na origem; identificador explícito da entidade é obrigatório para confirmar correspondência.'
+      );
+    END IF;
+
+    IF v_existing_origin_entidade_id IS DISTINCT FROM v_explicit_id THEN
+      RETURN jsonb_build_object(
+        'success', false,
+        'http_status', 409,
+        'code', 'ORIGIN_REFERENCE_CONFLICT',
+        'error', 'Referência externa já está vinculada a outra entidade do mesmo tipo e sistema de origem.'
+      );
+    END IF;
+
+    v_existing_entity := false;
+    EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I t WHERE t.id = $1)', v_tabela)
+    INTO v_existing_entity
+    USING v_explicit_id;
+
+    IF v_existing_entity IS NOT TRUE THEN
+      RETURN jsonb_build_object(
+        'success', false,
+        'http_status', 409,
+        'code', 'ORIGIN_REFERENCE_CONFLICT',
+        'error', 'Vínculo de origem existente aponta para identificador inexistente no cadastro mestre.'
+      );
+    END IF;
+
+    EXECUTE format('SELECT t.situacao FROM public.%I t WHERE t.id = $1 LIMIT 1', v_tabela)
+    INTO v_existing_situacao
+    USING v_explicit_id;
+
+    v_res := jsonb_build_object(
+      'success', true,
+      'http_status', 200,
+      'operacao', v_op,
+      'modo', 'execucao_direta',
+      'entidade_tipo', v_entidade_tipo,
+      'tabela_nome', v_tabela,
+      'registro_id', v_explicit_id,
+      'situacao', COALESCE(v_existing_situacao, 'Ativo'),
+      'sistema_origem', v_sistema,
+      'usuario_origem', v_user,
+      'matricula_origem', v_mat,
+      'historico_id', NULL,
+      'idempotency_key', v_idem,
+      'sem_mutacao', true,
+      'origem_ja_vinculada', true
+    );
+
+    INSERT INTO public.integracao_s2s_operacoes_log (
+      sistema_origem, kid, jti, operacao, politica_id, modo_aplicado,
+      idempotency_key, request_hash_sha256, usuario_origem, matricula_origem,
+      entidade_tipo, registro_id, status_execucao, http_status, resultado_resumo
+    ) VALUES (
+      v_sistema, v_kid, p_jti, v_op, v_pol.id, 'execucao_direta',
+      v_idem, v_hash, v_user, v_mat,
+      v_entidade_tipo, v_explicit_id, 'sucesso', 200, v_res
+    );
+
+    RETURN v_res;
+  END IF;
+
+  IF v_op = 'cadastrar_empreendedor' THEN
+    SELECT EXISTS (
+      SELECT 1 FROM public.empreendedores e
+      WHERE e.id = v_new_id
+         OR public.norm_digits_only(e.cpf_cnpj) = v_doc_digits
+    ) INTO v_duplicate;
+
+    IF v_duplicate THEN
+      RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'DUPLICATE_RECORD', 'error', 'Empreendedor já existe no cadastro mestre; sobrescrita bloqueada.');
+    END IF;
+
+  ELSIF v_op = 'cadastrar_barragem' THEN
+    IF v_emp_id IS NOT NULL THEN
+      SELECT lower(btrim(COALESCE(e.situacao::text, 'Ativo')))
+      INTO v_emp_situacao
+      FROM public.empreendedores e
+      WHERE e.id = v_emp_id
+      FOR SHARE;
+
+      IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'EMPREENDEDOR_NOT_FOUND', 'error', 'Empreendedor referenciado não encontrado no cadastro mestre.');
+      END IF;
+
+      IF v_emp_situacao IN ('inativo', 'inativa') THEN
+        RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'TARGET_INACTIVE', 'error', 'Empreendedor referenciado encontra-se inativo no cadastro mestre.');
+      END IF;
+    END IF;
+
+    SELECT EXISTS (
+      SELECT 1 FROM public.barragens b
+      WHERE b.id = v_new_id
+         OR (v_snisb IS NOT NULL AND upper(btrim(COALESCE(b.snisb, ''))) = upper(v_snisb))
+         OR (
+           lower(btrim(b.nome)) = lower(v_nome)
+           AND COALESCE(b.empreendedor_id, '') = COALESCE(v_emp_id, '')
+           AND lower(btrim(COALESCE(b.municipio, ''))) = lower(COALESCE(v_municipio, ''))
+         )
+    ) INTO v_duplicate;
+
+    IF v_duplicate THEN
+      RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'DUPLICATE_RECORD', 'error', 'Barragem já existe no cadastro mestre; sobrescrita bloqueada.');
+    END IF;
+
+  ELSIF v_op = 'cadastrar_rt' THEN
+    SELECT EXISTS (
+      SELECT 1 FROM public.rts r
+      WHERE r.id = v_new_id
+         OR (v_doc_digits IS NOT NULL AND public.norm_digits_only(r.cpf) = v_doc_digits)
+         OR (
+           v_reg_norm IS NOT NULL
+           AND upper(btrim(COALESCE(r.conselho, ''))) = v_conselho
+           AND upper(btrim(COALESCE(r.uf_conselho, ''))) = v_uf_conselho
+           AND upper(regexp_replace(COALESCE(r.registro, ''), '[^A-Za-z0-9]', '', 'g')) = v_reg_norm
+         )
+    ) INTO v_duplicate;
+
+    IF v_duplicate THEN
+      RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'DUPLICATE_RECORD', 'error', 'Responsável técnico já existe no cadastro mestre; sobrescrita bloqueada.');
+    END IF;
+  END IF;
+
+  BEGIN
+    PERFORM set_config('app.sistema_origem', v_sistema, true);
+    PERFORM set_config('app.usuario_login', COALESCE(v_mat, v_user), true);
+    PERFORM set_config('app.motivo_alteracao', COALESCE(NULLIF(btrim(COALESCE(p_motivo, '')), ''), format('Cadastro novo via S2S (%s)', v_sistema)), true);
+    PERFORM set_config('app.ultimo_historico_id', '', true);
+
+    IF v_op = 'cadastrar_empreendedor' THEN
+      INSERT INTO public.empreendedores (
+        id, tipo_pessoa, nome, cpf_cnpj, nome_fantasia, email, telefone,
+        uf, municipio, municipio_ibge, observacoes, situacao, empreendimentos,
+        created_by, updated_by, created_at, updated_at
+      ) VALUES (
+        v_new_id,
+        COALESCE(NULLIF(btrim(COALESCE(p_dados ->> 'tipo_pessoa', '')), ''), CASE WHEN length(v_doc_digits) = 11 THEN 'Pessoa física' ELSE 'Pessoa jurídica' END),
+        v_nome,
+        v_doc_digits,
+        NULLIF(btrim(COALESCE(p_dados ->> 'nome_fantasia', '')), ''),
+        NULLIF(btrim(COALESCE(p_dados ->> 'email', '')), ''),
+        NULLIF(btrim(COALESCE(p_dados ->> 'telefone', '')), ''),
+        COALESCE(NULLIF(upper(btrim(COALESCE(p_dados ->> 'uf', ''))), ''), 'MT'),
+        NULLIF(btrim(COALESCE(p_dados ->> 'municipio', '')), ''),
+        NULLIF(btrim(COALESCE(p_dados ->> 'municipio_ibge', '')), ''),
+        NULLIF(btrim(COALESCE(p_dados ->> 'observacoes', '')), ''),
+        'Ativo',
+        '[]'::jsonb,
+        v_actor_tag,
+        v_actor_tag,
+        now(),
+        now()
+      );
+    ELSIF v_op = 'cadastrar_barragem' THEN
+      INSERT INTO public.barragens (
+        id, nome, car, uf, municipio, municipio_ibge, empreendedor_id,
+        empreendimento, processo, snisb, curso_agua, latitude, longitude,
+        altura, volume, dano_potencial, categoria_risco, situacao, observacoes,
+        created_by, updated_by, created_at, updated_at
+      ) VALUES (
+        v_new_id,
+        v_nome,
+        NULLIF(btrim(COALESCE(p_dados ->> 'car', '')), ''),
+        COALESCE(NULLIF(upper(btrim(COALESCE(p_dados ->> 'uf', ''))), ''), 'MT'),
+        v_municipio,
+        NULLIF(btrim(COALESCE(p_dados ->> 'municipio_ibge', '')), ''),
+        v_emp_id,
+        NULLIF(btrim(COALESCE(p_dados ->> 'empreendimento', '')), ''),
+        NULLIF(btrim(COALESCE(p_dados ->> 'processo', '')), ''),
+        v_snisb,
+        NULLIF(btrim(COALESCE(p_dados ->> 'curso_agua', '')), ''),
+        NULLIF(btrim(COALESCE(p_dados ->> 'latitude', '')), ''),
+        NULLIF(btrim(COALESCE(p_dados ->> 'longitude', '')), ''),
+        NULLIF(btrim(COALESCE(p_dados ->> 'altura', '')), '')::numeric,
+        NULLIF(btrim(COALESCE(p_dados ->> 'volume', '')), '')::numeric,
+        NULLIF(btrim(COALESCE(p_dados ->> 'dano_potencial', '')), ''),
+        NULLIF(btrim(COALESCE(p_dados ->> 'categoria_risco', '')), ''),
+        'Ativa',
+        NULLIF(btrim(COALESCE(p_dados ->> 'observacoes', '')), ''),
+        v_actor_tag,
+        v_actor_tag,
+        now(),
+        now()
+      );
+    ELSIF v_op = 'cadastrar_rt' THEN
+      INSERT INTO public.rts (
+        id, nome, cpf, conselho, uf_conselho, registro, especialidades,
+        telefone, email, situacao, observacoes, created_by, updated_by,
+        created_at, updated_at
+      ) VALUES (
+        v_new_id,
+        v_nome,
+        v_doc_digits,
+        v_conselho,
+        v_uf_conselho,
+        NULLIF(btrim(COALESCE(p_dados ->> 'registro', '')), ''),
+        NULLIF(btrim(COALESCE(p_dados ->> 'especialidades', '')), ''),
+        NULLIF(btrim(COALESCE(p_dados ->> 'telefone', '')), ''),
+        NULLIF(btrim(COALESCE(p_dados ->> 'email', '')), ''),
+        'Ativo',
+        NULLIF(btrim(COALESCE(p_dados ->> 'observacoes', '')), ''),
+        v_actor_tag,
+        v_actor_tag,
+        now(),
+        now()
+      );
+    END IF;
+
+    v_hist_id := NULLIF(current_setting('app.ultimo_historico_id', true), '');
+
+    v_origin_row_id := NULL;
+    v_existing_origin_entidade_id := NULL;
+
+    INSERT INTO public.entidade_origens (
+      entidade_tipo,
+      entidade_id,
+      origem_sistema,
+      origem_registro_id,
+      data_origem,
+      observacoes
+    ) VALUES (
+      v_entidade_tipo,
+      v_new_id,
+      v_origem_sistema,
+      v_origem_registro_id,
+      now(),
+      format('Cadastro novo via S2S por %s%s', v_user, COALESCE(' (matrícula ' || v_mat || ')', ''))
+    )
+    ON CONFLICT (entidade_tipo, origem_sistema, origem_registro_id) DO NOTHING
+    RETURNING id INTO v_origin_row_id;
+
+    IF v_origin_row_id IS NULL THEN
+      SELECT eo.entidade_id
+      INTO v_existing_origin_entidade_id
+      FROM public.entidade_origens eo
+      WHERE eo.entidade_tipo = v_entidade_tipo
+        AND eo.origem_sistema = v_origem_sistema
+        AND eo.origem_registro_id = v_origem_registro_id
+      LIMIT 1;
+
+      IF v_explicit_id IS NULL
+         OR v_existing_origin_entidade_id IS NULL
+         OR v_existing_origin_entidade_id IS DISTINCT FROM v_new_id THEN
+        RAISE EXCEPTION 'ORIGIN_REFERENCE_CONFLICT' USING ERRCODE = 'P0001';
+      END IF;
+    END IF;
+
+    v_res := jsonb_build_object(
+      'success', true,
+      'http_status', 201,
+      'operacao', v_op,
+      'modo', 'execucao_direta',
+      'entidade_tipo', v_entidade_tipo,
+      'tabela_nome', v_tabela,
+      'registro_id', v_new_id,
+      'situacao', 'Ativo',
+      'sistema_origem', v_sistema,
+      'usuario_origem', v_user,
+      'matricula_origem', v_mat,
+      'historico_id', v_hist_id,
+      'idempotency_key', v_idem
+    );
+
+    INSERT INTO public.integracao_s2s_operacoes_log (
+      sistema_origem, kid, jti, operacao, politica_id, modo_aplicado,
+      idempotency_key, request_hash_sha256, usuario_origem, matricula_origem,
+      entidade_tipo, registro_id, status_execucao, http_status, resultado_resumo
+    ) VALUES (
+      v_sistema, v_kid, p_jti, v_op, v_pol.id, 'execucao_direta',
+      v_idem, v_hash, v_user, v_mat,
+      v_entidade_tipo, v_new_id, 'sucesso', 201, v_res
+    );
+
+    RETURN v_res;
+  EXCEPTION
+    WHEN SQLSTATE 'P0001' THEN
+      IF SQLERRM = 'ORIGIN_REFERENCE_CONFLICT' THEN
+        RETURN jsonb_build_object(
+          'success', false,
+          'http_status', 409,
+          'code', 'ORIGIN_REFERENCE_CONFLICT',
+          'error', 'Referência externa já está vinculada a outra entidade do mesmo tipo e sistema de origem.'
+        );
+      END IF;
+      RAISE;
+    WHEN check_violation THEN
+      IF SQLERRM LIKE 'REFERENCED_ENTITY_INACTIVE:%' THEN
+        RETURN jsonb_build_object(
+          'success', false,
+          'http_status', 409,
+          'code', 'TARGET_INACTIVE',
+          'error', 'Empreendedor referenciado encontra-se inativo no cadastro mestre.'
+        );
+      END IF;
+      RAISE;
+    WHEN unique_violation THEN
+      RETURN jsonb_build_object(
+        'success', false,
+        'http_status', 409,
+        'code', 'IDEMPOTENCY_CONFLICT',
+        'error', 'Conflito concorrente de idempotência ou unicidade no cadastro S2S.'
+      );
+  END;
+END;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- 6. PROPOSTA DE ALTERAÇÃO (IDEMPOTÊNCIA ATÔMICA, JTI, FK E HISTÓRICO)
 -- ----------------------------------------------------------------------------
 DROP FUNCTION IF EXISTS public.s2s_criar_solicitacao_alteracao(text, text, uuid, text, text, text, text, text, text, jsonb, text, text);
 
@@ -1087,8 +2112,9 @@ DECLARE
   v_tabela text;
   v_entidade_tipo text;
   v_snapshot jsonb;
-  v_match_count integer := 0;
   v_dados_limpos jsonb;
+  v_fk_emp_id text;
+  v_fk_emp_situacao text;
   v_log_id uuid;
   v_solic_id uuid;
   v_res jsonb;
@@ -1097,9 +2123,17 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'http_status', 403, 'code', 'SYSTEM_FORBIDDEN', 'error', 'Sistema de origem não autorizado.');
   END IF;
 
+  IF v_op IN ('propor_alteracao_empreendimento', 'propor_alteracao_empreendimento_vinculado') THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'http_status', 403,
+      'code', 'OPERATION_BLOCKED',
+      'error', 'Operação bloqueada: divergência entre public.empreendimentos (sem empreendedor_id, FK em barragens.empreendimento_id) e empreendedores.empreendimentos (JSONB) impede identificar e sincronizar o registro com segurança.'
+    );
+  END IF;
+
   IF v_op NOT IN (
     'propor_alteracao_empreendedor',
-    'propor_alteracao_empreendimento_vinculado',
     'propor_alteracao_barragem',
     'propor_alteracao_rt'
   ) THEN
@@ -1151,7 +2185,7 @@ BEGIN
     WHERE s.sistema_origem = v_sistema
       AND s.jti = p_jti
   ) THEN
-    RETURN jsonb_build_object('success', false, 'http_status', 401, 'code', 'JTI_REPLAY', 'error', 'Identificador de requisição (jti) já utilizado.');
+    RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'JTI_REPLAY', 'error', 'Identificador de requisição (jti) já utilizado.');
   END IF;
 
   -- Verifica idempotência no log (inclusive se a mesma idempotencyKey foi usada por outra operação)
@@ -1198,9 +2232,9 @@ BEGIN
     v_dados_limpos := public._sanitizar_jsonb_para_tabela(
       v_tabela,
       p_dados_propostos,
-      ARRAY['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'situacao']
+      ARRAY['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'situacao', 'empreendimento_id']
     );
-  ELSIF v_op = 'propor_alteracao_rt' THEN
+  ELSE
     v_entidade_tipo := 'rt';
     v_tabela := 'rts';
     v_dados_limpos := public._sanitizar_jsonb_para_tabela(
@@ -1208,52 +2242,40 @@ BEGIN
       p_dados_propostos,
       ARRAY['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'situacao']
     );
-  ELSE
-    -- propor_alteracao_empreendimento_vinculado
-    v_entidade_tipo := 'empreendimento';
-    v_tabela := 'empreendedores';
-    IF v_pai_id IS NULL THEN
-      RETURN jsonb_build_object('success', false, 'http_status', 400, 'code', 'INVALID_PAYLOAD', 'error', 'Identificador do empreendedor titular (entidadePaiId) é obrigatório para empreendimento.');
-    END IF;
-    SELECT jsonb_strip_nulls(
-      jsonb_build_object(
-        'nome', CASE WHEN p_dados_propostos ? 'nome' THEN to_jsonb(p_dados_propostos ->> 'nome') ELSE NULL END,
-        'tipo', CASE WHEN p_dados_propostos ? 'tipo' THEN to_jsonb(p_dados_propostos ->> 'tipo') ELSE NULL END,
-        'car', CASE WHEN p_dados_propostos ? 'car' THEN to_jsonb(p_dados_propostos ->> 'car') ELSE NULL END,
-        'uf', CASE WHEN p_dados_propostos ? 'uf' THEN to_jsonb(p_dados_propostos ->> 'uf') ELSE NULL END,
-        'municipio', CASE WHEN p_dados_propostos ? 'municipio' THEN to_jsonb(p_dados_propostos ->> 'municipio') ELSE NULL END,
-        'municipioIbge', CASE WHEN p_dados_propostos ? 'municipio_ibge' THEN to_jsonb(p_dados_propostos ->> 'municipio_ibge') WHEN p_dados_propostos ? 'municipioIbge' THEN to_jsonb(p_dados_propostos ->> 'municipioIbge') ELSE NULL END,
-        'barragemId', CASE WHEN p_dados_propostos ? 'barragem_id' THEN to_jsonb(p_dados_propostos ->> 'barragem_id') WHEN p_dados_propostos ? 'barragemId' THEN to_jsonb(p_dados_propostos ->> 'barragemId') ELSE NULL END
-      )
-    )
-    INTO v_dados_limpos;
   END IF;
 
   IF v_dados_limpos IS NULL OR v_dados_limpos = '{}'::jsonb THEN
     RETURN jsonb_build_object('success', false, 'http_status', 400, 'code', 'INVALID_PAYLOAD', 'error', 'Nenhum campo válido proposto para alteração.');
   END IF;
 
-  IF v_entidade_tipo = 'empreendimento' THEN
-    SELECT count(*)::int, (array_agg(elem))[1]
-    INTO v_match_count, v_snapshot
-    FROM public.empreendedores e,
-         LATERAL jsonb_array_elements(
-           CASE WHEN jsonb_typeof(e.empreendimentos) = 'array' THEN e.empreendimentos ELSE '[]'::jsonb END
-         ) AS elem
-    WHERE e.id::text = v_pai_id
-      AND btrim(COALESCE(elem ->> 'id', '')) = v_reg_id;
+  -- Validação prévia de integridade referencial para barragens.empreendedor_id
+  IF v_op = 'propor_alteracao_barragem' AND (v_dados_limpos ? 'empreendedor_id') THEN
+    v_fk_emp_id := NULLIF(btrim(COALESCE(v_dados_limpos ->> 'empreendedor_id', '')), '');
+    IF v_fk_emp_id IS NOT NULL THEN
+      SELECT lower(btrim(COALESCE(e.situacao::text, 'Ativo')))
+      INTO v_fk_emp_situacao
+      FROM public.empreendedores e
+      WHERE e.id::text = v_fk_emp_id
+      FOR SHARE;
 
-    IF v_match_count > 1 THEN
-      RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'AMBIGUOUS_TARGET_RECORD', 'error', 'Múltiplos empreendimentos com o mesmo identificador encontrados no empreendedor titular.');
+      IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'INVALID_FOREIGN_KEY', 'error', 'Empreendedor referenciado em dados.empreendedor_id não existe no cadastro mestre.');
+      END IF;
+
+      IF v_fk_emp_situacao IN ('inativo', 'inativa') THEN
+        RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'TARGET_INACTIVE', 'error', 'Empreendedor referenciado em dados.empreendedor_id encontra-se inativo.');
+      END IF;
     END IF;
-  ELSE
-    EXECUTE format(
-      'SELECT to_jsonb(t) FROM public.%I t WHERE t.id::text = $1 FOR SHARE',
-      v_tabela
-    )
-    INTO v_snapshot
-    USING v_reg_id;
   END IF;
+
+  v_pai_id := NULL;
+
+  EXECUTE format(
+    'SELECT to_jsonb(t) FROM public.%I t WHERE t.id::text = $1 FOR SHARE',
+    v_tabela
+  )
+  INTO v_snapshot
+  USING v_reg_id;
 
   IF v_snapshot IS NULL THEN
     RETURN jsonb_build_object('success', false, 'http_status', 404, 'code', 'RECORD_NOT_FOUND', 'error', 'Registro alvo não encontrado no cadastro mestre.');
@@ -1383,7 +2405,6 @@ DECLARE
   v_tabela text;
   v_entidade_tipo text;
   v_snapshot jsonb;
-  v_match_count integer := 0;
   v_vinculos jsonb;
   v_situacao text;
   v_log_id uuid;
@@ -1394,9 +2415,17 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'http_status', 403, 'code', 'SYSTEM_FORBIDDEN', 'error', 'Sistema de origem não autorizado.');
   END IF;
 
+  IF v_op = 'propor_exclusao_empreendimento' THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'http_status', 403,
+      'code', 'OPERATION_BLOCKED',
+      'error', 'Operação bloqueada: divergência entre public.empreendimentos (sem empreendedor_id, FK ON DELETE RESTRICT em barragens.empreendimento_id) e empreendedores.empreendimentos (JSONB) impede validar e inativar com segurança.'
+    );
+  END IF;
+
   IF v_op NOT IN (
     'propor_exclusao_empreendedor',
-    'propor_exclusao_empreendimento',
     'propor_exclusao_barragem',
     'propor_exclusao_rt'
   ) THEN
@@ -1443,7 +2472,7 @@ BEGIN
     WHERE s.sistema_origem = v_sistema
       AND s.jti = p_jti
   ) THEN
-    RETURN jsonb_build_object('success', false, 'http_status', 401, 'code', 'JTI_REPLAY', 'error', 'Identificador de requisição (jti) já utilizado.');
+    RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'JTI_REPLAY', 'error', 'Identificador de requisição (jti) já utilizado.');
   END IF;
 
   SELECT * INTO v_existing_log
@@ -1478,12 +2507,6 @@ BEGIN
   IF v_op = 'propor_exclusao_empreendedor' THEN
     v_entidade_tipo := 'empreendedor';
     v_tabela := 'empreendedores';
-  ELSIF v_op = 'propor_exclusao_empreendimento' THEN
-    v_entidade_tipo := 'empreendimento';
-    v_tabela := 'empreendedores';
-    IF v_pai_id IS NULL THEN
-      RETURN jsonb_build_object('success', false, 'http_status', 400, 'code', 'INVALID_PAYLOAD', 'error', 'Identificador do empreendedor titular (entidadePaiId) é obrigatório para empreendimento.');
-    END IF;
   ELSIF v_op = 'propor_exclusao_barragem' THEN
     v_entidade_tipo := 'barragem';
     v_tabela := 'barragens';
@@ -1492,36 +2515,20 @@ BEGIN
     v_tabela := 'rts';
   END IF;
 
-  -- Trava de entidade para leitura consistente de snapshot e vínculos (ordem pai -> alvo -> titularidade)
-  IF v_entidade_tipo = 'empreendimento' AND v_pai_id IS NOT NULL THEN
-    PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('s2s_entidade:empreendedor:' || v_pai_id, 0));
-  END IF;
+  v_pai_id := NULL;
+
+  -- Trava de entidade para leitura consistente de snapshot e vínculos (ordem alvo -> titularidade)
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('s2s_entidade:' || v_entidade_tipo || ':' || v_reg_id, 0));
   IF v_entidade_tipo = 'barragem' THEN
     PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('titularidade:' || v_reg_id, 0));
   END IF;
 
-  IF v_entidade_tipo = 'empreendimento' THEN
-    SELECT count(*)::int, (array_agg(elem))[1]
-    INTO v_match_count, v_snapshot
-    FROM public.empreendedores e,
-         LATERAL jsonb_array_elements(
-           CASE WHEN jsonb_typeof(e.empreendimentos) = 'array' THEN e.empreendimentos ELSE '[]'::jsonb END
-         ) AS elem
-    WHERE e.id::text = v_pai_id
-      AND btrim(COALESCE(elem ->> 'id', '')) = v_reg_id;
-
-    IF v_match_count > 1 THEN
-      RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'AMBIGUOUS_TARGET_RECORD', 'error', 'Múltiplos empreendimentos com o mesmo identificador encontrados no empreendedor titular.');
-    END IF;
-  ELSE
-    EXECUTE format(
-      'SELECT to_jsonb(t) FROM public.%I t WHERE t.id::text = $1 FOR SHARE',
-      v_tabela
-    )
-    INTO v_snapshot
-    USING v_reg_id;
-  END IF;
+  EXECUTE format(
+    'SELECT to_jsonb(t) FROM public.%I t WHERE t.id::text = $1 FOR SHARE',
+    v_tabela
+  )
+  INTO v_snapshot
+  USING v_reg_id;
 
   IF v_snapshot IS NULL THEN
     RETURN jsonb_build_object('success', false, 'http_status', 404, 'code', 'RECORD_NOT_FOUND', 'error', 'Registro alvo não encontrado no cadastro mestre.');
@@ -1711,7 +2718,7 @@ BEGIN
     WHERE s.sistema_origem = v_sistema
       AND s.jti = p_jti
   ) THEN
-    RETURN jsonb_build_object('success', false, 'http_status', 401, 'code', 'JTI_REPLAY', 'error', 'Identificador de requisição (jti) já utilizado.');
+    RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'JTI_REPLAY', 'error', 'Identificador de requisição (jti) já utilizado.');
   END IF;
 
   SELECT * INTO v_existing_log
@@ -1866,7 +2873,6 @@ DECLARE
   v_decisao text := lower(btrim(COALESCE(p_decisao, '')));
   v_obs text := NULLIF(btrim(COALESCE(p_observacao, '')), '');
   v_dados_limpos jsonb;
-  v_emp_patch jsonb;
   v_col_list text;
   v_set_parts text[] := ARRAY[]::text[];
   v_row_count integer := 0;
@@ -1875,11 +2881,9 @@ DECLARE
   v_motivo text;
   v_vinculos jsonb;
   v_inativo_val text;
-  v_current_empreendimentos jsonb;
-  v_updated_empreendimentos jsonb;
-  v_target_elem jsonb;
-  v_match_count integer := 0;
   v_target_situacao text;
+  v_fk_emp_id text;
+  v_fk_emp_situacao text;
   v_before_row jsonb;
   v_after_row jsonb;
   v_diff_campos jsonb := '{}'::jsonb;
@@ -1961,68 +2965,40 @@ BEGIN
     );
   END IF;
 
-  IF v_solic.tabela_nome NOT IN ('empreendedores', 'barragens', 'rts') THEN
-    RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'INVALID_TARGET_TABLE', 'error', 'Tabela alvo da solicitação inválida.');
+  IF v_solic.entidade_tipo = 'empreendimento'
+     OR v_solic.operacao IN ('propor_alteracao_empreendimento', 'propor_alteracao_empreendimento_vinculado', 'propor_exclusao_empreendimento') THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'http_status', 422,
+      'code', 'OPERATION_BLOCKED',
+      'error', 'Aprovação bloqueada: operações de empreendimento permanecem bloqueadas pela divergência entre public.empreendimentos e empreendedores.empreendimentos.'
+    );
   END IF;
 
-  -- Trava determinística sobre a entidade alvo (e pai/titularidade quando aplicável) antes de validar vínculos e aplicar alteração
-  IF v_solic.entidade_tipo = 'empreendimento' AND v_solic.entidade_pai_id IS NOT NULL THEN
-    PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('s2s_entidade:empreendedor:' || v_solic.entidade_pai_id, 0));
+  IF v_solic.entidade_tipo NOT IN ('empreendedor', 'barragem', 'rt')
+     OR v_solic.tabela_nome NOT IN ('empreendedores', 'barragens', 'rts') THEN
+    RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'INVALID_TARGET_TABLE', 'error', 'Entidade ou tabela alvo da solicitação inválida.');
   END IF;
+
+  -- Trava determinística sobre a entidade alvo (e titularidade quando aplicável) antes de validar vínculos/FKs e aplicar alteração
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('s2s_entidade:' || v_solic.entidade_tipo || ':' || v_solic.registro_id, 0));
   IF v_solic.entidade_tipo = 'barragem' THEN
     PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('titularidade:' || v_solic.registro_id, 0));
   END IF;
 
-  -- Trava a linha alvo no banco mestre (FOR UPDATE) e valida existência / elemento JSONB antes de prosseguir
-  IF v_solic.entidade_tipo = 'empreendimento' THEN
-    IF NULLIF(btrim(COALESCE(v_solic.entidade_pai_id, '')), '') IS NULL THEN
-      RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'INVALID_PAYLOAD', 'error', 'Solicitação de empreendimento sem entidadePaiId.');
-    END IF;
+  -- Trava a linha alvo no banco mestre (FOR UPDATE) e valida existência antes de prosseguir
+  EXECUTE format(
+    'SELECT to_jsonb(t) FROM public.%I t WHERE t.id::text = $1 FOR UPDATE',
+    v_solic.tabela_nome
+  )
+  INTO v_before_row
+  USING v_solic.registro_id;
 
-    SELECT to_jsonb(e), e.empreendimentos
-    INTO v_before_row, v_current_empreendimentos
-    FROM public.empreendedores e
-    WHERE e.id::text = v_solic.entidade_pai_id
-    FOR UPDATE;
-
-    IF v_before_row IS NULL THEN
-      RETURN jsonb_build_object('success', false, 'http_status', 404, 'code', 'RECORD_NOT_FOUND', 'error', 'Empreendedor titular não encontrado no cadastro mestre.');
-    END IF;
-
-    IF jsonb_typeof(v_current_empreendimentos) = 'array' THEN
-      SELECT count(*)::int, (array_agg(elem))[1]
-      INTO v_match_count, v_target_elem
-      FROM jsonb_array_elements(v_current_empreendimentos) AS elem
-      WHERE btrim(COALESCE(elem ->> 'id', '')) = v_solic.registro_id;
-    ELSE
-      v_match_count := 0;
-      v_target_elem := NULL;
-    END IF;
-
-    IF v_match_count = 0 THEN
-      RETURN jsonb_build_object('success', false, 'http_status', 404, 'code', 'RECORD_NOT_FOUND', 'error', 'Empreendimento alvo não encontrado na lista oficial do empreendedor titular.');
-    END IF;
-
-    IF v_match_count > 1 THEN
-      RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'AMBIGUOUS_TARGET_RECORD', 'error', 'Conflito de integridade: múltiplos empreendimentos com o mesmo ID encontrados no empreendedor titular.');
-    END IF;
-
-    v_target_situacao := lower(btrim(COALESCE(v_target_elem ->> 'situacao', 'Ativo')));
-  ELSE
-    EXECUTE format(
-      'SELECT to_jsonb(t) FROM public.%I t WHERE t.id::text = $1 FOR UPDATE',
-      v_solic.tabela_nome
-    )
-    INTO v_before_row
-    USING v_solic.registro_id;
-
-    IF v_before_row IS NULL THEN
-      RETURN jsonb_build_object('success', false, 'http_status', 404, 'code', 'RECORD_NOT_FOUND', 'error', 'Registro alvo não encontrado no cadastro mestre.');
-    END IF;
-
-    v_target_situacao := lower(btrim(COALESCE(v_before_row ->> 'situacao', 'Ativo')));
+  IF v_before_row IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'http_status', 404, 'code', 'RECORD_NOT_FOUND', 'error', 'Registro alvo não encontrado no cadastro mestre.');
   END IF;
+
+  v_target_situacao := lower(btrim(COALESCE(v_before_row ->> 'situacao', 'Ativo')));
 
   v_motivo := format(
     'Solicitação S2S (%s | solicitante: %s%s) aprovada por %s — %s',
@@ -2033,34 +3009,19 @@ BEGIN
     v_obs
   );
 
-  -- Fluxo de EXCLUSÃO / INATIVAÇÃO CONTROLADA
+  -- Fluxo de EXCLUSÃO / INATIVAÇÃO CONTROLADA (nunca executa DELETE físico; apenas UPDATE de situacao)
   IF v_solic.tipo_solicitacao = 'EXCLUSAO' OR v_solic.operacao LIKE 'propor_exclusao_%' THEN
     IF v_target_situacao IN ('inativo', 'inativa') THEN
       RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'ALREADY_INACTIVE', 'error', 'Registro alvo já se encontra inativo no cadastro mestre.');
     END IF;
 
-    -- Bloqueia linhas de relacionamento oficiais existentes durante a re-verificação
-    IF v_solic.entidade_tipo = 'barragem' THEN
-      IF to_regclass('public.responsaveis_tecnicos_barragens') IS NOT NULL THEN
-        PERFORM 1 FROM public.responsaveis_tecnicos_barragens r WHERE r.barragem_id::text = v_solic.registro_id FOR SHARE;
-      END IF;
-      IF to_regclass('public.empreendedor_barragem_titularidade') IS NOT NULL THEN
-        EXECUTE 'SELECT 1 FROM public.empreendedor_barragem_titularidade t WHERE t.barragem_id::text = $1 AND t.vigente IS TRUE FOR SHARE'
-        USING v_solic.registro_id;
-      END IF;
-    ELSIF v_solic.entidade_tipo = 'rt' THEN
-      IF to_regclass('public.responsaveis_tecnicos_barragens') IS NOT NULL THEN
-        PERFORM 1 FROM public.responsaveis_tecnicos_barragens r WHERE r.rt_id::text = v_solic.registro_id FOR SHARE;
-      END IF;
-    ELSIF v_solic.entidade_tipo = 'empreendedor' THEN
-      IF to_regclass('public.barragens') IS NOT NULL THEN
-        PERFORM 1 FROM public.barragens b WHERE b.empreendedor_id::text = v_solic.registro_id FOR SHARE;
-      END IF;
-      IF to_regclass('public.empreendedor_barragem_titularidade') IS NOT NULL THEN
-        EXECUTE 'SELECT 1 FROM public.empreendedor_barragem_titularidade t WHERE t.empreendedor_id::text = $1 AND t.vigente IS TRUE FOR SHARE'
-        USING v_solic.registro_id;
-      END IF;
-    END IF;
+    -- Nota de concorrência (READ COMMITTED):
+    --   * A trava `FOR UPDATE` na linha alvo (adquirida acima) serializa esta inativação com qualquer
+    --     escritor que tente vincular um registro ativo a este cadastro mestre, pois os triggers
+    --     `trg_s2s_guard_parent_ref` adquirem `FOR SHARE` na linha pai (em ordem canônica) antes de
+    --     gravar. Não fazemos `FOR SHARE` em linhas filhas já existentes porque isso não impede
+    --     novos `INSERT`s e inverteria a ordem de trava (filha -> pai).
+    --   * Re-executa vínculos bloqueantes sob a trava `FOR UPDATE` já adquirida no pai.
 
     -- Re-verifica vínculos bloqueantes sob bloqueio ativo (nenhuma mudança pode furar a decisão)
     v_vinculos := public.s2s_verificar_vinculos_bloqueantes(
@@ -2079,171 +3040,99 @@ BEGIN
       );
     END IF;
 
-    IF v_solic.entidade_tipo = 'empreendimento' THEN
-      SELECT jsonb_agg(
-        CASE
-          WHEN btrim(COALESCE(arr.elem ->> 'id', '')) = v_solic.registro_id
-            THEN arr.elem || jsonb_build_object('situacao', 'Inativo', 'updatedAt', now()::text)
-          ELSE arr.elem
-        END
-        ORDER BY arr.ord
-      )
-      INTO v_updated_empreendimentos
-      FROM jsonb_array_elements(v_current_empreendimentos) WITH ORDINALITY AS arr(elem, ord);
+    v_inativo_val := CASE WHEN v_solic.tabela_nome = 'barragens' THEN 'Inativa' ELSE 'Inativo' END;
 
-      IF v_updated_empreendimentos IS NULL OR v_updated_empreendimentos IS NOT DISTINCT FROM v_current_empreendimentos THEN
-        RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'TARGET_UPDATE_NO_EFFECT', 'error', 'Falha ao localizar e atualizar o empreendimento alvo na lista oficial.');
-      END IF;
+    PERFORM set_config('app.sistema_origem', v_solic.sistema_origem, true);
+    PERFORM set_config('app.auth_user_id', p_admin_auth_user_id::text, true);
+    PERFORM set_config('app.usuario_id', COALESCE(v_adm.usuario_id, ''), true);
+    PERFORM set_config('app.usuario_nome', COALESCE(v_adm_nome, ''), true);
+    PERFORM set_config('app.usuario_login', v_adm.usuario_login, true);
+    PERFORM set_config('app.motivo_alteracao', v_motivo, true);
+    PERFORM set_config('app.solicitacao_externa_id', p_solicitacao_id::text, true);
+    PERFORM set_config('app.ultimo_historico_id', '', true);
 
-      -- Configura contexto completo da trilha de auditoria com identidade real do Administrador decisor e origem S2S
-      PERFORM set_config('app.sistema_origem', v_solic.sistema_origem, true);
-      PERFORM set_config('app.auth_user_id', p_admin_auth_user_id::text, true);
-      PERFORM set_config('app.usuario_id', COALESCE(v_adm.usuario_id, ''), true);
-      PERFORM set_config('app.usuario_nome', COALESCE(v_adm_nome, ''), true);
-      PERFORM set_config('app.usuario_login', v_adm.usuario_login, true);
-      PERFORM set_config('app.motivo_alteracao', v_motivo, true);
-      PERFORM set_config('app.solicitacao_externa_id', p_solicitacao_id::text, true);
-      PERFORM set_config('app.ultimo_historico_id', '', true);
+    EXECUTE format(
+      'UPDATE public.%I AS t SET situacao = $1, updated_at = now(), updated_by = $2 WHERE t.id::text = $3 RETURNING to_jsonb(t.*)',
+      v_solic.tabela_nome
+    )
+    INTO v_after_row
+    USING v_inativo_val, p_admin_auth_user_id::text, v_solic.registro_id;
 
-      UPDATE public.empreendedores
-      SET empreendimentos = v_updated_empreendimentos,
-          updated_at = now(),
-          updated_by = p_admin_auth_user_id::text
-      WHERE id::text = v_solic.entidade_pai_id
-      RETURNING to_jsonb(empreendedores.*) INTO v_after_row;
-
-      GET DIAGNOSTICS v_row_count = ROW_COUNT;
-    ELSE
-      v_inativo_val := CASE WHEN v_solic.tabela_nome = 'barragens' THEN 'Inativa' ELSE 'Inativo' END;
-
-      PERFORM set_config('app.sistema_origem', v_solic.sistema_origem, true);
-      PERFORM set_config('app.auth_user_id', p_admin_auth_user_id::text, true);
-      PERFORM set_config('app.usuario_id', COALESCE(v_adm.usuario_id, ''), true);
-      PERFORM set_config('app.usuario_nome', COALESCE(v_adm_nome, ''), true);
-      PERFORM set_config('app.usuario_login', v_adm.usuario_login, true);
-      PERFORM set_config('app.motivo_alteracao', v_motivo, true);
-      PERFORM set_config('app.solicitacao_externa_id', p_solicitacao_id::text, true);
-      PERFORM set_config('app.ultimo_historico_id', '', true);
-
-      EXECUTE format(
-        'UPDATE public.%I AS t SET situacao = $1, updated_at = now(), updated_by = $2 WHERE t.id::text = $3 RETURNING to_jsonb(t.*)',
-        v_solic.tabela_nome
-      )
-      INTO v_after_row
-      USING v_inativo_val, p_admin_auth_user_id::text, v_solic.registro_id;
-
-      GET DIAGNOSTICS v_row_count = ROW_COUNT;
-    END IF;
+    GET DIAGNOSTICS v_row_count = ROW_COUNT;
 
     IF v_row_count <> 1 THEN
       RAISE EXCEPTION 'TARGET_NOT_FOUND: Registro alvo não encontrado ao aplicar inativação controlada.';
     END IF;
 
   ELSE
-    -- Fluxo de ALTERAÇÃO (valida payload ANTES de configurar GUCs ou mutar)
-    IF v_solic.entidade_tipo = 'empreendimento' THEN
-      SELECT jsonb_strip_nulls(
-        jsonb_build_object(
-          'nome', CASE WHEN v_solic.dados_propostos ? 'nome' THEN to_jsonb(v_solic.dados_propostos ->> 'nome') ELSE NULL END,
-          'tipo', CASE WHEN v_solic.dados_propostos ? 'tipo' THEN to_jsonb(v_solic.dados_propostos ->> 'tipo') ELSE NULL END,
-          'car', CASE WHEN v_solic.dados_propostos ? 'car' THEN to_jsonb(v_solic.dados_propostos ->> 'car') ELSE NULL END,
-          'uf', CASE WHEN v_solic.dados_propostos ? 'uf' THEN to_jsonb(v_solic.dados_propostos ->> 'uf') ELSE NULL END,
-          'municipio', CASE WHEN v_solic.dados_propostos ? 'municipio' THEN to_jsonb(v_solic.dados_propostos ->> 'municipio') ELSE NULL END,
-          'municipioIbge', CASE WHEN v_solic.dados_propostos ? 'municipio_ibge' THEN to_jsonb(v_solic.dados_propostos ->> 'municipio_ibge') WHEN v_solic.dados_propostos ? 'municipioIbge' THEN to_jsonb(v_solic.dados_propostos ->> 'municipioIbge') ELSE NULL END,
-          'barragemId', CASE WHEN v_solic.dados_propostos ? 'barragem_id' THEN to_jsonb(v_solic.dados_propostos ->> 'barragem_id') WHEN v_solic.dados_propostos ? 'barragemId' THEN to_jsonb(v_solic.dados_propostos ->> 'barragemId') ELSE NULL END
-        )
-      )
-      INTO v_emp_patch;
+    -- Fluxo de ALTERAÇÃO (valida payload e integridade referencial ANTES de configurar GUCs ou mutar)
+    v_dados_limpos := public._sanitizar_jsonb_para_tabela(
+      v_solic.tabela_nome,
+      v_solic.dados_propostos,
+      ARRAY['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'situacao', 'empreendimentos', 'empreendimento_id']
+    );
 
-      IF v_emp_patch IS NULL OR v_emp_patch = '{}'::jsonb THEN
-        RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'EMPTY_CHANGESET', 'error', 'Solicitação de empreendimento não contém campos válidos para aplicação.');
+    IF v_dados_limpos = '{}'::jsonb THEN
+      RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'EMPTY_CHANGESET', 'error', 'Solicitação não contém campos válidos para aplicação.');
+    END IF;
+
+    IF v_solic.tabela_nome = 'barragens' AND (v_dados_limpos ? 'empreendedor_id') THEN
+      v_fk_emp_id := NULLIF(btrim(COALESCE(v_dados_limpos ->> 'empreendedor_id', '')), '');
+      IF v_fk_emp_id IS NOT NULL THEN
+        SELECT lower(btrim(COALESCE(e.situacao::text, 'Ativo')))
+        INTO v_fk_emp_situacao
+        FROM public.empreendedores e
+        WHERE e.id::text = v_fk_emp_id
+        FOR SHARE;
+
+        IF NOT FOUND THEN
+          RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'INVALID_FOREIGN_KEY', 'error', 'Não é possível aprovar: empreendedor referenciado em empreendedor_id não existe no cadastro mestre.');
+        END IF;
+
+        IF v_fk_emp_situacao IN ('inativo', 'inativa') THEN
+          RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'TARGET_INACTIVE', 'error', 'Não é possível aprovar: empreendedor referenciado em empreendedor_id encontra-se inativo.');
+        END IF;
       END IF;
+    END IF;
 
-      SELECT jsonb_agg(
-        CASE
-          WHEN btrim(COALESCE(arr.elem ->> 'id', '')) = v_solic.registro_id
-            THEN (arr.elem || v_emp_patch) || jsonb_build_object('updatedAt', now()::text)
-          ELSE arr.elem
-        END
-        ORDER BY arr.ord
-      )
-      INTO v_updated_empreendimentos
-      FROM jsonb_array_elements(v_current_empreendimentos) WITH ORDINALITY AS arr(elem, ord);
+    SELECT string_agg(format('%I = rec.%I', c.column_name, c.column_name), ', ' ORDER BY c.ordinal_position)
+    INTO v_col_list
+    FROM information_schema.columns c
+    WHERE c.table_schema = 'public'
+      AND c.table_name = v_solic.tabela_nome
+      AND c.is_generated = 'NEVER'
+      AND c.column_name NOT IN ('id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'situacao', 'empreendimentos', 'empreendimento_id')
+      AND v_dados_limpos ? c.column_name;
 
-      IF v_updated_empreendimentos IS NULL OR v_updated_empreendimentos IS NOT DISTINCT FROM v_current_empreendimentos THEN
-        RETURN jsonb_build_object('success', false, 'http_status', 409, 'code', 'TARGET_UPDATE_NO_EFFECT', 'error', 'Falha ao localizar e atualizar o empreendimento alvo na lista oficial.');
-      END IF;
+    IF v_col_list IS NULL THEN
+      RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'EMPTY_CHANGESET', 'error', 'Nenhuma coluna elegível para alteração.');
+    END IF;
 
-      PERFORM set_config('app.sistema_origem', v_solic.sistema_origem, true);
-      PERFORM set_config('app.auth_user_id', p_admin_auth_user_id::text, true);
-      PERFORM set_config('app.usuario_id', COALESCE(v_adm.usuario_id, ''), true);
-      PERFORM set_config('app.usuario_nome', COALESCE(v_adm_nome, ''), true);
-      PERFORM set_config('app.usuario_login', v_adm.usuario_login, true);
-      PERFORM set_config('app.motivo_alteracao', v_motivo, true);
-      PERFORM set_config('app.solicitacao_externa_id', p_solicitacao_id::text, true);
-      PERFORM set_config('app.ultimo_historico_id', '', true);
+    v_set_parts := array_append(v_set_parts, v_col_list);
+    v_set_parts := array_append(v_set_parts, 'updated_at = now()');
+    v_set_parts := array_append(v_set_parts, format('updated_by = %L', p_admin_auth_user_id::text));
 
-      UPDATE public.empreendedores
-      SET empreendimentos = v_updated_empreendimentos,
-          updated_at = now(),
-          updated_by = p_admin_auth_user_id::text
-      WHERE id::text = v_solic.entidade_pai_id
-      RETURNING to_jsonb(empreendedores.*) INTO v_after_row;
+    PERFORM set_config('app.sistema_origem', v_solic.sistema_origem, true);
+    PERFORM set_config('app.auth_user_id', p_admin_auth_user_id::text, true);
+    PERFORM set_config('app.usuario_id', COALESCE(v_adm.usuario_id, ''), true);
+    PERFORM set_config('app.usuario_nome', COALESCE(v_adm_nome, ''), true);
+    PERFORM set_config('app.usuario_login', v_adm.usuario_login, true);
+    PERFORM set_config('app.motivo_alteracao', v_motivo, true);
+    PERFORM set_config('app.solicitacao_externa_id', p_solicitacao_id::text, true);
+    PERFORM set_config('app.ultimo_historico_id', '', true);
 
-      GET DIAGNOSTICS v_row_count = ROW_COUNT;
-      IF v_row_count <> 1 THEN
-        RAISE EXCEPTION 'TARGET_NOT_FOUND: Registro alvo não encontrado ao aplicar alteração.';
-      END IF;
-    ELSE
-      v_dados_limpos := public._sanitizar_jsonb_para_tabela(
-        v_solic.tabela_nome,
-        v_solic.dados_propostos,
-        ARRAY['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'situacao', 'empreendimentos']
-      );
+    EXECUTE format(
+      'UPDATE public.%I AS t SET %s FROM jsonb_populate_record(NULL::public.%I, $1) AS rec WHERE t.id::text = $2 RETURNING to_jsonb(t.*)',
+      v_solic.tabela_nome,
+      array_to_string(v_set_parts, ', '),
+      v_solic.tabela_nome
+    )
+    INTO v_after_row
+    USING v_dados_limpos, v_solic.registro_id;
 
-      IF v_dados_limpos = '{}'::jsonb THEN
-        RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'EMPTY_CHANGESET', 'error', 'Solicitação não contém campos válidos para aplicação.');
-      END IF;
-
-      SELECT string_agg(format('%I = rec.%I', c.column_name, c.column_name), ', ' ORDER BY c.ordinal_position)
-      INTO v_col_list
-      FROM information_schema.columns c
-      WHERE c.table_schema = 'public'
-        AND c.table_name = v_solic.tabela_nome
-        AND c.is_generated = 'NEVER'
-        AND c.column_name NOT IN ('id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'situacao', 'empreendimentos')
-        AND v_dados_limpos ? c.column_name;
-
-      IF v_col_list IS NULL THEN
-        RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'EMPTY_CHANGESET', 'error', 'Nenhuma coluna elegível para alteração.');
-      END IF;
-
-      v_set_parts := array_append(v_set_parts, v_col_list);
-      v_set_parts := array_append(v_set_parts, 'updated_at = now()');
-      v_set_parts := array_append(v_set_parts, format('updated_by = %L', p_admin_auth_user_id::text));
-
-      PERFORM set_config('app.sistema_origem', v_solic.sistema_origem, true);
-      PERFORM set_config('app.auth_user_id', p_admin_auth_user_id::text, true);
-      PERFORM set_config('app.usuario_id', COALESCE(v_adm.usuario_id, ''), true);
-      PERFORM set_config('app.usuario_nome', COALESCE(v_adm_nome, ''), true);
-      PERFORM set_config('app.usuario_login', v_adm.usuario_login, true);
-      PERFORM set_config('app.motivo_alteracao', v_motivo, true);
-      PERFORM set_config('app.solicitacao_externa_id', p_solicitacao_id::text, true);
-      PERFORM set_config('app.ultimo_historico_id', '', true);
-
-      EXECUTE format(
-        'UPDATE public.%I AS t SET %s FROM jsonb_populate_record(NULL::public.%I, $1) AS rec WHERE t.id::text = $2 RETURNING to_jsonb(t.*)',
-        v_solic.tabela_nome,
-        array_to_string(v_set_parts, ', '),
-        v_solic.tabela_nome
-      )
-      INTO v_after_row
-      USING v_dados_limpos, v_solic.registro_id;
-
-      GET DIAGNOSTICS v_row_count = ROW_COUNT;
-      IF v_row_count <> 1 THEN
-        RAISE EXCEPTION 'TARGET_NOT_FOUND: Registro alvo não encontrado ao aplicar alteração.';
-      END IF;
+    GET DIAGNOSTICS v_row_count = ROW_COUNT;
+    IF v_row_count <> 1 THEN
+      RAISE EXCEPTION 'TARGET_NOT_FOUND: Registro alvo não encontrado ao aplicar alteração.';
     END IF;
   END IF;
 
@@ -2295,11 +3184,7 @@ BEGIN
     )
     VALUES (
       v_solic.tabela_nome,
-      CASE
-        WHEN v_solic.entidade_tipo = 'empreendimento' AND v_solic.entidade_pai_id IS NOT NULL
-          THEN v_solic.entidade_pai_id
-        ELSE v_solic.registro_id
-      END,
+      v_solic.registro_id,
       'UPDATE',
       v_adm.usuario_id,
       v_adm.usuario_login,
@@ -2385,6 +3270,23 @@ BEGIN
     'analisado_por_login', v_adm.usuario_login
   );
 EXCEPTION
+  WHEN foreign_key_violation THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'http_status', 422,
+      'code', 'FOREIGN_KEY_VIOLATION',
+      'error', 'Não foi possível aprovar: a operação violaria integridade referencial de chave estrangeira no banco.'
+    );
+  WHEN check_violation THEN
+    IF SQLERRM LIKE 'REFERENCED_ENTITY_INACTIVE:%' THEN
+      RETURN jsonb_build_object(
+        'success', false,
+        'http_status', 409,
+        'code', 'TARGET_INACTIVE',
+        'error', 'Não é possível aprovar: o registro referenciado encontra-se inativo no cadastro mestre.'
+      );
+    END IF;
+    RAISE;
   WHEN OTHERS THEN
     IF SQLERRM LIKE 'ADM_%' THEN
       RETURN jsonb_build_object('success', false, 'http_status', 403, 'code', 'ADMIN_REQUIRED', 'error', 'Apenas Administrador ativo no Administra pode aprovar ou rejeitar solicitações S2S.');
@@ -2397,7 +3299,9 @@ $$;
 -- 10. GRANTS RESTRITIVOS DAS FUNÇÕES (NENHUM ACESSO PARA PUBLIC, anon, authenticated)
 -- ----------------------------------------------------------------------------
 REVOKE ALL ON FUNCTION public.s2s_verificar_vinculos_bloqueantes(text, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.trg_s2s_proteger_vinculos_contra_inativacao() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.admin_upsert_politica_s2s(uuid, text, text, text, boolean, jsonb, jsonb, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.s2s_executar_cadastro_novo(text, text, uuid, text, text, text, text, text, jsonb, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.s2s_criar_solicitacao_alteracao(text, text, uuid, text, text, text, text, text, text, jsonb, text, text, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.s2s_criar_solicitacao_exclusao(text, text, uuid, text, text, text, text, text, text, text, text, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.s2s_cancelar_solicitacao_pendente(text, text, uuid, text, text, uuid, text, text, text) FROM PUBLIC, anon, authenticated;
@@ -2405,6 +3309,7 @@ REVOKE ALL ON FUNCTION public.admin_decidir_solicitacao_s2s(uuid, uuid, text, te
 
 GRANT EXECUTE ON FUNCTION public.s2s_verificar_vinculos_bloqueantes(text, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_upsert_politica_s2s(uuid, text, text, text, boolean, jsonb, jsonb, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.s2s_executar_cadastro_novo(text, text, uuid, text, text, text, text, text, jsonb, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.s2s_criar_solicitacao_alteracao(text, text, uuid, text, text, text, text, text, text, jsonb, text, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.s2s_criar_solicitacao_exclusao(text, text, uuid, text, text, text, text, text, text, text, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.s2s_cancelar_solicitacao_pendente(text, text, uuid, text, text, uuid, text, text, text) TO service_role;

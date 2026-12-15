@@ -69,18 +69,21 @@ export interface S2sOperationSpec {
 /**
  * Allowlist tipada de operações S2S.
  *
- * LACUNAS DE CONTRATO IDENTIFICADAS NO REPOSITÓRIO (bloqueadas por padrão):
- * 1. `cadastrar_empreendimento` e `propor_alteracao_empreendimento` (legado):
- *    Não há migration/DDL para tabela `public.empreendimentos` neste repositório;
- *    empreendimentos são persistidos em `empreendedores.empreendimentos` (JSONB).
- *    Para alteração/inativação controlada do item vinculado ao empreendedor, utilize
- *    `propor_alteracao_empreendimento_vinculado` e `propor_exclusao_empreendimento`
- *    informando `entidadePaiId` (empreendedor_id) + `registroId`.
+ * LACUNAS DE CONTRATO IDENTIFICADAS NO REPOSITÓRIO E NO SCHEMA REAL (bloqueadas por padrão):
+ * 1. `cadastrar_empreendimento`, `propor_alteracao_empreendimento`,
+ *    `propor_alteracao_empreendimento_vinculado` e `propor_exclusao_empreendimento`:
+ *    No schema real coexistem `public.empreendimentos` (id text, sem coluna
+ *    `empreendedor_id`, referenciada por `barragens.empreendimento_id ON DELETE RESTRICT`)
+ *    e a coluna JSONB `empreendedores.empreendimentos` (usada pela UI e por
+ *    `GET /api/v2/empreendimentos`), sem sincronização automática demonstrada.
+ *    Todas as operações de escrita de empreendimento permanecem bloqueadas até
+ *    unificação/sincronização explícita do contrato.
  * 2. `registrar_documento`:
  *    Permanece bloqueada até migration dedicada do catálogo de documentos.
  * 3. `desativar_cadastro`, `cancelar_ato_aplicado`, `transferir_titularidade`,
  *    `reverter_ato`: bloqueadas nesta etapa; pedidos de inativação controlada
- *    devem usar `propor_exclusao_*` em modo obrigatório `proposta_aprovacao`.
+ *    devem usar `propor_exclusao_*` (empreendedor, barragem, rt) em modo
+ *    obrigatório `proposta_aprovacao`.
  */
 export const S2S_OPERATIONS_REGISTRY: Record<S2sOperacaoNome, S2sOperationSpec> = {
   cadastrar_empreendedor: {
@@ -95,7 +98,7 @@ export const S2S_OPERATIONS_REGISTRY: Record<S2sOperacaoNome, S2sOperationSpec> 
     status: 'bloqueada_lacuna_contrato',
     requiredMode: null,
     blockedReason:
-      'Operação bloqueada: tabela public.empreendimentos e contrato de vínculo não possuem migration definida neste repositório.'
+      'Operação bloqueada: divergência entre public.empreendimentos (sem empreendedor_id, FK em barragens.empreendimento_id) e empreendedores.empreendimentos (JSONB), sem contrato de vínculo/sincronização.'
   },
   cadastrar_barragem: {
     operacao: 'cadastrar_barragem',
@@ -123,14 +126,14 @@ export const S2S_OPERATIONS_REGISTRY: Record<S2sOperacaoNome, S2sOperationSpec> 
     status: 'bloqueada_lacuna_contrato',
     requiredMode: null,
     blockedReason:
-      'Operação bloqueada: tabela public.empreendimentos e contrato de vínculo não possuem migration definida neste repositório.'
+      'Operação bloqueada: divergência entre public.empreendimentos (sem empreendedor_id, FK em barragens.empreendimento_id) e empreendedores.empreendimentos (JSONB), sem contrato de vínculo/sincronização.'
   },
   propor_alteracao_empreendimento_vinculado: {
     operacao: 'propor_alteracao_empreendimento_vinculado',
-    status: 'liberada',
-    requiredMode: 'proposta_aprovacao',
-    entidadeTipo: 'empreendimento',
-    tabelaNome: 'empreendedores'
+    status: 'bloqueada_lacuna_contrato',
+    requiredMode: null,
+    blockedReason:
+      'Operação bloqueada: divergência entre public.empreendimentos (sem empreendedor_id, FK em barragens.empreendimento_id) e empreendedores.empreendimentos (JSONB) impede identificar e sincronizar o registro com segurança.'
   },
   propor_alteracao_barragem: {
     operacao: 'propor_alteracao_barragem',
@@ -155,10 +158,10 @@ export const S2S_OPERATIONS_REGISTRY: Record<S2sOperacaoNome, S2sOperationSpec> 
   },
   propor_exclusao_empreendimento: {
     operacao: 'propor_exclusao_empreendimento',
-    status: 'liberada',
-    requiredMode: 'proposta_aprovacao',
-    entidadeTipo: 'empreendimento',
-    tabelaNome: 'empreendedores'
+    status: 'bloqueada_lacuna_contrato',
+    requiredMode: null,
+    blockedReason:
+      'Operação bloqueada: divergência entre public.empreendimentos (sem empreendedor_id, FK ON DELETE RESTRICT em barragens.empreendimento_id) e empreendedores.empreendimentos (JSONB) impede validar e inativar com segurança.'
   },
   propor_exclusao_barragem: {
     operacao: 'propor_exclusao_barragem',
@@ -1480,10 +1483,9 @@ export async function handleS2sOperacoesRequest(
     }
   }
 
-  // 2. PROPOSTAS DE ALTERAÇÃO (INCLUI EMPREENDIMENTO VINCULADO)
+  // 2. PROPOSTAS DE ALTERAÇÃO
   if (
     spec.operacao === 'propor_alteracao_empreendedor' ||
-    spec.operacao === 'propor_alteracao_empreendimento_vinculado' ||
     spec.operacao === 'propor_alteracao_barragem' ||
     spec.operacao === 'propor_alteracao_rt'
   ) {
@@ -1500,25 +1502,6 @@ export async function handleS2sOperacoesRequest(
         'Campo "registroId" válido é obrigatório para propor alteração.'
       );
       return;
-    }
-
-    let entidadePaiId: string | null = null;
-    if (spec.operacao === 'propor_alteracao_empreendimento_vinculado') {
-      const paiCheck = sanitizeCleanString(body.entidadePaiId, {
-        minLen: 2,
-        maxLen: 120,
-        fieldName: 'entidadePaiId'
-      });
-      if (paiCheck.ok === false || !SAFE_ID_REGEX.test(paiCheck.value)) {
-        sendOperacaoRejection(
-          res,
-          400,
-          'INVALID_PAYLOAD',
-          'Campo "entidadePaiId" (ID do empreendedor titular) é obrigatório para alteração de empreendimento.'
-        );
-        return;
-      }
-      entidadePaiId = paiCheck.value;
     }
 
     const justCheck = sanitizeCleanString(body.justificativa, {
@@ -1579,7 +1562,7 @@ export async function handleS2sOperacoesRequest(
     }
 
     try {
-      const rpcParams: Record<string, any> = {
+      const { data, error } = await supabaseAdmin.rpc('s2s_criar_solicitacao_alteracao', {
         p_sistema_origem: context.sistema,
         p_kid: context.kid,
         p_jti: context.jti,
@@ -1592,12 +1575,7 @@ export async function handleS2sOperacoesRequest(
         p_dados_propostos: entityCheck.dados,
         p_justificativa: justCheck.value,
         p_referencia_externa: referenciaExterna
-      };
-      if (entidadePaiId !== null) {
-        rpcParams.p_entidade_pai_id = entidadePaiId;
-      }
-
-      const { data, error } = await supabaseAdmin.rpc('s2s_criar_solicitacao_alteracao', rpcParams);
+      });
 
       if (error || !data || typeof data !== 'object') {
         await recordRejectedS2sAuditBestEffort(supabaseAdmin, {
@@ -1657,7 +1635,7 @@ export async function handleS2sOperacoesRequest(
         solicitacaoId: data.solicitacao_id,
         status: data.status || 'Pendente',
         entidadeTipo: data.entidade_tipo,
-        entidadePaiId: data.entidade_pai_id ?? entidadePaiId,
+        entidadePaiId: data.entidade_pai_id ?? null,
         tabelaNome: data.tabela_nome,
         registroId: data.registro_id,
         sistemaOrigem: context.sistema,
@@ -1675,7 +1653,6 @@ export async function handleS2sOperacoesRequest(
   // 3. PROPOSTAS DE EXCLUSÃO/INATIVAÇÃO CONTROLADA (EXIGE VERIFICAÇÃO DE VÍNCULOS NO SERVIDOR)
   if (
     spec.operacao === 'propor_exclusao_empreendedor' ||
-    spec.operacao === 'propor_exclusao_empreendimento' ||
     spec.operacao === 'propor_exclusao_barragem' ||
     spec.operacao === 'propor_exclusao_rt'
   ) {
@@ -1702,25 +1679,6 @@ export async function handleS2sOperacoesRequest(
         'Campo "registroId" válido é obrigatório para solicitar exclusão controlada.'
       );
       return;
-    }
-
-    let entidadePaiId: string | null = null;
-    if (spec.operacao === 'propor_exclusao_empreendimento') {
-      const paiCheck = sanitizeCleanString(body.entidadePaiId, {
-        minLen: 2,
-        maxLen: 120,
-        fieldName: 'entidadePaiId'
-      });
-      if (paiCheck.ok === false || !SAFE_ID_REGEX.test(paiCheck.value)) {
-        sendOperacaoRejection(
-          res,
-          400,
-          'INVALID_PAYLOAD',
-          'Campo "entidadePaiId" (ID do empreendedor titular) é obrigatório para exclusão controlada de empreendimento.'
-        );
-        return;
-      }
-      entidadePaiId = paiCheck.value;
     }
 
     const justCheck = sanitizeCleanString(body.justificativa, {
@@ -1785,8 +1743,7 @@ export async function handleS2sOperacoesRequest(
         p_matricula_origem: matriculaOrigem,
         p_registro_id: regCheck.value,
         p_justificativa: justCheck.value,
-        p_referencia_externa: referenciaExterna,
-        p_entidade_pai_id: entidadePaiId
+        p_referencia_externa: referenciaExterna
       });
 
       if (error || !data || typeof data !== 'object') {
@@ -1855,7 +1812,7 @@ export async function handleS2sOperacoesRequest(
         solicitacaoId: data.solicitacao_id,
         status: data.status || 'Pendente',
         entidadeTipo: data.entidade_tipo,
-        entidadePaiId: data.entidade_pai_id ?? entidadePaiId,
+        entidadePaiId: data.entidade_pai_id ?? null,
         tabelaNome: data.tabela_nome,
         registroId: data.registro_id,
         vinculosVerificados: vinculos,

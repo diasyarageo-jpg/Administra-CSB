@@ -1298,6 +1298,8 @@ test('4 & 5. Payload inválido, campos de controle forjados, tentativa de altera
     for (const blockedOp of [
       'cadastrar_empreendimento',
       'propor_alteracao_empreendimento',
+      'propor_alteracao_empreendimento_vinculado',
+      'propor_exclusao_empreendimento',
       'registrar_documento',
       'desativar_cadastro',
       'cancelar_ato_aplicado',
