@@ -27,17 +27,17 @@ fi
 
 for env_var in NODE_ENV APP_ENV VERCEL_ENV SUPABASE_ENV ENVIRONMENT; do
   env_val="${!env_var:-}"
-  if [[ -n "$env_val" ]] && printf '%s' "$env_val" | grep -qiE '(prod|production|prd|live|shared|compartilhad)'; then
+  if [[ -n "$env_val" ]] && printf '%s' "$env_val" | grep -qiE '(prod|production|prd|live|shared|compartilhad|staging|homolog|hml)'; then
     echo "BLOQUEADO: Variável ${env_var} indica ambiente não descartável (${env_val}). Execução abortada antes de qualquer escrita." >&2
     exit 1
   fi
 done
 
 # Inspeção estritamente em memória do alvo sem registrar nem exibir DATABASE_URL ou credenciais
-_url_target="${DATABASE_URL#*@}"
-if printf '%s' "$_url_target" | grep -qiE '(^|[._:/-])(prod|production|prd|live|shared)([._:/?-]|$)'; then
+_url_target="${DATABASE_URL##*@}"
+if printf '%s' "$_url_target" | grep -qiE '(^|[._:/-])(prod|production|prd|live|shared|staging|homolog|hml)([._:/?-]|$)'; then
   unset _url_target
-  echo "BLOQUEADO: O destino configurado em DATABASE_URL aparenta ser produção ou ambiente compartilhado. Execução abortada antes de qualquer escrita." >&2
+  echo "BLOQUEADO: O destino configurado em DATABASE_URL aparenta ser produção ou ambiente não descartável (staging/compartilhado). Execução abortada antes de qualquer escrita." >&2
   exit 1
 fi
 unset _url_target
@@ -66,7 +66,7 @@ if [[ "$_is_replica" == "t" || "$_is_replica" == "true" ]]; then
   echo "BLOQUEADO: O banco alvo está em modo réplica somente leitura. Execução abortada antes de qualquer escrita." >&2
   exit 1
 fi
-if printf '%s' "$_db_name" | grep -qiE '(^|[._-])(prod|production|prd|live|shared)([._-]|$)'; then
+if printf '%s' "$_db_name" | grep -qiE '(^|[._-])(prod|production|prd|live|shared|staging|homolog|hml)([._-]|$)'; then
   echo "BLOQUEADO: Nome do banco (${_db_name}) indica ambiente não descartável. Execução abortada antes de qualquer escrita." >&2
   exit 1
 fi

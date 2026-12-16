@@ -37,7 +37,16 @@ DECLARE
   v_col_check integer := 0;
   v_has_fk_restrict boolean := false;
   v_has_fk_cascade boolean := false;
-  v_chk_cols integer := 0;
+  v_chk_rec record;
+  v_col_re text;
+  v_chk_compact text;
+  v_chk_or_body text;
+  v_chk_match text[];
+  v_chk_vals text[];
+  v_has_chk_evento boolean := false;
+  v_has_chk_status_novo boolean := false;
+  v_has_chk_ator_tipo boolean := false;
+  v_has_chk_detalhes boolean := false;
 BEGIN
   -- 0.1. Compatibilidade de public.integracao_s2s_politicas
   IF to_regclass('public.integracao_s2s_politicas') IS NOT NULL THEN
@@ -200,15 +209,103 @@ BEGIN
       RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Tabela preexistente integracao_s2s_solicitacoes_historico não possui PRIMARY KEY em id.';
     END IF;
 
-    SELECT count(DISTINCT a.attname)::int INTO v_chk_cols
-    FROM pg_constraint c
-    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
-    WHERE c.conrelid = 'public.integracao_s2s_solicitacoes_historico'::regclass
-      AND c.contype = 'c'
-      AND a.attname IN ('evento', 'status_novo', 'ator_tipo', 'detalhes');
+    -- Verifica CHECKs essenciais nas colunas críticas pela definição efetiva (pg_get_constraintdef), sem depender de nomes
+    FOR v_chk_rec IN
+      SELECT
+        a.attname::text AS col_name,
+        c.convalidated,
+        pg_get_constraintdef(c.oid) AS con_def
+      FROM pg_constraint c
+      JOIN pg_attribute a
+        ON a.attrelid = c.conrelid
+       AND a.attnum = c.conkey[1]
+      WHERE c.conrelid = 'public.integracao_s2s_solicitacoes_historico'::regclass
+        AND c.contype = 'c'
+        AND array_length(c.conkey, 1) = 1
+        AND a.attname IN ('evento', 'status_novo', 'ator_tipo', 'detalhes')
+    LOOP
+      IF NOT COALESCE(v_chk_rec.convalidated, false) THEN
+        RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Tabela preexistente integracao_s2s_solicitacoes_historico possui CHECK constraint não validada (NOT VALID) na coluna %.',
+          v_chk_rec.col_name;
+      END IF;
 
-    IF v_chk_cols < 4 THEN
-      RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Tabela preexistente integracao_s2s_solicitacoes_historico não possui todas as CHECK constraints esperadas em (evento, status_novo, ator_tipo, detalhes).';
+      -- Normaliza espaços e ::text preservando ::text[]; aceita coluna com ou sem aspas em pg_get_constraintdef
+      v_col_re := '"?' || v_chk_rec.col_name || '"?';
+      v_chk_compact := replace(
+        replace(
+          replace(
+            regexp_replace(COALESCE(v_chk_rec.con_def, ''), '\s+', '', 'g'),
+            '::text[]',
+            '::__TEXT_ARR__'
+          ),
+          '::text',
+          ''
+        ),
+        '::__TEXT_ARR__',
+        '::text[]'
+      );
+
+      IF v_chk_rec.col_name IN ('evento', 'status_novo', 'ator_tipo') THEN
+        v_chk_vals := NULL;
+
+        -- 1. Forma canônica gerada pelo PostgreSQL para IN (...) ou = ANY (ARRAY[...])
+        v_chk_match := regexp_match(
+          v_chk_compact,
+          format('^CHECK\({1,3}\(?%s\)?=ANY\(ARRAY\[(''[^'']+''(?:,''[^'']+'')*)\]\)\){1,3}$', v_col_re)
+        );
+        IF v_chk_match IS NOT NULL THEN
+          SELECT array_agg(DISTINCT val ORDER BY val) INTO v_chk_vals
+          FROM unnest(string_to_array(v_chk_match[1], ',')) AS val;
+        ELSE
+          -- 2. Forma alternativa por literal de array tipado: = ANY ('{...}'::text[])
+          v_chk_match := regexp_match(
+            v_chk_compact,
+            format('^CHECK\({1,3}\(?%s\)?=ANY\(''\{([^}]+)\}''::text\[\]\)\){1,3}$', v_col_re)
+          );
+          IF v_chk_match IS NOT NULL THEN
+            SELECT array_agg(DISTINCT ('''' || trim(both '"' from elem) || '''') ORDER BY ('''' || trim(both '"' from elem) || ''''))
+            INTO v_chk_vals
+            FROM unnest(string_to_array(v_chk_match[1], ',')) AS elem;
+          ELSIF v_chk_compact ~ '^CHECK\(.+\)$' THEN
+            -- 3. Forma alternativa por disjunções exclusivas de igualdade (OR em qualquer aninhamento de parênteses)
+            v_chk_or_body := regexp_replace(substring(v_chk_compact FROM 6), '[()]', '', 'g');
+            IF v_chk_or_body ~ format(
+              '^(?:(?:%s=''[^'']+''|''[^'']+''=%s)(?:OR(?:%s=''[^'']+''|''[^'']+''=%s))+)$',
+              v_col_re, v_col_re, v_col_re, v_col_re
+            ) THEN
+              SELECT array_agg(DISTINCT m[1] ORDER BY m[1]) INTO v_chk_vals
+              FROM regexp_matches(v_chk_or_body, '(''[^'']+'')', 'g') AS m;
+            END IF;
+          END IF;
+        END IF;
+
+        IF v_chk_rec.col_name = 'evento'
+           AND v_chk_vals = ARRAY['''APROVADA''', '''CANCELADA''', '''CRIADA''', '''REJEITADA'''] THEN
+          v_has_chk_evento := true;
+        ELSIF v_chk_rec.col_name = 'status_novo'
+           AND v_chk_vals = ARRAY['''Aprovada''', '''Cancelada''', '''Pendente''', '''Rejeitada'''] THEN
+          v_has_chk_status_novo := true;
+        ELSIF v_chk_rec.col_name = 'ator_tipo'
+           AND v_chk_vals = ARRAY['''admin''', '''s2s'''] THEN
+          v_has_chk_ator_tipo := true;
+        ELSE
+          RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: CHECK constraint incompatível na coluna % de integracao_s2s_solicitacoes_historico: %.',
+            v_chk_rec.col_name, v_chk_rec.con_def;
+        END IF;
+
+      ELSIF v_chk_rec.col_name = 'detalhes' THEN
+        IF v_chk_compact ~ '^CHECK\({1,3}(?:\(?jsonb_typeof\("?detalhes"?\)\)?=''object''|''object''=\(?jsonb_typeof\("?detalhes"?\)\)?|\(?jsonb_typeof\("?detalhes"?\)\)?=ANY\(ARRAY\[''object''\]\)|\(?jsonb_typeof\("?detalhes"?\)\)?=ANY\(''\{object\}''::text\[\]\))\){1,3}$' THEN
+          v_has_chk_detalhes := true;
+        ELSE
+          RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: CHECK constraint incompatível na coluna detalhes de integracao_s2s_solicitacoes_historico: %.',
+            v_chk_rec.con_def;
+        END IF;
+      END IF;
+    END LOOP;
+
+    IF NOT (v_has_chk_evento AND v_has_chk_status_novo AND v_has_chk_ator_tipo AND v_has_chk_detalhes) THEN
+      RAISE EXCEPTION 'MIGRATION_COMPAT_ERROR: Tabela preexistente integracao_s2s_solicitacoes_historico não possui todas as CHECK constraints esperadas com definição válida (evento=%, status_novo=%, ator_tipo=%, detalhes=%).',
+        v_has_chk_evento, v_has_chk_status_novo, v_has_chk_ator_tipo, v_has_chk_detalhes;
     END IF;
 
     -- Valida dados existentes contra os domínios do contrato

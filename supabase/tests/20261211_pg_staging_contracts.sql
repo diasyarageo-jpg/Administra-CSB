@@ -14,26 +14,166 @@
 \set ON_ERROR_STOP on
 
 -- ----------------------------------------------------------------------------
--- TESTE 1: Gate de compatibilidade (Seção 0) rejeita tabela de histórico com CASCADE
---          ou coluna incompatível antes de alterar constraints/funções
+-- TESTE 1: Gate de compatibilidade (Seção 0.4) valida definições reais via
+--          pg_get_constraintdef na primeira aplicação, na reexecução com histórico
+--          existente, em formas equivalentes e rejeita CASCADE / CHECK incorretas
 -- ----------------------------------------------------------------------------
 BEGIN;
 DO $$
 DECLARE
-  v_err text := '';
   v_has_fk_cascade boolean := false;
+  v_chk_rec record;
+  v_col_re text;
+  v_chk_compact text;
+  v_chk_or_body text;
+  v_chk_match text[];
+  v_chk_vals text[];
+  v_has_chk_evento boolean := false;
+  v_has_chk_status_novo boolean := false;
+  v_has_chk_ator_tipo boolean := false;
+  v_has_chk_detalhes boolean := false;
+  v_rel regclass;
+  v_solic_id uuid := gen_random_uuid();
+  v_rejected_count integer := 0;
 BEGIN
-  -- Simula a mesma checagem de compatibilidade da Seção 0 em tabela temporária isolada
+  -- Helper inline reproduzindo exatamente a validação de Seção 0.4 em tabelas temporárias reais (PostgreSQL pg_get_constraintdef)
+  -- 1A. Cenário de primeira aplicação + reexecução com registro preexistente em tabela válida
+  CREATE TEMP TABLE tmp_hist_valid (
+    id uuid PRIMARY KEY,
+    solicitacao_id uuid NOT NULL,
+    evento text NOT NULL CHECK (evento IN ('CRIADA', 'APROVADA', 'REJEITADA', 'CANCELADA')),
+    status_anterior text,
+    status_novo text NOT NULL CHECK (status_novo IN ('Pendente', 'Aprovada', 'Rejeitada', 'Cancelada')),
+    ator_tipo text NOT NULL CHECK (ator_tipo IN ('s2s', 'admin')),
+    ator_login text NOT NULL,
+    detalhes jsonb NOT NULL CHECK (jsonb_typeof(detalhes) = 'object'),
+    created_at timestamptz NOT NULL DEFAULT now()
+  ) ON COMMIT DROP;
+
+  -- Simula histórico já existente antes de uma reexecução da migration
+  INSERT INTO tmp_hist_valid (id, solicitacao_id, evento, status_anterior, status_novo, ator_tipo, ator_login, detalhes)
+  VALUES (gen_random_uuid(), v_solic_id, 'CRIADA', NULL, 'Pendente', 's2s', 'analista.notifica', '{"origem":"teste"}'::jsonb);
+
+  -- 1B. Cenário com formas equivalentes geradas pelo PostgreSQL (OR aninhado, = ANY ('{...}'::text[]), 'object' = jsonb_typeof)
+  CREATE TEMP TABLE tmp_hist_equiv (
+    id uuid PRIMARY KEY,
+    solicitacao_id uuid NOT NULL,
+    evento text NOT NULL CHECK (((evento = 'CRIADA') OR (evento = 'APROVADA')) OR ((evento = 'REJEITADA') OR (evento = 'CANCELADA'))),
+    status_novo text NOT NULL CHECK (status_novo = ANY ('{Pendente,Aprovada,Rejeitada,Cancelada}'::text[])),
+    ator_tipo text NOT NULL CHECK (ator_tipo = 's2s' OR ator_tipo = 'admin'),
+    detalhes jsonb NOT NULL CHECK ('object' = jsonb_typeof(detalhes))
+  ) ON COMMIT DROP;
+
+  -- Valida as 3 tabelas reais: tmp_hist_valid (reexecução), tmp_hist_equiv (equivalentes) e public.integracao_s2s_solicitacoes_historico (aplicada)
+  FOREACH v_rel IN ARRAY ARRAY[
+    'tmp_hist_valid'::regclass,
+    'tmp_hist_equiv'::regclass,
+    'public.integracao_s2s_solicitacoes_historico'::regclass
+  ]
+  LOOP
+    v_has_chk_evento := false;
+    v_has_chk_status_novo := false;
+    v_has_chk_ator_tipo := false;
+    v_has_chk_detalhes := false;
+
+    FOR v_chk_rec IN
+      SELECT
+        a.attname::text AS col_name,
+        c.convalidated,
+        pg_get_constraintdef(c.oid) AS con_def
+      FROM pg_constraint c
+      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+      WHERE c.conrelid = v_rel
+        AND c.contype = 'c'
+        AND array_length(c.conkey, 1) = 1
+        AND a.attname IN ('evento', 'status_novo', 'ator_tipo', 'detalhes')
+    LOOP
+      IF NOT COALESCE(v_chk_rec.convalidated, false) THEN
+        RAISE EXCEPTION 'TEST_FAILED: CHECK NOT VALID inesperada em %.% (%).', v_rel, v_chk_rec.col_name, v_chk_rec.con_def;
+      END IF;
+
+      v_col_re := '"?' || v_chk_rec.col_name || '"?';
+      v_chk_compact := replace(
+        replace(
+          replace(regexp_replace(COALESCE(v_chk_rec.con_def, ''), '\s+', '', 'g'), '::text[]', '::__TEXT_ARR__'),
+          '::text',
+          ''
+        ),
+        '::__TEXT_ARR__',
+        '::text[]'
+      );
+
+      IF v_chk_rec.col_name IN ('evento', 'status_novo', 'ator_tipo') THEN
+        v_chk_vals := NULL;
+        v_chk_match := regexp_match(
+          v_chk_compact,
+          format('^CHECK\({1,3}\(?%s\)?=ANY\(ARRAY\[(''[^'']+''(?:,''[^'']+'')*)\]\)\){1,3}$', v_col_re)
+        );
+        IF v_chk_match IS NOT NULL THEN
+          SELECT array_agg(DISTINCT val ORDER BY val) INTO v_chk_vals
+          FROM unnest(string_to_array(v_chk_match[1], ',')) AS val;
+        ELSE
+          v_chk_match := regexp_match(
+            v_chk_compact,
+            format('^CHECK\({1,3}\(?%s\)?=ANY\(''\{([^}]+)\}''::text\[\]\)\){1,3}$', v_col_re)
+          );
+          IF v_chk_match IS NOT NULL THEN
+            SELECT array_agg(DISTINCT ('''' || trim(both '"' from elem) || '''') ORDER BY ('''' || trim(both '"' from elem) || ''''))
+            INTO v_chk_vals
+            FROM unnest(string_to_array(v_chk_match[1], ',')) AS elem;
+          ELSIF v_chk_compact ~ '^CHECK\(.+\)$' THEN
+            v_chk_or_body := regexp_replace(substring(v_chk_compact FROM 6), '[()]', '', 'g');
+            IF v_chk_or_body ~ format(
+              '^(?:(?:%s=''[^'']+''|''[^'']+''=%s)(?:OR(?:%s=''[^'']+''|''[^'']+''=%s))+)$',
+              v_col_re, v_col_re, v_col_re, v_col_re
+            ) THEN
+              SELECT array_agg(DISTINCT m[1] ORDER BY m[1]) INTO v_chk_vals
+              FROM regexp_matches(v_chk_or_body, '(''[^'']+'')', 'g') AS m;
+            END IF;
+          END IF;
+        END IF;
+
+        IF v_chk_rec.col_name = 'evento'
+           AND v_chk_vals = ARRAY['''APROVADA''', '''CANCELADA''', '''CRIADA''', '''REJEITADA'''] THEN
+          v_has_chk_evento := true;
+        ELSIF v_chk_rec.col_name = 'status_novo'
+           AND v_chk_vals = ARRAY['''Aprovada''', '''Cancelada''', '''Pendente''', '''Rejeitada'''] THEN
+          v_has_chk_status_novo := true;
+        ELSIF v_chk_rec.col_name = 'ator_tipo'
+           AND v_chk_vals = ARRAY['''admin''', '''s2s'''] THEN
+          v_has_chk_ator_tipo := true;
+        ELSE
+          RAISE EXCEPTION 'TEST_FAILED: Definição real de pg_get_constraintdef não reconhecida para %.%: %', v_rel, v_chk_rec.col_name, v_chk_rec.con_def;
+        END IF;
+      ELSIF v_chk_rec.col_name = 'detalhes' THEN
+        IF v_chk_compact ~ '^CHECK\({1,3}(?:\(?jsonb_typeof\("?detalhes"?\)\)?=''object''|''object''=\(?jsonb_typeof\("?detalhes"?\)\)?|\(?jsonb_typeof\("?detalhes"?\)\)?=ANY\(ARRAY\[''object''\]\)|\(?jsonb_typeof\("?detalhes"?\)\)?=ANY\(''\{object\}''::text\[\]\))\){1,3}$' THEN
+          v_has_chk_detalhes := true;
+        ELSE
+          RAISE EXCEPTION 'TEST_FAILED: Definição real de pg_get_constraintdef não reconhecida para %.detalhes: %', v_rel, v_chk_rec.con_def;
+        END IF;
+      END IF;
+    END LOOP;
+
+    IF NOT (v_has_chk_evento AND v_has_chk_status_novo AND v_has_chk_ator_tipo AND v_has_chk_detalhes) THEN
+      RAISE EXCEPTION 'TEST_FAILED: Nem todas as 4 CHECKs foram validadas em % (evento=%, status_novo=%, ator_tipo=%, detalhes=%).',
+        v_rel, v_has_chk_evento, v_has_chk_status_novo, v_has_chk_ator_tipo, v_has_chk_detalhes;
+    END IF;
+  END LOOP;
+
+  -- 1C. Cenário negativo: ON DELETE CASCADE + CHECKs permissivas/incompletas/NOT VALID devem ser rejeitadas
   CREATE TEMP TABLE tmp_hist_bad (
     id uuid PRIMARY KEY,
     solicitacao_id uuid NOT NULL REFERENCES public.integracao_s2s_solicitacoes(id) ON DELETE CASCADE,
-    evento text NOT NULL,
-    status_novo text NOT NULL,
-    ator_tipo text NOT NULL,
+    evento text NOT NULL CHECK (evento <> ''),
+    status_novo text NOT NULL CHECK (status_novo IN ('Pendente', 'Aprovada', 'Rejeitada', 'Cancelada', 'Arquivada')),
+    ator_tipo text NOT NULL CHECK (ator_tipo IN ('s2s')),
     ator_login text NOT NULL,
-    detalhes jsonb NOT NULL,
+    detalhes jsonb NOT NULL CHECK (jsonb_typeof(detalhes) IN ('object', 'array')),
     created_at timestamptz NOT NULL
   ) ON COMMIT DROP;
+
+  ALTER TABLE tmp_hist_bad ADD CONSTRAINT tmp_chk_evento_not_valid
+    CHECK (evento IN ('CRIADA', 'APROVADA', 'REJEITADA', 'CANCELADA')) NOT VALID;
 
   SELECT bool_or(c.confdeltype = 'c') INTO v_has_fk_cascade
   FROM pg_constraint c
@@ -42,6 +182,64 @@ BEGIN
 
   IF NOT COALESCE(v_has_fk_cascade, false) THEN
     RAISE EXCEPTION 'TEST_FAILED: Esperava confdeltype = c na tabela temporária incompatível.';
+  END IF;
+
+  -- Verifica que todas as 5 CHECKs inválidas/NOT VALID em tmp_hist_bad são rejeitadas
+  FOR v_chk_rec IN
+    SELECT
+      a.attname::text AS col_name,
+      c.convalidated,
+      pg_get_constraintdef(c.oid) AS con_def
+    FROM pg_constraint c
+    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+    WHERE c.conrelid = 'tmp_hist_bad'::regclass
+      AND c.contype = 'c'
+      AND array_length(c.conkey, 1) = 1
+      AND a.attname IN ('evento', 'status_novo', 'ator_tipo', 'detalhes')
+  LOOP
+    IF NOT COALESCE(v_chk_rec.convalidated, false) THEN
+      v_rejected_count := v_rejected_count + 1;
+      CONTINUE;
+    END IF;
+
+    v_col_re := '"?' || v_chk_rec.col_name || '"?';
+    v_chk_compact := replace(
+      replace(
+        replace(regexp_replace(COALESCE(v_chk_rec.con_def, ''), '\s+', '', 'g'), '::text[]', '::__TEXT_ARR__'),
+        '::text',
+        ''
+      ),
+      '::__TEXT_ARR__',
+      '::text[]'
+    );
+    v_chk_vals := NULL;
+
+    IF v_chk_rec.col_name IN ('evento', 'status_novo', 'ator_tipo') THEN
+      v_chk_match := regexp_match(
+        v_chk_compact,
+        format('^CHECK\({1,3}\(?%s\)?=ANY\(ARRAY\[(''[^'']+''(?:,''[^'']+'')*)\]\)\){1,3}$', v_col_re)
+      );
+      IF v_chk_match IS NOT NULL THEN
+        SELECT array_agg(DISTINCT val ORDER BY val) INTO v_chk_vals
+        FROM unnest(string_to_array(v_chk_match[1], ',')) AS val;
+      END IF;
+
+      IF (v_chk_rec.col_name = 'evento' AND v_chk_vals = ARRAY['''APROVADA''', '''CANCELADA''', '''CRIADA''', '''REJEITADA'''])
+         OR (v_chk_rec.col_name = 'status_novo' AND v_chk_vals = ARRAY['''Aprovada''', '''Cancelada''', '''Pendente''', '''Rejeitada'''])
+         OR (v_chk_rec.col_name = 'ator_tipo' AND v_chk_vals = ARRAY['''admin''', '''s2s''']) THEN
+        RAISE EXCEPTION 'TEST_FAILED: CHECK inválida em tmp_hist_bad.% passou indevidamente: %', v_chk_rec.col_name, v_chk_rec.con_def;
+      END IF;
+      v_rejected_count := v_rejected_count + 1;
+    ELSIF v_chk_rec.col_name = 'detalhes' THEN
+      IF v_chk_compact ~ '^CHECK\({1,3}(?:\(?jsonb_typeof\("?detalhes"?\)\)?=''object''|''object''=\(?jsonb_typeof\("?detalhes"?\)\)?|\(?jsonb_typeof\("?detalhes"?\)\)?=ANY\(ARRAY\[''object''\]\)|\(?jsonb_typeof\("?detalhes"?\)\)?=ANY\(''\{object\}''::text\[\]\))\){1,3}$' THEN
+        RAISE EXCEPTION 'TEST_FAILED: CHECK permissiva em tmp_hist_bad.detalhes passou indevidamente: %', v_chk_rec.con_def;
+      END IF;
+      v_rejected_count := v_rejected_count + 1;
+    END IF;
+  END LOOP;
+
+  IF v_rejected_count <> 5 THEN
+    RAISE EXCEPTION 'TEST_FAILED: Esperava rejeição de 5 CHECKs inválidas/NOT VALID em tmp_hist_bad, rejeitou %.', v_rejected_count;
   END IF;
 
   -- Verifica que a tabela oficial real tem confdeltype = 'r' (RESTRICT) e não 'c'

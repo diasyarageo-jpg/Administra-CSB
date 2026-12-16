@@ -1527,9 +1527,144 @@ test('7. Migration incremental 20261211 impõe RLS, gate de compatibilidade pré
   assert.match(sql, /chk_s2s_solic_entidade_tipo CHECK \(\s*entidade_tipo IN \('empreendedor', 'barragem', 'rt'\)\s*\)/i);
   assert.match(sql, /MIGRATION_COMPAT_ERROR/);
   assert.match(sql, /IF v_col_check <> 13 THEN/);
+  assert.match(sql, /pg_get_constraintdef\(c\.oid\)\s+AS\s+con_def/i);
+  assert.match(sql, /c\.convalidated/);
+  assert.match(sql, /v_has_chk_evento[\s\S]*?v_has_chk_status_novo[\s\S]*?v_has_chk_ator_tipo[\s\S]*?v_has_chk_detalhes/);
+  assert.match(sql, /ARRAY\['''APROVADA''',\s*'''CANCELADA''',\s*'''CRIADA''',\s*'''REJEITADA'''\]/);
+  assert.match(sql, /ARRAY\['''Aprovada''',\s*'''Cancelada''',\s*'''Pendente''',\s*'''Rejeitada'''\]/);
+  assert.match(sql, /ARRAY\['''admin''',\s*'''s2s'''\]/);
+  assert.match(sql, /jsonb_typeof\\\("\?detalhes"\?\\\)/);
+  assert.doesNotMatch(sql, /SELECT\s+count\(DISTINCT\s+a\.attname\)::int\s+INTO\s+v_chk_cols/i);
+  const sec04 = sql.slice(
+    sql.indexOf('-- 0.4. Validação estrutural completa'),
+    sql.indexOf('-- 1. ATUALIZAR CONSTRAINTS')
+  );
+  assert.doesNotMatch(sec04, /format\([^)]*%I/);
   assert.match(sql, /v_has_fk_cascade[\s\S]*?confdeltype = 'c'/);
   assert.match(sql, /v_has_fk_restrict[\s\S]*?confdeltype = 'r'/);
   assert.doesNotMatch(sql, /pg_get_constraintdef\([^)]*\)\s+ILIKE/i);
+
+  // Exercita exatamente as expressões de normalização e regex da Seção 0.4 contra saídas reais de pg_get_constraintdef
+  const evaluatePgConstraintDef = (
+    colName: 'evento' | 'status_novo' | 'ator_tipo' | 'detalhes',
+    conDef: string
+  ): boolean => {
+    const colRe = `"?${colName}"?`;
+    const compact = conDef
+      .replace(/\s+/g, '')
+      .replace(/::text\[\]/g, '::__TEXT_ARR__')
+      .replace(/::text/g, '')
+      .replace(/::__TEXT_ARR__/g, '::text[]');
+
+    if (colName === 'detalhes') {
+      return new RegExp(
+        '^CHECK\\({1,3}(?:\\(?jsonb_typeof\\("?detalhes"?\\)\\)?=\'object\'|\'object\'=\\(?jsonb_typeof\\("?detalhes"?\\)\\)?|\\(?jsonb_typeof\\("?detalhes"?\\)\\)?=ANY\\(ARRAY\\[\'object\'\\]\\)|\\(?jsonb_typeof\\("?detalhes"?\\)\\)?=ANY\\(\'\\{object\\}\'::text\\[\\]\\))\\){1,3}$'
+      ).test(compact);
+    }
+
+    let vals: string[] | null = null;
+    const anyArrayMatch = compact.match(
+      new RegExp(`^CHECK\\({1,3}\\(?${colRe}\\)?=ANY\\(ARRAY\\[(\'[^\']+\'(?:,\'[^\']+\')*)\\]\\)\\){1,3}$`)
+    );
+    if (anyArrayMatch) {
+      vals = Array.from(new Set(anyArrayMatch[1].split(','))).sort();
+    } else {
+      const textArrMatch = compact.match(
+        new RegExp(`^CHECK\\({1,3}\\(?${colRe}\\)?=ANY\\(\'\\{([^}]+)\\}\'::text\\[\\]\\)\\){1,3}$`)
+      );
+      if (textArrMatch) {
+        vals = Array.from(
+          new Set(textArrMatch[1].split(',').map(el => `'${el.replace(/^"+|"+$/g, '')}'`))
+        ).sort();
+      } else if (/^CHECK\(.+\)$/.test(compact)) {
+        const orBody = compact.slice(5).replace(/[()]/g, '');
+        const orRegex = new RegExp(
+          `^(?:(?:${colRe}=\'[^\']+\'|\'[^\']+\'=${colRe})(?:OR(?:${colRe}=\'[^\']+\'|\'[^\']+\'=${colRe}))+)$`
+        );
+        if (orRegex.test(orBody)) {
+          vals = Array.from(new Set(orBody.match(/\'[^\']+\'/g) ?? [])).sort();
+        }
+      }
+    }
+
+    const expected: Record<'evento' | 'status_novo' | 'ator_tipo', string[]> = {
+      evento: ["'APROVADA'", "'CANCELADA'", "'CRIADA'", "'REJEITADA'"],
+      status_novo: ["'Aprovada'", "'Cancelada'", "'Pendente'", "'Rejeitada'"],
+      ator_tipo: ["'admin'", "'s2s'"]
+    };
+    return vals !== null && JSON.stringify(vals) === JSON.stringify(expected[colName]);
+  };
+
+  assert.equal(
+    evaluatePgConstraintDef(
+      'evento',
+      "CHECK ((evento = ANY (ARRAY['CRIADA'::text, 'APROVADA'::text, 'REJEITADA'::text, 'CANCELADA'::text])))"
+    ),
+    true
+  );
+  assert.equal(
+    evaluatePgConstraintDef(
+      'evento',
+      'CHECK ((("evento" = ANY (ARRAY[\'CRIADA\'::text, \'APROVADA\'::text, \'REJEITADA\'::text, \'CANCELADA\'::text]))))'
+    ),
+    true
+  );
+  assert.equal(
+    evaluatePgConstraintDef(
+      'evento',
+      "CHECK ((((evento = 'CRIADA'::text) OR (evento = 'APROVADA'::text)) OR ((evento = 'REJEITADA'::text) OR (evento = 'CANCELADA'::text))))"
+    ),
+    true
+  );
+  assert.equal(
+    evaluatePgConstraintDef(
+      'status_novo',
+      "CHECK ((status_novo = ANY (ARRAY['Pendente'::text, 'Aprovada'::text, 'Rejeitada'::text, 'Cancelada'::text])))"
+    ),
+    true
+  );
+  assert.equal(
+    evaluatePgConstraintDef(
+      'status_novo',
+      "CHECK ((status_novo = ANY ('{Pendente,Aprovada,Rejeitada,Cancelada}'::text[])))"
+    ),
+    true
+  );
+  assert.equal(
+    evaluatePgConstraintDef('ator_tipo', "CHECK ((ator_tipo = ANY (ARRAY['s2s'::text, 'admin'::text])))"),
+    true
+  );
+  assert.equal(
+    evaluatePgConstraintDef('ator_tipo', "CHECK (((ator_tipo = 's2s'::text) OR (ator_tipo = 'admin'::text)))"),
+    true
+  );
+  assert.equal(
+    evaluatePgConstraintDef('detalhes', "CHECK ((jsonb_typeof(detalhes) = 'object'::text))"),
+    true
+  );
+  assert.equal(
+    evaluatePgConstraintDef('detalhes', "CHECK (('object'::text = jsonb_typeof(\"detalhes\")))"),
+    true
+  );
+
+  // Casos permissivos ou incorretos devem ser rejeitados
+  assert.equal(evaluatePgConstraintDef('evento', "CHECK ((evento <> ''::text))"), false);
+  assert.equal(
+    evaluatePgConstraintDef(
+      'evento',
+      "CHECK ((evento = ANY (ARRAY['CRIADA'::text, 'APROVADA'::text, 'REJEITADA'::text, 'CANCELADA'::text, 'EXTRA'::text])))"
+    ),
+    false
+  );
+  assert.equal(
+    evaluatePgConstraintDef('evento', "CHECK (((evento = 'CRIADA'::text) OR (evento <> ''::text)))"),
+    false
+  );
+  assert.equal(evaluatePgConstraintDef('ator_tipo', "CHECK ((ator_tipo = ANY (ARRAY['s2s'::text])))"), false);
+  assert.equal(
+    evaluatePgConstraintDef('detalhes', "CHECK ((jsonb_typeof(detalhes) = ANY (ARRAY['object'::text, 'array'::text])))"),
+    false
+  );
 
   // 2. Histórico append-only com imutabilidade real (FK RESTRICT, REVOKE inclusive service_role, triggers)
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.integracao_s2s_solicitacoes_historico/i);
