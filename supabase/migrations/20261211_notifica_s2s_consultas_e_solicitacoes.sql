@@ -1112,7 +1112,7 @@ BEGIN
       END IF;
     END IF;
 
-    -- 3. Referências em empreendedores.empreendimentos JSONB (barragemId exato)
+    -- 3. Referências em empreendedores.empreendimentos JSONB (barragemId/barragem_id exato)
     IF to_regclass('public.empreendedores') IS NOT NULL THEN
       SELECT count(*)::int, COALESCE(jsonb_agg(e.id::text ORDER BY e.id::text), '[]'::jsonb)
       INTO v_cnt, v_ids
@@ -1120,8 +1120,12 @@ BEGIN
            LATERAL jsonb_array_elements(
              CASE WHEN jsonb_typeof(e.empreendimentos) = 'array' THEN e.empreendimentos ELSE '[]'::jsonb END
            ) AS elem
-      WHERE lower(btrim(COALESCE(elem ->> 'situacao', 'Ativo'))) NOT IN ('inativo', 'inativa')
-        AND btrim(COALESCE(elem ->> 'barragemId', elem ->> 'barragem_id', '')) = v_id;
+      WHERE jsonb_typeof(elem) = 'object'
+        AND lower(btrim(COALESCE(elem ->> 'situacao', 'Ativo'))) NOT IN ('inativo', 'inativa')
+        AND COALESCE(
+          NULLIF(btrim(COALESCE(elem ->> 'barragemId', '')), ''),
+          NULLIF(btrim(COALESCE(elem ->> 'barragem_id', '')), '')
+        ) = v_id;
 
       IF v_cnt > 0 THEN
         v_total := v_total + v_cnt;
@@ -1342,9 +1346,10 @@ $$;
 -- (`notificaDataService`, `aceitar_campo_sema`, `executar_conciliacao_assistida`, `s2s_executar_cadastro_novo`,
 -- `criar_solicitacao_vistoria` e escritores locais em `documentos_catalogo`/`documento_vinculos`):
 --   1. `admin_decidir_solicitacao_s2s` adquire `FOR UPDATE` exclusivamente na linha alvo do cadastro mestre;
---   2. Os gatilhos `BEFORE INSERT OR UPDATE` abaixo (nas tabelas filhas presentes no mesmo PostgreSQL)
---      adquirem `FOR SHARE` sobre o(s) registro(s) mestre(s) referenciado(s) em ordem canônica
---      (`barragens` -> `empreendedores` -> `rts`) e rejeitam vínculos ativos cujo pai esteja inativo
+--   2. Os gatilhos `BEFORE INSERT OR UPDATE` abaixo (nas tabelas filhas e também em `public.empreendedores`
+--      para referências `barragemId`/`barragem_id` no JSONB `empreendimentos`) adquirem `FOR SHARE` sobre
+--      o(s) registro(s) mestre(s) referenciado(s) em ordem determinística (`barragens` por `id::text` ->
+--      `empreendedores` -> `rts`) e rejeitam vínculos ativos cujo cadastro referenciado esteja inativo
 --      (`REFERENCED_ENTITY_INACTIVE`, SQLSTATE 23514).
 --   3. Limitação documentada: tabelas externas inexistentes no momento desta migration ou gravadas
 --      em banco fisicamente separado não recebem o trigger automaticamente; se criadas depois no
@@ -1359,6 +1364,8 @@ DECLARE
   v_new jsonb := to_jsonb(NEW);
   v_old jsonb := CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(OLD) ELSE '{}'::jsonb END;
   v_barragem_id text := NULL;
+  v_barragem_ids text[] := ARRAY[]::text[];
+  v_bar_rec record;
   v_empreendedor_id text := NULL;
   v_rt_id text := NULL;
   v_new_state text;
@@ -1366,7 +1373,80 @@ DECLARE
   v_parent_situacao text;
   v_is_reactivation boolean := false;
 BEGIN
-  IF TG_TABLE_NAME = 'barragens' THEN
+  IF TG_TABLE_NAME = 'empreendedores' THEN
+    IF TG_OP = 'INSERT' OR (v_new -> 'empreendimentos') IS DISTINCT FROM (v_old -> 'empreendimentos') THEN
+      WITH new_items AS (
+        SELECT
+          ord,
+          COALESCE(NULLIF(btrim(COALESCE(elem ->> 'id', '')), ''), '') AS item_id,
+          COALESCE(
+            NULLIF(btrim(COALESCE(elem ->> 'barragemId', '')), ''),
+            NULLIF(btrim(COALESCE(elem ->> 'barragem_id', '')), '')
+          ) AS barragem_id,
+          (
+            jsonb_typeof(elem) = 'object'
+            AND lower(btrim(COALESCE(elem ->> 'situacao', 'Ativo'))) NOT IN ('inativo', 'inativa')
+          ) AS is_active
+        FROM jsonb_array_elements(
+          CASE WHEN jsonb_typeof(v_new -> 'empreendimentos') = 'array' THEN v_new -> 'empreendimentos' ELSE '[]'::jsonb END
+        ) WITH ORDINALITY AS t(elem, ord)
+      ),
+      old_items AS (
+        SELECT
+          ord,
+          COALESCE(NULLIF(btrim(COALESCE(elem ->> 'id', '')), ''), '') AS item_id,
+          COALESCE(
+            NULLIF(btrim(COALESCE(elem ->> 'barragemId', '')), ''),
+            NULLIF(btrim(COALESCE(elem ->> 'barragem_id', '')), '')
+          ) AS barragem_id,
+          (
+            jsonb_typeof(elem) = 'object'
+            AND lower(btrim(COALESCE(elem ->> 'situacao', 'Ativo'))) NOT IN ('inativo', 'inativa')
+          ) AS is_active
+        FROM jsonb_array_elements(
+          CASE WHEN jsonb_typeof(v_old -> 'empreendimentos') = 'array' THEN v_old -> 'empreendimentos' ELSE '[]'::jsonb END
+        ) WITH ORDINALITY AS t(elem, ord)
+      ),
+      new_counts AS (
+        SELECT barragem_id, count(*)::int AS cnt
+        FROM new_items
+        WHERE is_active AND barragem_id IS NOT NULL
+        GROUP BY barragem_id
+      ),
+      old_counts AS (
+        SELECT barragem_id, count(*)::int AS cnt
+        FROM old_items
+        WHERE is_active AND barragem_id IS NOT NULL
+        GROUP BY barragem_id
+      )
+      SELECT COALESCE(array_agg(DISTINCT n.barragem_id ORDER BY n.barragem_id), ARRAY[]::text[])
+      INTO v_barragem_ids
+      FROM new_items n
+      LEFT JOIN new_counts nc ON nc.barragem_id = n.barragem_id
+      LEFT JOIN old_counts oc ON oc.barragem_id = n.barragem_id
+      WHERE n.is_active
+        AND n.barragem_id IS NOT NULL
+        AND (
+          TG_OP = 'INSERT'
+          OR COALESCE(nc.cnt, 0) > COALESCE(oc.cnt, 0)
+          OR (
+            n.item_id <> ''
+            AND NOT EXISTS (
+              SELECT 1 FROM old_items o
+              WHERE o.is_active AND o.item_id = n.item_id AND o.barragem_id = n.barragem_id
+            )
+          )
+          OR (
+            n.item_id = ''
+            AND NOT EXISTS (
+              SELECT 1 FROM old_items o
+              WHERE o.is_active AND o.ord = n.ord AND o.barragem_id = n.barragem_id
+            )
+          )
+        );
+    END IF;
+
+  ELSIF TG_TABLE_NAME = 'barragens' THEN
     v_new_state := lower(btrim(COALESCE(v_new ->> 'situacao', 'Ativa')));
     IF v_new_state IN ('inativo', 'inativa') THEN
       RETURN NEW;
@@ -1452,17 +1532,24 @@ BEGIN
     END IF;
   END IF;
 
-  -- Ordem canônica de travamento FOR SHARE: barragens -> empreendedores -> rts
-  IF v_barragem_id IS NOT NULL AND to_regclass('public.barragens') IS NOT NULL THEN
-    SELECT b.situacao::text INTO v_parent_situacao
-    FROM public.barragens b
-    WHERE b.id::text = v_barragem_id
-    FOR SHARE;
+  IF v_barragem_id IS NOT NULL THEN
+    v_barragem_ids := array_append(COALESCE(v_barragem_ids, ARRAY[]::text[]), v_barragem_id);
+  END IF;
 
-    IF FOUND AND lower(btrim(COALESCE(v_parent_situacao, 'Ativa'))) IN ('inativo', 'inativa') THEN
-      RAISE EXCEPTION 'REFERENCED_ENTITY_INACTIVE: Não é possível criar/alterar vínculo para barragem (%) porque está inativa.', v_barragem_id
-        USING ERRCODE = '23514';
-    END IF;
+  -- Ordem canônica de travamento FOR SHARE: barragens (ordenadas por id::text) -> empreendedores -> rts
+  IF COALESCE(array_length(v_barragem_ids, 1), 0) > 0 AND to_regclass('public.barragens') IS NOT NULL THEN
+    FOR v_bar_rec IN
+      SELECT b.id::text AS id, b.situacao::text AS situacao
+      FROM public.barragens b
+      WHERE b.id::text = ANY(v_barragem_ids)
+      ORDER BY b.id::text
+      FOR SHARE
+    LOOP
+      IF lower(btrim(COALESCE(v_bar_rec.situacao, 'Ativa'))) IN ('inativo', 'inativa') THEN
+        RAISE EXCEPTION 'REFERENCED_ENTITY_INACTIVE: Não é possível criar/alterar vínculo para barragem (%) porque está inativa.', v_bar_rec.id
+          USING ERRCODE = '23514';
+      END IF;
+    END LOOP;
   END IF;
 
   IF v_empreendedor_id IS NOT NULL AND to_regclass('public.empreendedores') IS NOT NULL THEN
@@ -1500,6 +1587,7 @@ DECLARE
   v_tbl text;
 BEGIN
   FOREACH v_tbl IN ARRAY ARRAY[
+    'empreendedores',
     'barragens',
     'empreendedor_barragem_titularidade',
     'responsaveis_tecnicos_barragens',
@@ -3114,10 +3202,11 @@ BEGIN
 
     -- Nota de concorrência (READ COMMITTED):
     --   * A trava `FOR UPDATE` na linha alvo (adquirida acima) serializa esta inativação com qualquer
-    --     escritor que tente vincular um registro ativo a este cadastro mestre, pois os triggers
-    --     `trg_s2s_guard_parent_ref` adquirem `FOR SHARE` na linha pai (em ordem canônica) antes de
-    --     gravar. Não fazemos `FOR SHARE` em linhas filhas já existentes porque isso não impede
-    --     novos `INSERT`s e inverteria a ordem de trava (filha -> pai).
+    --     escritor que tente vincular um registro ativo a este cadastro mestre (inclusive referências
+    --     `barragemId`/`barragem_id` gravadas no JSONB `public.empreendedores.empreendimentos`), pois os
+    --     triggers `trg_s2s_guard_parent_ref` adquirem `FOR SHARE` nas linhas referenciadas (em ordem
+    --     determinística) antes de gravar. Não fazemos `FOR SHARE` em linhas filhas já existentes porque
+    --     isso não impede novos `INSERT`s e inverteria a ordem de trava (filha -> pai).
     --   * Re-executa vínculos bloqueantes sob a trava `FOR UPDATE` já adquirida no pai.
 
     -- Re-verifica vínculos bloqueantes sob bloqueio ativo (nenhuma mudança pode furar a decisão)

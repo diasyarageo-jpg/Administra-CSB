@@ -467,3 +467,148 @@ BEGIN
 END
 $$;
 ROLLBACK;
+
+-- ----------------------------------------------------------------------------
+-- TESTE 5: Proteção transacional de referências barragemId/barragem_id no JSONB
+--          public.empreendedores.empreendimentos (trigger trg_s2s_guard_parent_ref)
+-- ----------------------------------------------------------------------------
+BEGIN;
+DO $$
+DECLARE
+  v_has_trg boolean := false;
+  v_emp_1 text := 'emp_jsonb_1_' || replace(gen_random_uuid()::text, '-', '');
+  v_emp_2 text := 'emp_jsonb_2_' || replace(gen_random_uuid()::text, '-', '');
+  v_bar_ativa text := 'bar_jsonb_a_' || replace(gen_random_uuid()::text, '-', '');
+  v_bar_inativa_1 text := 'bar_jsonb_b_' || replace(gen_random_uuid()::text, '-', '');
+  v_bar_inativa_2 text := 'bar_jsonb_c_' || replace(gen_random_uuid()::text, '-', '');
+  v_rejected boolean := false;
+BEGIN
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_trigger t
+    JOIN pg_class c ON c.oid = t.tgrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relname = 'empreendedores'
+      AND t.tgname = 'trg_s2s_guard_parent_ref'
+      AND NOT t.tgisinternal
+  ) INTO v_has_trg;
+
+  IF NOT v_has_trg THEN
+    RAISE EXCEPTION 'TEST_FAILED: Trigger trg_s2s_guard_parent_ref ausente em public.empreendedores.';
+  END IF;
+
+  INSERT INTO public.barragens (id, nome, situacao)
+  VALUES
+    (v_bar_ativa, 'Barragem Ativa JSONB', 'Ativa'),
+    (v_bar_inativa_1, 'Barragem Inativa JSONB 1', 'Inativa'),
+    (v_bar_inativa_2, 'Barragem Inativa JSONB 2', 'Inativa');
+
+  -- 5a. INSERT com referência ativa (barragemId) a barragem inativa deve falhar com 23514
+  v_rejected := false;
+  BEGIN
+    INSERT INTO public.empreendedores (id, tipo_pessoa, nome, cpf_cnpj, situacao, empreendimentos)
+    VALUES (
+      v_emp_1,
+      'Pessoa jurídica',
+      'Emp JSONB Insert Inativa',
+      '11222333000191',
+      'Ativo',
+      jsonb_build_array(jsonb_build_object('id', 'empr_1', 'nome', 'Empr 1', 'barragemId', v_bar_inativa_1, 'situacao', 'Ativo'))
+    );
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM LIKE '%REFERENCED_ENTITY_INACTIVE%' THEN
+      v_rejected := true;
+    END IF;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'TEST_FAILED: INSERT em empreendedores com barragemId inativa deveria falhar com REFERENCED_ENTITY_INACTIVE.';
+  END IF;
+
+  -- 5b. INSERT com item Inativo apontando para barragem inativa deve ser permitido (não é vínculo ativo)
+  INSERT INTO public.empreendedores (id, tipo_pessoa, nome, cpf_cnpj, situacao, empreendimentos)
+  VALUES (
+    v_emp_1,
+    'Pessoa jurídica',
+    'Emp JSONB Base',
+    '11222333000191',
+    'Ativo',
+    jsonb_build_array(jsonb_build_object('id', 'empr_inativo', 'nome', 'Empr Inativo', 'barragem_id', v_bar_inativa_1, 'situacao', 'Inativo'))
+  );
+
+  -- 5c. UPDATE reativando o item inativo para barragem inativa deve falhar com 23514
+  v_rejected := false;
+  BEGIN
+    UPDATE public.empreendedores
+    SET empreendimentos = jsonb_build_array(
+      jsonb_build_object('id', 'empr_inativo', 'nome', 'Empr Reativado', 'barragem_id', v_bar_inativa_1, 'situacao', 'Ativo')
+    )
+    WHERE id = v_emp_1;
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM LIKE '%REFERENCED_ENTITY_INACTIVE%' THEN
+      v_rejected := true;
+    END IF;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'TEST_FAILED: Reativação de vínculo em empreendimentos para barragem inativa deveria falhar com REFERENCED_ENTITY_INACTIVE.';
+  END IF;
+
+  -- 5d. UPDATE inserindo referência ativa (barragem_id) para barragem ativa deve passar
+  UPDATE public.empreendedores
+  SET empreendimentos = empreendimentos || jsonb_build_array(
+    jsonb_build_object('id', 'empr_ativo', 'nome', 'Empr Ativo', 'barragem_id', v_bar_ativa, 'situacao', 'Ativo')
+  )
+  WHERE id = v_emp_1;
+
+  -- 5e. UPDATE alterando barragemId de barragem ativa para barragem inativa deve falhar com 23514
+  v_rejected := false;
+  BEGIN
+    UPDATE public.empreendedores
+    SET empreendimentos = jsonb_build_array(
+      jsonb_build_object('id', 'empr_ativo', 'nome', 'Empr Alterado', 'barragemId', v_bar_inativa_2, 'situacao', 'Ativo')
+    )
+    WHERE id = v_emp_1;
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM LIKE '%REFERENCED_ENTITY_INACTIVE%' THEN
+      v_rejected := true;
+    END IF;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'TEST_FAILED: Alteração de barragemId para barragem inativa deveria falhar com REFERENCED_ENTITY_INACTIVE.';
+  END IF;
+
+  -- 5f. Múltiplas barragens no mesmo JSONB (ordem reversa): rejeita quando uma delas está inativa
+  v_rejected := false;
+  BEGIN
+    INSERT INTO public.empreendedores (id, tipo_pessoa, nome, cpf_cnpj, situacao, empreendimentos)
+    VALUES (
+      v_emp_2,
+      'Pessoa jurídica',
+      'Emp JSONB Multi',
+      '11222333000192',
+      'Ativo',
+      jsonb_build_array(
+        jsonb_build_object('id', 'm2', 'barragemId', v_bar_inativa_2),
+        jsonb_build_object('id', 'm1', 'barragemId', v_bar_ativa)
+      )
+    );
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM LIKE '%REFERENCED_ENTITY_INACTIVE%' THEN
+      v_rejected := true;
+    END IF;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'TEST_FAILED: Multi-referência em empreendimentos contendo barragem inativa deveria falhar.';
+  END IF;
+
+  -- 5g. UPDATE removendo referência inativa e atualizando apenas nome deve passar
+  UPDATE public.empreendedores
+  SET nome = 'Emp JSONB Base Atualizado',
+      empreendimentos = jsonb_build_array(
+        jsonb_build_object('id', 'empr_ativo', 'nome', 'Empr Ativo', 'barragem_id', v_bar_ativa, 'situacao', 'Ativo')
+      )
+  WHERE id = v_emp_1;
+END
+$$;
+ROLLBACK;
+

@@ -7,10 +7,16 @@
 #   - EXECUTAR EXCLUSIVAMENTE EM PROJETO SUPABASE DESCARTÁVEL E ELIMINAR O
 #     PROJETO APÓS OS TESTES.
 #   - NUNCA EXECUTAR EM PRODUÇÃO NEM EM STAGING COMPARTILHADO.
-#   - Este script executa transações reais com COMMIT e gera solicitações e
-#     eventos append-only em `integracao_s2s_solicitacoes` e
-#     `integracao_s2s_solicitacoes_historico` que NÃO podem ser removidos com
-#     segurança (ON DELETE RESTRICT + trigger IMMUTABLE_AUDIT_LOG).
+#   - Este script executa transações reais com COMMIT e deixa os registros
+#     sintéticos do teste persistirem no projeto descartável (incluindo
+#     cadastros sintéticos, vínculos, solicitações e eventos append-only em
+#     `integracao_s2s_solicitacoes`, `integracao_s2s_solicitacoes_historico` e
+#     `historico_alteracoes_dados`). Ele NÃO tenta apagar linhas do histórico
+#     ou solicitações referenciadas e NÃO desativa nem contorna triggers de
+#     imutabilidade (`IMMUTABLE_AUDIT_LOG` / `ON DELETE RESTRICT`).
+#   - Ao final, apenas remove arquivos temporários locais, restaura as
+#     políticas alteradas em `integracao_s2s_politicas` e exibe a contagem e
+#     os identificadores (`RUN_TAG`) dos registros sintéticos remanescentes.
 #   - Exige `psql`, `DATABASE_URL` (não exibida em logs) e confirmação explícita:
 #       DISPOSABLE_SUPABASE_CONFIRM=CONFIRMO_PROJETO_SUPABASE_DESCARTAVEL
 # ==============================================================================
@@ -76,26 +82,37 @@ RUN_TAG="conc_$(date -u +%Y%m%dT%H%M%SZ)_$$"
 ADMIN_AUTH_UID=""
 ADMIN_LOGIN="admin_conc_test"
 POL_EXCL_EMP_B64=""
+POL_EXCL_BAR_B64=""
 POL_ALT_RT_B64=""
 POL_EXCL_EMP_TOUCHED=0
+POL_EXCL_BAR_TOUCHED=0
 POL_ALT_RT_TOUCHED=0
 POL_EXCL_EMP_OUTCOME="não alterada"
+POL_EXCL_BAR_OUTCOME="não alterada"
 POL_ALT_RT_OUTCOME="não alterada"
 
 EMP_ID="${RUN_TAG}_emp"
 EMP_ID_TIT="${RUN_TAG}_emp_tit"
+EMP_JSONB_1="${RUN_TAG}_emp_jsonb_1"
+EMP_JSONB_2="${RUN_TAG}_emp_jsonb_2"
 BAR_ID="${RUN_TAG}_bar"
 BAR_BASE_ID="${BAR_ID}_base"
+BAR_JSONB_1="${RUN_TAG}_bar_jsonb_1"
+BAR_JSONB_2="${RUN_TAG}_bar_jsonb_2"
 RT_ID="${RUN_TAG}_rt"
 RTV_ID="${RUN_TAG}_rtv"
 TITV_ID=$(psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 -c "SELECT gen_random_uuid()::text;")
 IDEM_EXCL_EMP="${RUN_TAG}_excl_emp"
 IDEM_EXCL_RT="${RUN_TAG}_excl_rt"
 IDEM_EXCL_TIT="${RUN_TAG}_excl_tit"
+IDEM_EXCL_BAR_1="${RUN_TAG}_excl_bar_1"
+IDEM_EXCL_BAR_2="${RUN_TAG}_excl_bar_2"
 IDEM_CONC="${RUN_TAG}_idem_conc"
 SOLIC_ID=""
 SOLIC_RT=""
 SOLIC_TIT=""
+SOLIC_BAR_1=""
+SOLIC_BAR_2=""
 SOLIC_CONC_IDS=""
 TMP_FILES=()
 
@@ -109,9 +126,16 @@ make_tmp() {
 cleanup() {
   local exit_code=$?
   local f=""
-  local persist_counts="0|0"
+  local persist_counts="0|0|0|0|0|0|0|0|0"
+  local persist_emp=0
+  local persist_bar=0
+  local persist_rt=0
+  local persist_rtv=0
+  local persist_titv=0
   local persist_solic=0
   local persist_hist=0
+  local persist_op_log=0
+  local persist_audit=0
 
   if [[ "${#TMP_FILES[@]}" -gt 0 ]]; then
     for f in "${TMP_FILES[@]}"; do
@@ -119,26 +143,9 @@ cleanup() {
     done
   fi
 
-  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q <<SQL || true
-DELETE FROM public.integracao_s2s_operacoes_log WHERE idempotency_key LIKE '${RUN_TAG}%';
-DELETE FROM public.empreendedor_barragem_titularidade WHERE id = NULLIF('${TITV_ID}', '')::uuid OR empreendedor_id = '${EMP_ID_TIT}';
-DELETE FROM public.responsaveis_tecnicos_barragens WHERE id = '${RTV_ID}';
-DO \$\$
-BEGIN
-  IF to_regclass('public.documento_vinculos') IS NOT NULL THEN
-    DELETE FROM public.documento_vinculos WHERE empreendedor_id LIKE '${RUN_TAG}%' OR rt_id LIKE '${RUN_TAG}%';
-  END IF;
-  IF to_regclass('public.documentos_catalogo') IS NOT NULL THEN
-    DELETE FROM public.documentos_catalogo WHERE empreendedor_id LIKE '${RUN_TAG}%' OR responsavel_tecnico_id LIKE '${RUN_TAG}%';
-  END IF;
-  IF to_regclass('public.solicitacoes_vistoria') IS NOT NULL THEN
-    DELETE FROM public.solicitacoes_vistoria WHERE barragem_id LIKE '${RUN_TAG}%';
-  END IF;
-END \$\$;
-DELETE FROM public.barragens WHERE id LIKE '${RUN_TAG}%';
-DELETE FROM public.rts WHERE id = '${RT_ID}';
-DELETE FROM public.empreendedores WHERE id IN ('${EMP_ID}', '${EMP_ID_TIT}');
-SQL
+  # Não executa DELETE em histórico append-only, solicitações referenciadas ou cadastros
+  # sintéticos: todos os registros criados permanecem exclusivamente neste projeto
+  # Supabase descartável, mantendo triggers de imutabilidade e FKs intactos.
 
   if [[ "$POL_EXCL_EMP_TOUCHED" -eq 1 ]]; then
     if [[ -n "$POL_EXCL_EMP_B64" ]]; then
@@ -212,25 +219,82 @@ SQL
     fi
   fi
 
-  persist_counts=$(psql "$DATABASE_URL" -At -c "SELECT (SELECT count(*) FROM public.integracao_s2s_solicitacoes WHERE idempotency_key LIKE '${RUN_TAG}%')::text || '|' || (SELECT count(*) FROM public.integracao_s2s_solicitacoes_historico h JOIN public.integracao_s2s_solicitacoes s ON s.id = h.solicitacao_id WHERE s.idempotency_key LIKE '${RUN_TAG}%')::text;" 2>/dev/null || echo "desconhecido|desconhecido")
-  IFS='|' read -r persist_solic persist_hist <<<"$persist_counts"
+  if [[ "$POL_EXCL_BAR_TOUCHED" -eq 1 ]]; then
+    if [[ -n "$POL_EXCL_BAR_B64" ]]; then
+      psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q <<SQL || true
+UPDATE public.integracao_s2s_politicas p
+SET modo = rec.modo,
+    ativo = rec.ativo,
+    parametros = rec.parametros,
+    restricoes = rec.restricoes,
+    atualizado_por_uid = rec.atualizado_por_uid,
+    atualizado_por_login = rec.atualizado_por_login,
+    motivo_ultima_alteracao = rec.motivo_ultima_alteracao,
+    updated_at = rec.updated_at
+FROM jsonb_populate_record(
+  NULL::public.integracao_s2s_politicas,
+  convert_from(decode('${POL_EXCL_BAR_B64}', 'base64'), 'UTF8')::jsonb
+) AS rec
+WHERE p.sistema_origem = 'notifica'
+  AND p.operacao = 'propor_exclusao_barragem';
+SQL
+      POL_EXCL_BAR_OUTCOME="restaurada exatamente para o estado pré-teste"
+    else
+      psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q <<SQL || true
+UPDATE public.integracao_s2s_politicas
+SET ativo = false,
+    modo = 'proposta_aprovacao',
+    atualizado_por_uid = '${ADMIN_AUTH_UID}'::uuid,
+    atualizado_por_login = '${ADMIN_LOGIN}',
+    motivo_ultima_alteracao = 'Inativada ao término do teste de concorrência (${RUN_TAG}): política criada apenas pelo teste.',
+    updated_at = now()
+WHERE sistema_origem = 'notifica'
+  AND operacao = 'propor_exclusao_barragem';
+SQL
+      POL_EXCL_BAR_OUTCOME="criada pelo teste e deixada INATIVA (ativo=false)"
+    fi
+  fi
+
+  persist_counts=$(psql "$DATABASE_URL" -At <<SQL 2>/dev/null || echo "desconhecido|desconhecido|desconhecido|desconhecido|desconhecido|desconhecido|desconhecido|desconhecido|desconhecido"
+SELECT
+  (SELECT count(*) FROM public.empreendedores WHERE id LIKE '${RUN_TAG}%')::text || '|' ||
+  (SELECT count(*) FROM public.barragens WHERE id LIKE '${RUN_TAG}%')::text || '|' ||
+  (SELECT count(*) FROM public.rts WHERE id LIKE '${RUN_TAG}%')::text || '|' ||
+  (SELECT count(*) FROM public.responsaveis_tecnicos_barragens WHERE id = '${RTV_ID}')::text || '|' ||
+  (SELECT count(*) FROM public.empreendedor_barragem_titularidade WHERE empreendedor_id = '${EMP_ID_TIT}')::text || '|' ||
+  (SELECT count(*) FROM public.integracao_s2s_solicitacoes WHERE idempotency_key LIKE '${RUN_TAG}%')::text || '|' ||
+  (SELECT count(*) FROM public.integracao_s2s_solicitacoes_historico h JOIN public.integracao_s2s_solicitacoes s ON s.id = h.solicitacao_id WHERE s.idempotency_key LIKE '${RUN_TAG}%')::text || '|' ||
+  (SELECT count(*) FROM public.integracao_s2s_operacoes_log WHERE idempotency_key LIKE '${RUN_TAG}%')::text || '|' ||
+  (SELECT count(*) FROM public.historico_alteracoes_dados WHERE registro_id LIKE '${RUN_TAG}%')::text;
+SQL
+)
+  IFS='|' read -r persist_emp persist_bar persist_rt persist_rtv persist_titv persist_solic persist_hist persist_op_log persist_audit <<<"$persist_counts"
 
   echo ""
   echo "==================== AUDITORIA DO TESTE DE CONCORRÊNCIA ===================="
   echo "RUN_TAG:                     ${RUN_TAG}"
-  echo "Empreendedores sintéticos:   ${EMP_ID}, ${EMP_ID_TIT}"
-  echo "Barragens sintéticas:        ${BAR_BASE_ID}, ${BAR_ID}"
+  echo "Identificação segura:        prefixo '${RUN_TAG}%' em ids / idempotency_key / registro_id"
+  echo "Empreendedores sintéticos:   ${EMP_ID}, ${EMP_ID_TIT}, ${EMP_JSONB_1}, ${EMP_JSONB_2}"
+  echo "Barragens sintéticas:        ${BAR_BASE_ID}, ${BAR_ID}, ${BAR_JSONB_1}, ${BAR_JSONB_2}"
   echo "RT sintético:                ${RT_ID}"
   echo "Vínculos sintéticos:         ${RTV_ID}, ${TITV_ID}"
-  echo "Solicitações sintéticas IDs: excl_emp=${SOLIC_ID:-nenhuma}, excl_rt=${SOLIC_RT:-nenhuma}, excl_tit=${SOLIC_TIT:-nenhuma}, idem_conc=${SOLIC_CONC_IDS:-nenhuma}"
-  echo "Chaves de idempotência:      ${IDEM_EXCL_EMP}, ${IDEM_EXCL_RT}, ${IDEM_EXCL_TIT}, ${IDEM_CONC}"
+  echo "Solicitações sintéticas IDs: excl_emp=${SOLIC_ID:-nenhuma}, excl_rt=${SOLIC_RT:-nenhuma}, excl_tit=${SOLIC_TIT:-nenhuma}, excl_bar_1=${SOLIC_BAR_1:-nenhuma}, excl_bar_2=${SOLIC_BAR_2:-nenhuma}, idem_conc=${SOLIC_CONC_IDS:-nenhuma}"
+  echo "Chaves de idempotência:      ${IDEM_EXCL_EMP}, ${IDEM_EXCL_RT}, ${IDEM_EXCL_TIT}, ${IDEM_EXCL_BAR_1}, ${IDEM_EXCL_BAR_2}, ${IDEM_CONC}"
   echo "Política propor_exclusao_empreendedor: ${POL_EXCL_EMP_OUTCOME}"
+  echo "Política propor_exclusao_barragem:     ${POL_EXCL_BAR_OUTCOME}"
   echo "Política propor_alteracao_rt:          ${POL_ALT_RT_OUTCOME}"
-  echo "Registros persistentes remanescentes (append-only, NÃO removíveis com segurança):"
-  echo "  - public.integracao_s2s_solicitacoes:           ${persist_solic}"
-  echo "  - public.integracao_s2s_solicitacoes_historico: ${persist_hist}"
-  echo "AVISO OBRIGATÓRIO: Este teste NÃO faz limpeza total e NÃO é seguro para staging"
-  echo "compartilhado; elimine o projeto Supabase descartável após concluir a validação."
+  echo "Registros sintéticos persistentes neste projeto descartável (sem DELETE/bypass):"
+  echo "  - public.empreendedores:                      ${persist_emp} (esperado: 4)"
+  echo "  - public.barragens:                           ${persist_bar} (esperado: 3 a 4)"
+  echo "  - public.rts:                                 ${persist_rt} (esperado: 1)"
+  echo "  - public.responsaveis_tecnicos_barragens:     ${persist_rtv} (esperado: 1)"
+  echo "  - public.empreendedor_barragem_titularidade:  ${persist_titv} (esperado: 1)"
+  echo "  - public.integracao_s2s_solicitacoes:         ${persist_solic} (esperado: 6)"
+  echo "  - public.integracao_s2s_solicitacoes_historico: ${persist_hist} (esperado: 3 a 6)"
+  echo "  - public.integracao_s2s_operacoes_log:        ${persist_op_log} (esperado: 1 a 2)"
+  echo "  - public.historico_alteracoes_dados:          ${persist_audit} (esperado: 2 a 3)"
+  echo "AVISO OBRIGATÓRIO: Nenhum registro sintético foi removido do banco; este teste é"
+  echo "proibido em produção/staging compartilhado. Elimine o projeto Supabase descartável após validar."
   echo "==========================================================================="
 
   exit "$exit_code"
@@ -246,24 +310,31 @@ IFS='|' read -r ADMIN_AUTH_UID ADMIN_LOGIN <<<"$_adm_row"
 unset _adm_row
 
 POL_EXCL_EMP_B64=$(psql "$DATABASE_URL" -At -c "SELECT COALESCE(encode(convert_to(row_to_json(p)::text, 'UTF8'), 'base64'), '') FROM public.integracao_s2s_politicas p WHERE p.sistema_origem = 'notifica' AND p.operacao = 'propor_exclusao_empreendedor' LIMIT 1;")
+POL_EXCL_BAR_B64=$(psql "$DATABASE_URL" -At -c "SELECT COALESCE(encode(convert_to(row_to_json(p)::text, 'UTF8'), 'base64'), '') FROM public.integracao_s2s_politicas p WHERE p.sistema_origem = 'notifica' AND p.operacao = 'propor_exclusao_barragem' LIMIT 1;")
 POL_ALT_RT_B64=$(psql "$DATABASE_URL" -At -c "SELECT COALESCE(encode(convert_to(row_to_json(p)::text, 'UTF8'), 'base64'), '') FROM public.integracao_s2s_politicas p WHERE p.sistema_origem = 'notifica' AND p.operacao = 'propor_alteracao_rt' LIMIT 1;")
 
 echo "==> 1. Preparando registros sintéticos (RUN_TAG=${RUN_TAG})..."
-echo "    IDs: emp=${EMP_ID}, emp_tit=${EMP_ID_TIT}, bar_base=${BAR_BASE_ID}, rt=${RT_ID}"
+echo "    IDs: emp=${EMP_ID}, emp_tit=${EMP_ID_TIT}, emp_jsonb_1=${EMP_JSONB_1}, emp_jsonb_2=${EMP_JSONB_2}, bar_base=${BAR_BASE_ID}, rt=${RT_ID}"
 POL_EXCL_EMP_TOUCHED=1
+POL_EXCL_BAR_TOUCHED=1
 POL_ALT_RT_TOUCHED=1
 
 SOLIC_ID=$(psql "$DATABASE_URL" -qAt -v ON_ERROR_STOP=1 <<SQL
-INSERT INTO public.empreendedores (id, tipo_pessoa, nome, cpf_cnpj, situacao)
+INSERT INTO public.empreendedores (id, tipo_pessoa, nome, cpf_cnpj, situacao, empreendimentos)
 VALUES
-  ('${EMP_ID}', 'Pessoa jurídica', 'Emp Concorrencia ${RUN_TAG}', '11222333000181', 'Ativo'),
-  ('${EMP_ID_TIT}', 'Pessoa jurídica', 'Emp Titularidade ${RUN_TAG}', '11222333000182', 'Ativo');
+  ('${EMP_ID}', 'Pessoa jurídica', 'Emp Concorrencia ${RUN_TAG}', '11222333000181', 'Ativo', '[]'::jsonb),
+  ('${EMP_ID_TIT}', 'Pessoa jurídica', 'Emp Titularidade ${RUN_TAG}', '11222333000182', 'Ativo', '[]'::jsonb),
+  ('${EMP_JSONB_1}', 'Pessoa jurídica', 'Emp JSONB Corrida 1 ${RUN_TAG}', '11222333000183', 'Ativo', '[]'::jsonb),
+  ('${EMP_JSONB_2}', 'Pessoa jurídica', 'Emp JSONB Corrida 2 ${RUN_TAG}', '11222333000184', 'Ativo', jsonb_build_array(jsonb_build_object('id', 'empr_2', 'nome', 'Empr 2', 'barragem_id', '${BAR_JSONB_2}', 'situacao', 'Inativo')));
 
 INSERT INTO public.rts (id, nome, cpf, conselho, uf_conselho, registro, situacao)
 VALUES ('${RT_ID}', 'RT Concorrencia ${RUN_TAG}', '52998224725', 'CREA-MT', 'MT', 'MT${$}', 'Ativo');
 
 INSERT INTO public.barragens (id, nome, situacao)
-VALUES ('${BAR_BASE_ID}', 'Barragem Base ${RUN_TAG}', 'Ativa')
+VALUES
+  ('${BAR_BASE_ID}', 'Barragem Base ${RUN_TAG}', 'Ativa'),
+  ('${BAR_JSONB_1}', 'Barragem JSONB 1 ${RUN_TAG}', 'Ativa'),
+  ('${BAR_JSONB_2}', 'Barragem JSONB 2 ${RUN_TAG}', 'Ativa')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO public.integracao_s2s_politicas (
@@ -273,6 +344,7 @@ INSERT INTO public.integracao_s2s_politicas (
 )
 VALUES
   ('notifica', 'propor_exclusao_empreendedor', 'proposta_aprovacao', true, '${ADMIN_AUTH_UID}'::uuid, '${ADMIN_LOGIN}', '${ADMIN_AUTH_UID}'::uuid, '${ADMIN_LOGIN}', 'Ativação temporária para teste ${RUN_TAG}'),
+  ('notifica', 'propor_exclusao_barragem', 'proposta_aprovacao', true, '${ADMIN_AUTH_UID}'::uuid, '${ADMIN_LOGIN}', '${ADMIN_AUTH_UID}'::uuid, '${ADMIN_LOGIN}', 'Ativação temporária para teste ${RUN_TAG}'),
   ('notifica', 'propor_alteracao_rt', 'proposta_aprovacao', true, '${ADMIN_AUTH_UID}'::uuid, '${ADMIN_LOGIN}', '${ADMIN_AUTH_UID}'::uuid, '${ADMIN_LOGIN}', 'Ativação temporária para teste ${RUN_TAG}')
 ON CONFLICT (sistema_origem, operacao) DO UPDATE
 SET ativo = true,
@@ -464,13 +536,150 @@ if [[ "$EMP_TIT_SIT" == "Inativo" && "$TIT_CNT" -gt 0 ]]; then
   exit 1
 fi
 
-echo "==> 5. Verificação condicional de triggers em tabelas externas/opcionais (solicitacoes_vistoria, documentos_catalogo, documento_vinculos)..."
+echo "==> 5. Corridas reais para empreendedores.empreendimentos (JSONB barragemId/barragem_id) vs inativação de barragem..."
+SOLIC_BAR_1=$(psql "$DATABASE_URL" -qAt -v ON_ERROR_STOP=1 <<SQL
+WITH ins AS (
+  INSERT INTO public.integracao_s2s_solicitacoes (
+    politica_id, sistema_origem, operacao, tipo_solicitacao, entidade_tipo, tabela_nome,
+    registro_id, idempotency_key, jti, usuario_origem, justificativa,
+    dados_propostos, dados_atuais_snapshot, vinculos_verificados, status
+  )
+  SELECT
+    p.id, 'notifica', 'propor_exclusao_barragem', 'EXCLUSAO', 'barragem', 'barragens',
+    '${BAR_JSONB_1}', '${IDEM_EXCL_BAR_1}', gen_random_uuid(), 'analista.conc', 'Corrida JSONB resultado 1',
+    '{"acao":"inativacao_controlada"}'::jsonb, '{"situacao":"Ativa"}'::jsonb, '{"has_blocking_links":false,"total_links":0}'::jsonb, 'Pendente'
+  FROM public.integracao_s2s_politicas p
+  WHERE p.sistema_origem = 'notifica' AND p.operacao = 'propor_exclusao_barragem'
+  RETURNING id
+)
+SELECT id FROM ins;
+SQL
+)
+SOLIC_BAR_2=$(psql "$DATABASE_URL" -qAt -v ON_ERROR_STOP=1 <<SQL
+WITH ins AS (
+  INSERT INTO public.integracao_s2s_solicitacoes (
+    politica_id, sistema_origem, operacao, tipo_solicitacao, entidade_tipo, tabela_nome,
+    registro_id, idempotency_key, jti, usuario_origem, justificativa,
+    dados_propostos, dados_atuais_snapshot, vinculos_verificados, status
+  )
+  SELECT
+    p.id, 'notifica', 'propor_exclusao_barragem', 'EXCLUSAO', 'barragem', 'barragens',
+    '${BAR_JSONB_2}', '${IDEM_EXCL_BAR_2}', gen_random_uuid(), 'analista.conc', 'Corrida JSONB resultado 2',
+    '{"acao":"inativacao_controlada"}'::jsonb, '{"situacao":"Ativa"}'::jsonb, '{"has_blocking_links":false,"total_links":0}'::jsonb, 'Pendente'
+  FROM public.integracao_s2s_politicas p
+  WHERE p.sistema_origem = 'notifica' AND p.operacao = 'propor_exclusao_barragem'
+  RETURNING id
+)
+SELECT id FROM ins;
+SQL
+)
+echo "    Solicitações barragens JSONB: excl_bar_1=${SOLIC_BAR_1}, excl_bar_2=${SOLIC_BAR_2}"
+
+# 5a. Resultado serializado 1: Sessão A trava barragem FOR UPDATE e aprova inativação; Sessão B tenta incluir barragemId no JSONB
+OUT_JB1_A=$(make_tmp)
+OUT_JB1_B=$(make_tmp)
+
+psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 >"$OUT_JB1_A" 2>&1 <<SQL &
+BEGIN;
+SELECT id FROM public.barragens WHERE id = '${BAR_JSONB_1}' FOR UPDATE;
+SELECT pg_sleep(1.5);
+SELECT public.admin_decidir_solicitacao_s2s('${ADMIN_AUTH_UID}'::uuid, '${SOLIC_BAR_1}'::uuid, 'aprovar', 'Inativação barragem sob corrida JSONB 1');
+COMMIT;
+SQL
+PID_JB1_A=$!
+
+sleep 0.3
+psql "$DATABASE_URL" -At >"$OUT_JB1_B" 2>&1 <<SQL &
+UPDATE public.empreendedores
+SET empreendimentos = jsonb_build_array(
+  jsonb_build_object('id', 'empr_1', 'nome', 'Empr Corrida 1', 'barragemId', '${BAR_JSONB_1}', 'situacao', 'Ativo')
+)
+WHERE id = '${EMP_JSONB_1}';
+SQL
+PID_JB1_B=$!
+
+wait "$PID_JB1_A" || true
+wait "$PID_JB1_B" || true
+
+BAR1_SIT=$(psql "$DATABASE_URL" -At -c "SELECT situacao FROM public.barragens WHERE id = '${BAR_JSONB_1}';")
+SOLIC_BAR1_STATUS=$(psql "$DATABASE_URL" -At -c "SELECT status FROM public.integracao_s2s_solicitacoes WHERE id = '${SOLIC_BAR_1}'::uuid;")
+JB1_ACTIVE_CNT=$(psql "$DATABASE_URL" -At -c "SELECT count(*) FROM public.empreendedores e, LATERAL jsonb_array_elements(e.empreendimentos) elem WHERE e.id = '${EMP_JSONB_1}' AND lower(btrim(COALESCE(elem ->> 'situacao', 'Ativo'))) NOT IN ('inativo', 'inativa') AND COALESCE(NULLIF(btrim(COALESCE(elem ->> 'barragemId', '')), ''), NULLIF(btrim(COALESCE(elem ->> 'barragem_id', '')), '')) = '${BAR_JSONB_1}';")
+echo "   -> Resultado 5a (inativação vence): barragem.situacao=${BAR1_SIT}, solic_status=${SOLIC_BAR1_STATUS}, refs_jsonb_ativas=${JB1_ACTIVE_CNT}"
+echo "   -> Sessão A: $(cat "$OUT_JB1_A")"
+echo "   -> Sessão B: $(cat "$OUT_JB1_B")"
+
+if [[ "$BAR1_SIT" == "Inativa" && "$JB1_ACTIVE_CNT" -gt 0 ]]; then
+  echo "FALHA CRÍTICA DE CONCORRÊNCIA (5a): Barragem inativada E referência JSONB ativa incluída!" >&2
+  exit 1
+fi
+if [[ "$BAR1_SIT" != "Inativa" || "$SOLIC_BAR1_STATUS" != "Aprovada" ]] || ! grep -q "REFERENCED_ENTITY_INACTIVE" "$OUT_JB1_B"; then
+  echo "FALHA (5a): Esperava barragens.situacao=Inativa, solic_status=Aprovada e rejeição REFERENCED_ENTITY_INACTIVE na Sessão B." >&2
+  exit 1
+fi
+
+# 5b. Resultado serializado 2: Sessão B reativa referência barragem_id no JSONB (adquirindo FOR SHARE em barragens) e segura antes do COMMIT; Sessão A tenta aprovar inativação
+OUT_JB2_A=$(make_tmp)
+OUT_JB2_B=$(make_tmp)
+
+psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 >"$OUT_JB2_B" 2>&1 <<SQL &
+BEGIN;
+UPDATE public.empreendedores
+SET empreendimentos = jsonb_build_array(
+  jsonb_build_object('id', 'empr_2', 'nome', 'Empr 2 Reativado', 'barragem_id', '${BAR_JSONB_2}', 'situacao', 'Ativo')
+)
+WHERE id = '${EMP_JSONB_2}';
+SELECT pg_sleep(1.5);
+COMMIT;
+SQL
+PID_JB2_B=$!
+
+sleep 0.3
+psql "$DATABASE_URL" -At >"$OUT_JB2_A" 2>&1 <<SQL &
+SELECT public.admin_decidir_solicitacao_s2s('${ADMIN_AUTH_UID}'::uuid, '${SOLIC_BAR_2}'::uuid, 'aprovar', 'Tentativa inativação barragem sob reativação JSONB');
+SQL
+PID_JB2_A=$!
+
+wait "$PID_JB2_B" || true
+wait "$PID_JB2_A" || true
+
+BAR2_SIT=$(psql "$DATABASE_URL" -At -c "SELECT situacao FROM public.barragens WHERE id = '${BAR_JSONB_2}';")
+SOLIC_BAR2_STATUS=$(psql "$DATABASE_URL" -At -c "SELECT status FROM public.integracao_s2s_solicitacoes WHERE id = '${SOLIC_BAR_2}'::uuid;")
+JB2_ACTIVE_CNT=$(psql "$DATABASE_URL" -At -c "SELECT count(*) FROM public.empreendedores e, LATERAL jsonb_array_elements(e.empreendimentos) elem WHERE e.id = '${EMP_JSONB_2}' AND lower(btrim(COALESCE(elem ->> 'situacao', 'Ativo'))) NOT IN ('inativo', 'inativa') AND COALESCE(NULLIF(btrim(COALESCE(elem ->> 'barragemId', '')), ''), NULLIF(btrim(COALESCE(elem ->> 'barragem_id', '')), '')) = '${BAR_JSONB_2}';")
+echo "   -> Resultado 5b (JSONB vence): barragem.situacao=${BAR2_SIT}, solic_status=${SOLIC_BAR2_STATUS}, refs_jsonb_ativas=${JB2_ACTIVE_CNT}"
+echo "   -> Sessão A (Admin): $(cat "$OUT_JB2_A")"
+echo "   -> Sessão B (JSONB): $(cat "$OUT_JB2_B")"
+
+if [[ "$BAR2_SIT" == "Inativa" && "$JB2_ACTIVE_CNT" -gt 0 ]]; then
+  echo "FALHA CRÍTICA DE CONCORRÊNCIA (5b): Barragem inativada com referência JSONB ativa concorrente!" >&2
+  exit 1
+fi
+if [[ "$BAR2_SIT" == "Inativa" || "$SOLIC_BAR2_STATUS" != "Pendente" || "$JB2_ACTIVE_CNT" -ne 1 ]] || ! grep -q "BLOCKING_LINKS_EXIST" "$OUT_JB2_A"; then
+  echo "FALHA (5b): Esperava barragem ativa, solic_status=Pendente, referência JSONB ativa persistida e bloqueio BLOCKING_LINKS_EXIST na Sessão A." >&2
+  exit 1
+fi
+
+echo "==> 5c. Verificação de triggers em public.empreendedores e tabelas externas/opcionais (solicitacoes_vistoria, documentos_catalogo, documento_vinculos)..."
 psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 <<SQL
 DO \$\$
 DECLARE
   v_tbl text;
   v_has_trg boolean;
 BEGIN
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_trigger t
+    JOIN pg_class c ON c.oid = t.tgrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relname = 'empreendedores'
+      AND t.tgname = 'trg_s2s_guard_parent_ref'
+      AND NOT t.tgisinternal
+  ) INTO v_has_trg;
+  IF NOT v_has_trg THEN
+    RAISE EXCEPTION 'FALHA: public.empreendedores está sem trigger trg_s2s_guard_parent_ref';
+  END IF;
+  RAISE NOTICE 'OK: Trigger trg_s2s_guard_parent_ref ativo em public.empreendedores';
+
   FOREACH v_tbl IN ARRAY ARRAY['solicitacoes_vistoria', 'documentos_catalogo', 'documento_vinculos'] LOOP
     IF to_regclass('public.' || v_tbl) IS NOT NULL THEN
       SELECT EXISTS (

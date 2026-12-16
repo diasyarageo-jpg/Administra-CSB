@@ -1711,8 +1711,11 @@ test('7. Migration incremental 20261211 impõe RLS, gate de compatibilidade pré
   assert.match(sql, /WHEN foreign_key_violation THEN/i);
   assert.match(sql, /FOREIGN_KEY_VIOLATION/);
 
-  // 4. Concorrência livre de deadlock (triggers BEFORE INSERT OR UPDATE FOR SHARE -> pais em ordem canônica) e JTI 409
+  // 4. Concorrência livre de deadlock (triggers BEFORE INSERT OR UPDATE FOR SHARE em ordem determinística) e JTI 409
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.trg_s2s_proteger_vinculos_contra_inativacao/i);
+  assert.match(sql, /IF TG_TABLE_NAME = 'empreendedores' THEN[\s\S]*?'empreendimentos'[\s\S]*?barragemId[\s\S]*?barragem_id/);
+  assert.match(sql, /FROM public\.barragens b[\s\S]*?ORDER BY b\.id::text[\s\S]*?FOR SHARE/);
+  assert.match(sql, /FOREACH v_tbl IN ARRAY ARRAY\[[\s\S]*?'empreendedores'[\s\S]*?'barragens'/);
   assert.match(sql, /CREATE TRIGGER trg_s2s_guard_parent_ref BEFORE INSERT OR UPDATE ON public\.%I/i);
   assert.match(sql, /REFERENCED_ENTITY_INACTIVE/);
   assert.doesNotMatch(sql, /FROM public\.responsaveis_tecnicos_barragens r WHERE r\.barragem_id::text = v_solic\.registro_id FOR SHARE/i);
@@ -1723,6 +1726,22 @@ test('7. Migration incremental 20261211 impõe RLS, gate de compatibilidade pré
   assert.match(sql, /uq_s2s_op_log_sistema_jti_sucesso/);
   assert.match(sql, /'em_processamento'/);
   assert.match(sql, /WHEN unique_violation THEN/i);
+
+  const contractsSql = fs.readFileSync(
+    path.join(ROOT_DIR, 'supabase', 'tests', '20261211_pg_staging_contracts.sql'),
+    'utf8'
+  );
+  const concurrencySh = fs.readFileSync(
+    path.join(ROOT_DIR, 'supabase', 'tests', '20261211_pg_staging_concurrency.sh'),
+    'utf8'
+  );
+  assert.match(contractsSql, /TESTE 5:[\s\S]*?public\.empreendedores\.empreendimentos/);
+  assert.match(concurrencySh, /Resultado 5a \(inativação vence\)[\s\S]*?REFERENCED_ENTITY_INACTIVE/);
+  assert.match(concurrencySh, /Resultado 5b \(JSONB vence\)[\s\S]*?BLOCKING_LINKS_EXIST/);
+  assert.doesNotMatch(concurrencySh, /\bDELETE\s+FROM\s+public\.(integracao_s2s_solicitacoes|integracao_s2s_solicitacoes_historico|historico_alteracoes_dados)\b/i);
+  assert.doesNotMatch(concurrencySh, /\bDISABLE\s+TRIGGER\b/i);
+  assert.match(concurrencySh, /SOLIC_BAR1_STATUS/);
+  assert.match(concurrencySh, /SOLIC_BAR2_STATUS/);
 
   // 5 & 6. Exclusão controlada, vínculos bloqueantes e bloqueio integral de escrita de empreendimento
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.s2s_verificar_vinculos_bloqueantes[\s\S]*?\nVOLATILE\b/i);
