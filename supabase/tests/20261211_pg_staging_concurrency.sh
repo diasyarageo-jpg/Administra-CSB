@@ -95,10 +95,12 @@ EMP_ID="${RUN_TAG}_emp"
 EMP_ID_TIT="${RUN_TAG}_emp_tit"
 EMP_JSONB_1="${RUN_TAG}_emp_jsonb_1"
 EMP_JSONB_2="${RUN_TAG}_emp_jsonb_2"
+EMP_DL="${RUN_TAG}_emp_dl"
 BAR_ID="${RUN_TAG}_bar"
 BAR_BASE_ID="${BAR_ID}_base"
 BAR_JSONB_1="${RUN_TAG}_bar_jsonb_1"
 BAR_JSONB_2="${RUN_TAG}_bar_jsonb_2"
+BAR_DL="${RUN_TAG}_bar_dl"
 RT_ID="${RUN_TAG}_rt"
 RTV_ID="${RUN_TAG}_rtv"
 TITV_ID=$(psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 -c "SELECT gen_random_uuid()::text;")
@@ -274,8 +276,8 @@ SQL
   echo "==================== AUDITORIA DO TESTE DE CONCORRÊNCIA ===================="
   echo "RUN_TAG:                     ${RUN_TAG}"
   echo "Identificação segura:        prefixo '${RUN_TAG}%' em ids / idempotency_key / registro_id"
-  echo "Empreendedores sintéticos:   ${EMP_ID}, ${EMP_ID_TIT}, ${EMP_JSONB_1}, ${EMP_JSONB_2}"
-  echo "Barragens sintéticas:        ${BAR_BASE_ID}, ${BAR_ID}, ${BAR_JSONB_1}, ${BAR_JSONB_2}"
+  echo "Empreendedores sintéticos:   ${EMP_ID}, ${EMP_ID_TIT}, ${EMP_JSONB_1}, ${EMP_JSONB_2}, ${EMP_DL}"
+  echo "Barragens sintéticas:        ${BAR_BASE_ID}, ${BAR_ID}, ${BAR_JSONB_1}, ${BAR_JSONB_2}, ${BAR_DL}"
   echo "RT sintético:                ${RT_ID}"
   echo "Vínculos sintéticos:         ${RTV_ID}, ${TITV_ID}"
   echo "Solicitações sintéticas IDs: excl_emp=${SOLIC_ID:-nenhuma}, excl_rt=${SOLIC_RT:-nenhuma}, excl_tit=${SOLIC_TIT:-nenhuma}, excl_bar_1=${SOLIC_BAR_1:-nenhuma}, excl_bar_2=${SOLIC_BAR_2:-nenhuma}, idem_conc=${SOLIC_CONC_IDS:-nenhuma}"
@@ -284,8 +286,8 @@ SQL
   echo "Política propor_exclusao_barragem:     ${POL_EXCL_BAR_OUTCOME}"
   echo "Política propor_alteracao_rt:          ${POL_ALT_RT_OUTCOME}"
   echo "Registros sintéticos persistentes neste projeto descartável (sem DELETE/bypass):"
-  echo "  - public.empreendedores:                      ${persist_emp} (esperado: 4)"
-  echo "  - public.barragens:                           ${persist_bar} (esperado: 3 a 4)"
+  echo "  - public.empreendedores:                      ${persist_emp} (esperado: 5)"
+  echo "  - public.barragens:                           ${persist_bar} (esperado: 4 a 5)"
   echo "  - public.rts:                                 ${persist_rt} (esperado: 1)"
   echo "  - public.responsaveis_tecnicos_barragens:     ${persist_rtv} (esperado: 1)"
   echo "  - public.empreendedor_barragem_titularidade:  ${persist_titv} (esperado: 1)"
@@ -314,7 +316,7 @@ POL_EXCL_BAR_B64=$(psql "$DATABASE_URL" -At -c "SELECT COALESCE(encode(convert_t
 POL_ALT_RT_B64=$(psql "$DATABASE_URL" -At -c "SELECT COALESCE(encode(convert_to(row_to_json(p)::text, 'UTF8'), 'base64'), '') FROM public.integracao_s2s_politicas p WHERE p.sistema_origem = 'notifica' AND p.operacao = 'propor_alteracao_rt' LIMIT 1;")
 
 echo "==> 1. Preparando registros sintéticos (RUN_TAG=${RUN_TAG})..."
-echo "    IDs: emp=${EMP_ID}, emp_tit=${EMP_ID_TIT}, emp_jsonb_1=${EMP_JSONB_1}, emp_jsonb_2=${EMP_JSONB_2}, bar_base=${BAR_BASE_ID}, rt=${RT_ID}"
+echo "    IDs: emp=${EMP_ID}, emp_tit=${EMP_ID_TIT}, emp_jsonb_1=${EMP_JSONB_1}, emp_jsonb_2=${EMP_JSONB_2}, emp_dl=${EMP_DL}, bar_base=${BAR_BASE_ID}, bar_dl=${BAR_DL}, rt=${RT_ID}"
 POL_EXCL_EMP_TOUCHED=1
 POL_EXCL_BAR_TOUCHED=1
 POL_ALT_RT_TOUCHED=1
@@ -325,7 +327,8 @@ VALUES
   ('${EMP_ID}', 'Pessoa jurídica', 'Emp Concorrencia ${RUN_TAG}', '11222333000181', 'Ativo', '[]'::jsonb),
   ('${EMP_ID_TIT}', 'Pessoa jurídica', 'Emp Titularidade ${RUN_TAG}', '11222333000182', 'Ativo', '[]'::jsonb),
   ('${EMP_JSONB_1}', 'Pessoa jurídica', 'Emp JSONB Corrida 1 ${RUN_TAG}', '11222333000183', 'Ativo', '[]'::jsonb),
-  ('${EMP_JSONB_2}', 'Pessoa jurídica', 'Emp JSONB Corrida 2 ${RUN_TAG}', '11222333000184', 'Ativo', jsonb_build_array(jsonb_build_object('id', 'empr_2', 'nome', 'Empr 2', 'barragem_id', '${BAR_JSONB_2}', 'situacao', 'Inativo')));
+  ('${EMP_JSONB_2}', 'Pessoa jurídica', 'Emp JSONB Corrida 2 ${RUN_TAG}', '11222333000184', 'Ativo', jsonb_build_array(jsonb_build_object('id', 'empr_2', 'nome', 'Empr 2', 'barragem_id', '${BAR_JSONB_2}', 'situacao', 'Inativo'))),
+  ('${EMP_DL}', 'Pessoa jurídica', 'Emp Bidirecional ${RUN_TAG}', '11222333000185', 'Ativo', '[]'::jsonb);
 
 INSERT INTO public.rts (id, nome, cpf, conselho, uf_conselho, registro, situacao)
 VALUES ('${RT_ID}', 'RT Concorrencia ${RUN_TAG}', '52998224725', 'CREA-MT', 'MT', 'MT${$}', 'Ativo');
@@ -334,7 +337,8 @@ INSERT INTO public.barragens (id, nome, situacao)
 VALUES
   ('${BAR_BASE_ID}', 'Barragem Base ${RUN_TAG}', 'Ativa'),
   ('${BAR_JSONB_1}', 'Barragem JSONB 1 ${RUN_TAG}', 'Ativa'),
-  ('${BAR_JSONB_2}', 'Barragem JSONB 2 ${RUN_TAG}', 'Ativa')
+  ('${BAR_JSONB_2}', 'Barragem JSONB 2 ${RUN_TAG}', 'Ativa'),
+  ('${BAR_DL}', 'Barragem Bidirecional ${RUN_TAG}', 'Ativa')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO public.integracao_s2s_politicas (
@@ -373,21 +377,20 @@ SQL
 )
 echo "    Solicitação excl_emp=${SOLIC_ID}"
 
-echo "==> 2. Corrida A (Sessão A trava empreendedor FOR UPDATE -> aprova inativação) vs Sessão B (INSERT concorrente em barragens)..."
+echo "==> 2. Corrida A (Sessão A aprova inativação de empreendedor mantendo locks antes do COMMIT) vs Sessão B (INSERT concorrente em barragens)..."
 OUT_A=$(make_tmp)
 OUT_B=$(make_tmp)
 
-# Sessão A adquire FOR UPDATE em empreendedores, aguarda 1.5s e decide aprovação
+# Sessão A executa admin_decidir_solicitacao_s2s (adquire FOR UPDATE + s2s_ref_guard exclusivo) e segura 1.5s antes do COMMIT
 psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 >"$OUT_A" 2>&1 <<SQL &
 BEGIN;
-SELECT id FROM public.empreendedores WHERE id = '${EMP_ID}' FOR UPDATE;
-SELECT pg_sleep(1.5);
 SELECT public.admin_decidir_solicitacao_s2s('${ADMIN_AUTH_UID}'::uuid, '${SOLIC_ID}'::uuid, 'aprovar', 'Aprovação concorrente A');
+SELECT pg_sleep(1.5);
 COMMIT;
 SQL
 PID_A=$!
 
-# Aguarda 0.3s para garantir que Sessão A adquiriu FOR UPDATE primeiro, então Sessão B tenta INSERT em barragens
+# Aguarda 0.3s para garantir que Sessão A adquiriu s2s_ref_guard exclusivo primeiro, então Sessão B tenta INSERT em barragens
 sleep 0.3
 psql "$DATABASE_URL" -At >"$OUT_B" 2>&1 <<SQL &
 INSERT INTO public.barragens (id, nome, empreendedor_id, situacao)
@@ -575,15 +578,14 @@ SQL
 )
 echo "    Solicitações barragens JSONB: excl_bar_1=${SOLIC_BAR_1}, excl_bar_2=${SOLIC_BAR_2}"
 
-# 5a. Resultado serializado 1: Sessão A trava barragem FOR UPDATE e aprova inativação; Sessão B tenta incluir barragemId no JSONB
+# 5a. Resultado serializado 1: Sessão A executa inativação via admin_decidir_solicitacao_s2s e segura antes do COMMIT; Sessão B tenta incluir barragemId no JSONB
 OUT_JB1_A=$(make_tmp)
 OUT_JB1_B=$(make_tmp)
 
 psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 >"$OUT_JB1_A" 2>&1 <<SQL &
 BEGIN;
-SELECT id FROM public.barragens WHERE id = '${BAR_JSONB_1}' FOR UPDATE;
-SELECT pg_sleep(1.5);
 SELECT public.admin_decidir_solicitacao_s2s('${ADMIN_AUTH_UID}'::uuid, '${SOLIC_BAR_1}'::uuid, 'aprovar', 'Inativação barragem sob corrida JSONB 1');
+SELECT pg_sleep(1.5);
 COMMIT;
 SQL
 PID_JB1_A=$!
@@ -617,7 +619,7 @@ if [[ "$BAR1_SIT" != "Inativa" || "$SOLIC_BAR1_STATUS" != "Aprovada" ]] || ! gre
   exit 1
 fi
 
-# 5b. Resultado serializado 2: Sessão B reativa referência barragem_id no JSONB (adquirindo FOR SHARE em barragens) e segura antes do COMMIT; Sessão A tenta aprovar inativação
+# 5b. Resultado serializado 2: Sessão B reativa referência barragem_id no JSONB (adquirindo s2s_ref_guard compartilhado) e segura antes do COMMIT; Sessão A tenta aprovar inativação
 OUT_JB2_A=$(make_tmp)
 OUT_JB2_B=$(make_tmp)
 
@@ -658,27 +660,78 @@ if [[ "$BAR2_SIT" == "Inativa" || "$SOLIC_BAR2_STATUS" != "Pendente" || "$JB2_AC
   exit 1
 fi
 
-echo "==> 5c. Verificação de triggers em public.empreendedores e tabelas externas/opcionais (solicitacoes_vistoria, documentos_catalogo, documento_vinculos)..."
+# 5c. Corrida bidirecional barragem<->empreendedor sem deadlock (40P01):
+# Sessão E grava JSONB em empreendedores (holding tuple(EMP_DL) + s2s_ref_guard compartilhado em BAR_DL)
+# enquanto Sessão B grava empreendedor_id em barragens (holding tuple(BAR_DL) + s2s_ref_guard compartilhado em EMP_DL)
+OUT_DL_E=$(make_tmp)
+OUT_DL_B=$(make_tmp)
+
+psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 >"$OUT_DL_E" 2>&1 <<SQL &
+BEGIN;
+UPDATE public.empreendedores
+SET empreendimentos = jsonb_build_array(
+  jsonb_build_object('id', 'empr_dl', 'nome', 'Empr Bidirecional', 'barragemId', '${BAR_DL}', 'situacao', 'Ativo')
+)
+WHERE id = '${EMP_DL}';
+SELECT pg_sleep(1.8);
+COMMIT;
+SQL
+PID_DL_E=$!
+
+sleep 0.3
+psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 >"$OUT_DL_B" 2>&1 <<SQL &
+BEGIN;
+UPDATE public.barragens
+SET empreendedor_id = '${EMP_DL}'
+WHERE id = '${BAR_DL}';
+SELECT pg_sleep(1.5);
+COMMIT;
+SQL
+PID_DL_B=$!
+
+RC_DL_E=0
+RC_DL_B=0
+wait "$PID_DL_E" || RC_DL_E=$?
+wait "$PID_DL_B" || RC_DL_B=$?
+
+BAR_DL_EMP=$(psql "$DATABASE_URL" -At -c "SELECT COALESCE(empreendedor_id, '') FROM public.barragens WHERE id = '${BAR_DL}';")
+JB_DL_ACTIVE_CNT=$(psql "$DATABASE_URL" -At -c "SELECT count(*) FROM public.empreendedores e, LATERAL jsonb_array_elements(e.empreendimentos) elem WHERE e.id = '${EMP_DL}' AND lower(btrim(COALESCE(elem ->> 'situacao', 'Ativo'))) NOT IN ('inativo', 'inativa') AND COALESCE(NULLIF(btrim(COALESCE(elem ->> 'barragemId', '')), ''), NULLIF(btrim(COALESCE(elem ->> 'barragem_id', '')), '')) = '${BAR_DL}';")
+echo "   -> Resultado 5c (bidirecional barragem<->empreendedor): rc_e=${RC_DL_E}, rc_b=${RC_DL_B}, bar.empreendedor_id=${BAR_DL_EMP}, refs_jsonb_ativas=${JB_DL_ACTIVE_CNT}"
+echo "   -> Sessão E (JSONB): $(cat "$OUT_DL_E")"
+echo "   -> Sessão B (barragens): $(cat "$OUT_DL_B")"
+
+if grep -qiE '(deadlock detected|40P01)' "$OUT_DL_E" "$OUT_DL_B"; then
+  echo "FALHA CRÍTICA DE DEADLOCK (5c): Deadlock detectado na corrida bidirecional barragem<->empreendedor!" >&2
+  exit 1
+fi
+if [[ "$RC_DL_E" -ne 0 || "$RC_DL_B" -ne 0 || "$BAR_DL_EMP" != "$EMP_DL" || "$JB_DL_ACTIVE_CNT" -ne 1 ]]; then
+  echo "FALHA (5c): Esperava ambas as sessões confirmadas sem deadlock (bar.empreendedor_id=${EMP_DL}, refs_jsonb_ativas=1)." >&2
+  exit 1
+fi
+
+echo "==> 5d. Verificação de triggers em public.empreendedores, public.barragens, public.rts e tabelas externas/opcionais (solicitacoes_vistoria, documentos_catalogo, documento_vinculos)..."
 psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 <<SQL
 DO \$\$
 DECLARE
   v_tbl text;
   v_has_trg boolean;
 BEGIN
-  SELECT EXISTS (
-    SELECT 1
-    FROM pg_trigger t
-    JOIN pg_class c ON c.oid = t.tgrelid
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname = 'public'
-      AND c.relname = 'empreendedores'
-      AND t.tgname = 'trg_s2s_guard_parent_ref'
-      AND NOT t.tgisinternal
-  ) INTO v_has_trg;
-  IF NOT v_has_trg THEN
-    RAISE EXCEPTION 'FALHA: public.empreendedores está sem trigger trg_s2s_guard_parent_ref';
-  END IF;
-  RAISE NOTICE 'OK: Trigger trg_s2s_guard_parent_ref ativo em public.empreendedores';
+  FOREACH v_tbl IN ARRAY ARRAY['empreendedores', 'barragens', 'rts'] LOOP
+    SELECT EXISTS (
+      SELECT 1
+      FROM pg_trigger t
+      JOIN pg_class c ON c.oid = t.tgrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public'
+        AND c.relname = v_tbl
+        AND t.tgname = 'trg_s2s_guard_parent_ref'
+        AND NOT t.tgisinternal
+    ) INTO v_has_trg;
+    IF NOT v_has_trg THEN
+      RAISE EXCEPTION 'FALHA: public.% está sem trigger trg_s2s_guard_parent_ref', v_tbl;
+    END IF;
+    RAISE NOTICE 'OK: Trigger trg_s2s_guard_parent_ref ativo em public.%', v_tbl;
+  END LOOP;
 
   FOREACH v_tbl IN ARRAY ARRAY['solicitacoes_vistoria', 'documentos_catalogo', 'documento_vinculos'] LOOP
     IF to_regclass('public.' || v_tbl) IS NOT NULL THEN

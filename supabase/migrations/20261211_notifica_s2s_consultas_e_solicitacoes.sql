@@ -1337,21 +1337,32 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 4B. PROTEÇÃO TRANSACIONAL CONTRA CORRIDA ENTRE INATIVAÇÃO LÓGICA E NOVOS VÍNCULOS
 -- ----------------------------------------------------------------------------
--- Por que NÃO usar `FOR SHARE` apenas em linhas filhas já existentes:
---   * Em PostgreSQL (READ COMMITTED), `SELECT ... FROM child WHERE parent_id = $1 FOR SHARE`
---     trava somente linhas que JÁ existem na tabela filha, não impedindo novos `INSERT`s nem
---     `UPDATE`s de outras linhas que passem a apontar para `parent_id`, além de criar risco de
---     deadlock se um escritor travar a filha antes do pai.
--- Como esta proteção funciona de forma compatível com TODOS os escritores existentes
--- (`notificaDataService`, `aceitar_campo_sema`, `executar_conciliacao_assistida`, `s2s_executar_cadastro_novo`,
--- `criar_solicitacao_vistoria` e escritores locais em `documentos_catalogo`/`documento_vinculos`):
---   1. `admin_decidir_solicitacao_s2s` adquire `FOR UPDATE` exclusivamente na linha alvo do cadastro mestre;
---   2. Os gatilhos `BEFORE INSERT OR UPDATE` abaixo (nas tabelas filhas e também em `public.empreendedores`
---      para referências `barragemId`/`barragem_id` no JSONB `empreendimentos`) adquirem `FOR SHARE` sobre
---      o(s) registro(s) mestre(s) referenciado(s) em ordem determinística (`barragens` por `id::text` ->
---      `empreendedores` -> `rts`) e rejeitam vínculos ativos cujo cadastro referenciado esteja inativo
---      (`REFERENCED_ENTITY_INACTIVE`, SQLSTATE 23514).
---   3. Limitação documentada: tabelas externas inexistentes no momento desta migration ou gravadas
+-- Por que NÃO usar `FOR SHARE` em linhas de `barragens` e `empreendedores` nos triggers:
+--   * Em PostgreSQL (READ COMMITTED), um `UPDATE public.empreendedores` já adquire trava na
+--     tupla do empreendedor (`FOR NO KEY UPDATE`) ANTES de executar triggers `BEFORE UPDATE`.
+--     Da mesma forma, um `UPDATE public.barragens` já adquire trava na tupla da barragem ANTES
+--     de executar seus triggers.
+--   * Se o trigger de `empreendedores` tentar `FOR SHARE` em `barragens` e, em paralelo, o trigger
+--     de `barragens` (ao gravar `empreendedor_id`) tentar `FOR SHARE` em `empreendedores`, ocorre
+--     inversão de ordem de travas de tupla impossível de impedir globalmente e DEADLOCK (40P01).
+-- Como esta proteção funciona sem `FOR SHARE` cruzado entre tuplas mestre:
+--   1. Em vez de travar tuplas mestre com `FOR SHARE`, todos os escritores de vínculos (incluindo
+--      referências `barragemId`/`barragem_id` no JSONB `public.empreendedores.empreendimentos`,
+--      `barragens.empreendedor_id`, `empreendedor_barragem_titularidade`, `responsaveis_tecnicos_barragens`,
+--      `solicitacoes_vistoria`, `documentos_catalogo` e `documento_vinculos`) adquirem trava
+--      consultiva COMPARTILHADA `pg_advisory_xact_lock_shared('s2s_ref_guard:<entidade>:<id>')` e,
+--      em instrução SQL subsequente (novo snapshot READ COMMITTED), leem `situacao` sem `FOR SHARE`.
+--   2. Toda inativação controlada (`admin_decidir_solicitacao_s2s`, após travar apenas a própria linha
+--      alvo `FOR UPDATE`, e também `UPDATE` direto mudando `situacao` para `'Inativo'`/`'Inativa'`
+--      em `barragens`, `empreendedores` e `rts`) adquire trava consultiva EXCLUSIVA
+--      `pg_advisory_xact_lock('s2s_ref_guard:<entidade>:<id>')` e re-executa
+--      `public.s2s_verificar_vinculos_bloqueantes(...)`, rejeitando qualquer inativação direta
+--      quando existirem vínculos bloqueantes (`23514 BLOCKING_LINKS_EXIST`).
+--   3. Resultado: inativação (via S2S ou UPDATE direto) e inclusão/reativação concorrente de vínculos
+--      (inclusive no JSONB `empreendedores.empreendimentos`) ficam mutuamente serializadas por
+--      `s2s_ref_guard:<entidade>:<id>`, enquanto `UPDATE empreendedores` e `UPDATE barragens
+--      (empreendedor_id)` não adquirem `FOR SHARE` na tupla oposta — zero ciclo.
+--   4. Limitação documentada: tabelas externas inexistentes no momento desta migration ou gravadas
 --      em banco fisicamente separado não recebem o trigger automaticamente; se criadas depois no
 --      mesmo banco, é necessário anexar `trg_s2s_proteger_vinculos_contra_inativacao` após o DDL.
 CREATE OR REPLACE FUNCTION public.trg_s2s_proteger_vinculos_contra_inativacao()
@@ -1365,6 +1376,7 @@ DECLARE
   v_old jsonb := CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(OLD) ELSE '{}'::jsonb END;
   v_barragem_id text := NULL;
   v_barragem_ids text[] := ARRAY[]::text[];
+  v_bid text;
   v_bar_rec record;
   v_empreendedor_id text := NULL;
   v_rt_id text := NULL;
@@ -1372,6 +1384,8 @@ DECLARE
   v_old_state text;
   v_parent_situacao text;
   v_is_reactivation boolean := false;
+  v_self_id text := NULLIF(btrim(COALESCE(v_new ->> 'id', '')), '');
+  v_vinculos jsonb;
 BEGIN
   IF TG_TABLE_NAME = 'empreendedores' THEN
     IF TG_OP = 'INSERT' OR (v_new -> 'empreendimentos') IS DISTINCT FROM (v_old -> 'empreendimentos') THEN
@@ -1448,14 +1462,41 @@ BEGIN
 
   ELSIF TG_TABLE_NAME = 'barragens' THEN
     v_new_state := lower(btrim(COALESCE(v_new ->> 'situacao', 'Ativa')));
+    v_old_state := lower(btrim(COALESCE(v_old ->> 'situacao', 'Ativa')));
     IF v_new_state IN ('inativo', 'inativa') THEN
+      IF TG_OP = 'UPDATE' AND v_old_state NOT IN ('inativo', 'inativa') AND v_self_id IS NOT NULL THEN
+        PERFORM pg_catalog.pg_advisory_xact_lock(
+          pg_catalog.hashtextextended('s2s_ref_guard:barragem:' || v_self_id, 0)
+        );
+        v_vinculos := public.s2s_verificar_vinculos_bloqueantes('barragem', v_self_id, NULL);
+        IF COALESCE((v_vinculos ->> 'has_blocking_links')::boolean, false) IS TRUE THEN
+          RAISE EXCEPTION 'BLOCKING_LINKS_EXIST: Não é possível inativar barragem (%) porque existem vínculos bloqueantes (%).',
+            v_self_id, COALESCE(v_vinculos ->> 'total_links', '0')
+            USING ERRCODE = '23514';
+        END IF;
+      END IF;
       RETURN NEW;
     END IF;
-    v_old_state := lower(btrim(COALESCE(v_old ->> 'situacao', 'Ativa')));
     v_is_reactivation := (TG_OP = 'UPDATE' AND v_old_state IN ('inativo', 'inativa'));
     IF TG_OP = 'INSERT' OR v_is_reactivation OR (v_new ->> 'empreendedor_id') IS DISTINCT FROM (v_old ->> 'empreendedor_id') THEN
       v_empreendedor_id := NULLIF(btrim(COALESCE(v_new ->> 'empreendedor_id', '')), '');
     END IF;
+
+  ELSIF TG_TABLE_NAME = 'rts' THEN
+    v_new_state := lower(btrim(COALESCE(v_new ->> 'situacao', 'Ativo')));
+    v_old_state := lower(btrim(COALESCE(v_old ->> 'situacao', 'Ativo')));
+    IF TG_OP = 'UPDATE' AND v_old_state NOT IN ('inativo', 'inativa') AND v_new_state IN ('inativo', 'inativa') AND v_self_id IS NOT NULL THEN
+      PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended('s2s_ref_guard:rt:' || v_self_id, 0)
+      );
+      v_vinculos := public.s2s_verificar_vinculos_bloqueantes('rt', v_self_id, NULL);
+      IF COALESCE((v_vinculos ->> 'has_blocking_links')::boolean, false) IS TRUE THEN
+        RAISE EXCEPTION 'BLOCKING_LINKS_EXIST: Não é possível inativar rt (%) porque existem vínculos bloqueantes (%).',
+          v_self_id, COALESCE(v_vinculos ->> 'total_links', '0')
+          USING ERRCODE = '23514';
+      END IF;
+    END IF;
+    RETURN NEW;
 
   ELSIF TG_TABLE_NAME = 'empreendedor_barragem_titularidade' THEN
     IF COALESCE((v_new ->> 'vigente')::boolean, false) IS NOT TRUE THEN
@@ -1536,14 +1577,25 @@ BEGIN
     v_barragem_ids := array_append(COALESCE(v_barragem_ids, ARRAY[]::text[]), v_barragem_id);
   END IF;
 
-  -- Ordem canônica de travamento FOR SHARE: barragens (ordenadas por id::text) -> empreendedores -> rts
+  SELECT COALESCE(array_agg(DISTINCT x ORDER BY x), ARRAY[]::text[])
+  INTO v_barragem_ids
+  FROM unnest(COALESCE(v_barragem_ids, ARRAY[]::text[])) AS x
+  WHERE x IS NOT NULL AND btrim(x) <> '';
+
+  -- Ordem canônica de travas consultivas compartilhadas (sem FOR SHARE em tuplas mestre):
+  -- s2s_ref_guard:barragem:<id> (ordenado) -> s2s_ref_guard:empreendedor:<id> -> s2s_ref_guard:rt:<id>
   IF COALESCE(array_length(v_barragem_ids, 1), 0) > 0 AND to_regclass('public.barragens') IS NOT NULL THEN
+    FOREACH v_bid IN ARRAY v_barragem_ids LOOP
+      PERFORM pg_catalog.pg_advisory_xact_lock_shared(
+        pg_catalog.hashtextextended('s2s_ref_guard:barragem:' || v_bid, 0)
+      );
+    END LOOP;
+
     FOR v_bar_rec IN
       SELECT b.id::text AS id, b.situacao::text AS situacao
       FROM public.barragens b
       WHERE b.id::text = ANY(v_barragem_ids)
       ORDER BY b.id::text
-      FOR SHARE
     LOOP
       IF lower(btrim(COALESCE(v_bar_rec.situacao, 'Ativa'))) IN ('inativo', 'inativa') THEN
         RAISE EXCEPTION 'REFERENCED_ENTITY_INACTIVE: Não é possível criar/alterar vínculo para barragem (%) porque está inativa.', v_bar_rec.id
@@ -1553,10 +1605,13 @@ BEGIN
   END IF;
 
   IF v_empreendedor_id IS NOT NULL AND to_regclass('public.empreendedores') IS NOT NULL THEN
+    PERFORM pg_catalog.pg_advisory_xact_lock_shared(
+      pg_catalog.hashtextextended('s2s_ref_guard:empreendedor:' || v_empreendedor_id, 0)
+    );
+
     SELECT e.situacao::text INTO v_parent_situacao
     FROM public.empreendedores e
-    WHERE e.id::text = v_empreendedor_id
-    FOR SHARE;
+    WHERE e.id::text = v_empreendedor_id;
 
     IF FOUND AND lower(btrim(COALESCE(v_parent_situacao, 'Ativo'))) IN ('inativo', 'inativa') THEN
       RAISE EXCEPTION 'REFERENCED_ENTITY_INACTIVE: Não é possível criar/alterar vínculo para empreendedor (%) porque está inativo.', v_empreendedor_id
@@ -1565,14 +1620,45 @@ BEGIN
   END IF;
 
   IF v_rt_id IS NOT NULL AND to_regclass('public.rts') IS NOT NULL THEN
+    PERFORM pg_catalog.pg_advisory_xact_lock_shared(
+      pg_catalog.hashtextextended('s2s_ref_guard:rt:' || v_rt_id, 0)
+    );
+
     SELECT r.situacao::text INTO v_parent_situacao
     FROM public.rts r
-    WHERE r.id::text = v_rt_id
-    FOR SHARE;
+    WHERE r.id::text = v_rt_id;
 
     IF FOUND AND lower(btrim(COALESCE(v_parent_situacao, 'Ativo'))) IN ('inativo', 'inativa') THEN
       RAISE EXCEPTION 'REFERENCED_ENTITY_INACTIVE: Não é possível criar/alterar vínculo para rt (%) porque está inativo.', v_rt_id
         USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  -- Serializa e valida inativação direta de empreendedores (após eventuais validações em barragens)
+  IF TG_TABLE_NAME = 'empreendedores' AND TG_OP = 'UPDATE' AND v_self_id IS NOT NULL THEN
+    v_new_state := lower(btrim(COALESCE(v_new ->> 'situacao', 'Ativo')));
+    v_old_state := lower(btrim(COALESCE(v_old ->> 'situacao', 'Ativo')));
+    IF v_old_state NOT IN ('inativo', 'inativa') AND v_new_state IN ('inativo', 'inativa') THEN
+      PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended('s2s_ref_guard:empreendedor:' || v_self_id, 0)
+      );
+      v_vinculos := public.s2s_verificar_vinculos_bloqueantes('empreendedor', v_self_id, NULL);
+      IF COALESCE((v_vinculos ->> 'has_blocking_links')::boolean, false) IS TRUE THEN
+        RAISE EXCEPTION 'BLOCKING_LINKS_EXIST: Não é possível inativar empreendedor (%) porque existem vínculos bloqueantes (%).',
+          v_self_id, COALESCE(v_vinculos ->> 'total_links', '0')
+          USING ERRCODE = '23514';
+      END IF;
+      IF EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(
+          CASE WHEN jsonb_typeof(v_new -> 'empreendimentos') = 'array' THEN v_new -> 'empreendimentos' ELSE '[]'::jsonb END
+        ) AS elem
+        WHERE lower(btrim(COALESCE(elem ->> 'situacao', 'Ativo'))) NOT IN ('inativo', 'inativa')
+      ) THEN
+        RAISE EXCEPTION 'BLOCKING_LINKS_EXIST: Não é possível inativar empreendedor (%) mantendo empreendimentos ativos no payload.',
+          v_self_id
+          USING ERRCODE = '23514';
+      END IF;
     END IF;
   END IF;
 
@@ -1589,6 +1675,7 @@ BEGIN
   FOREACH v_tbl IN ARRAY ARRAY[
     'empreendedores',
     'barragens',
+    'rts',
     'empreendedor_barragem_titularidade',
     'responsaveis_tecnicos_barragens',
     'solicitacoes_vistoria',
@@ -2024,11 +2111,14 @@ BEGIN
 
   ELSIF v_op = 'cadastrar_barragem' THEN
     IF v_emp_id IS NOT NULL THEN
+      PERFORM pg_catalog.pg_advisory_xact_lock_shared(
+        pg_catalog.hashtextextended('s2s_ref_guard:empreendedor:' || v_emp_id, 0)
+      );
+
       SELECT lower(btrim(COALESCE(e.situacao::text, 'Ativo')))
       INTO v_emp_situacao
       FROM public.empreendedores e
-      WHERE e.id = v_emp_id
-      FOR SHARE;
+      WHERE e.id = v_emp_id;
 
       IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'EMPREENDEDOR_NOT_FOUND', 'error', 'Empreendedor referenciado não encontrado no cadastro mestre.');
@@ -2433,15 +2523,18 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'http_status', 400, 'code', 'INVALID_PAYLOAD', 'error', 'Nenhum campo válido proposto para alteração.');
   END IF;
 
-  -- Validação prévia de integridade referencial para barragens.empreendedor_id
+  -- Validação prévia de integridade referencial para barragens.empreendedor_id (sem FOR SHARE cruzado)
   IF v_op = 'propor_alteracao_barragem' AND (v_dados_limpos ? 'empreendedor_id') THEN
     v_fk_emp_id := NULLIF(btrim(COALESCE(v_dados_limpos ->> 'empreendedor_id', '')), '');
     IF v_fk_emp_id IS NOT NULL THEN
+      PERFORM pg_catalog.pg_advisory_xact_lock_shared(
+        pg_catalog.hashtextextended('s2s_ref_guard:empreendedor:' || v_fk_emp_id, 0)
+      );
+
       SELECT lower(btrim(COALESCE(e.situacao::text, 'Ativo')))
       INTO v_fk_emp_situacao
       FROM public.empreendedores e
-      WHERE e.id::text = v_fk_emp_id
-      FOR SHARE;
+      WHERE e.id::text = v_fk_emp_id;
 
       IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'INVALID_FOREIGN_KEY', 'error', 'Empreendedor referenciado em dados.empreendedor_id não existe no cadastro mestre.');
@@ -3201,15 +3294,19 @@ BEGIN
     END IF;
 
     -- Nota de concorrência (READ COMMITTED):
-    --   * A trava `FOR UPDATE` na linha alvo (adquirida acima) serializa esta inativação com qualquer
-    --     escritor que tente vincular um registro ativo a este cadastro mestre (inclusive referências
-    --     `barragemId`/`barragem_id` gravadas no JSONB `public.empreendedores.empreendimentos`), pois os
-    --     triggers `trg_s2s_guard_parent_ref` adquirem `FOR SHARE` nas linhas referenciadas (em ordem
-    --     determinística) antes de gravar. Não fazemos `FOR SHARE` em linhas filhas já existentes porque
-    --     isso não impede novos `INSERT`s e inverteria a ordem de trava (filha -> pai).
-    --   * Re-executa vínculos bloqueantes sob a trava `FOR UPDATE` já adquirida no pai.
+    --   * A trava `FOR UPDATE` na linha alvo (adquirida acima, na mesma ordem `linha -> s2s_ref_guard`
+    --     dos gatilhos BEFORE UPDATE) seguida de `pg_advisory_xact_lock('s2s_ref_guard:<entidade>:<id>')`
+    --     serializa esta inativação com qualquer escritor que tente vincular um registro ativo a este
+    --     cadastro mestre (inclusive referências `barragemId`/`barragem_id` gravadas no JSONB
+    --     `public.empreendedores.empreendimentos`), pois os triggers `trg_s2s_guard_parent_ref` adquirem
+    --     `pg_advisory_xact_lock_shared('s2s_ref_guard:<entidade>:<id>')` e leem o cadastro referenciado
+    --     sem `FOR SHARE` em tupla mestre (evitando inversão de locks entre `barragens` e `empreendedores`).
+    --   * Re-executa vínculos bloqueantes em novo statement READ COMMITTED após obter `s2s_ref_guard` exclusivo.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended('s2s_ref_guard:' || v_solic.entidade_tipo || ':' || v_solic.registro_id, 0)
+    );
 
-    -- Re-verifica vínculos bloqueantes sob bloqueio ativo (nenhuma mudança pode furar a decisão)
+    -- Re-verifica vínculos bloqueantes sob bloqueio exclusivo de referência (nenhuma mudança pode furar a decisão)
     v_vinculos := public.s2s_verificar_vinculos_bloqueantes(
       v_solic.entidade_tipo,
       v_solic.registro_id,
@@ -3265,11 +3362,14 @@ BEGIN
     IF v_solic.tabela_nome = 'barragens' AND (v_dados_limpos ? 'empreendedor_id') THEN
       v_fk_emp_id := NULLIF(btrim(COALESCE(v_dados_limpos ->> 'empreendedor_id', '')), '');
       IF v_fk_emp_id IS NOT NULL THEN
+        PERFORM pg_catalog.pg_advisory_xact_lock_shared(
+          pg_catalog.hashtextextended('s2s_ref_guard:empreendedor:' || v_fk_emp_id, 0)
+        );
+
         SELECT lower(btrim(COALESCE(e.situacao::text, 'Ativo')))
         INTO v_fk_emp_situacao
         FROM public.empreendedores e
-        WHERE e.id::text = v_fk_emp_id
-        FOR SHARE;
+        WHERE e.id::text = v_fk_emp_id;
 
         IF NOT FOUND THEN
           RETURN jsonb_build_object('success', false, 'http_status', 422, 'code', 'INVALID_FOREIGN_KEY', 'error', 'Não é possível aprovar: empreendedor referenciado em empreendedor_id não existe no cadastro mestre.');
