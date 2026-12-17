@@ -612,3 +612,227 @@ END
 $$;
 ROLLBACK;
 
+-- ----------------------------------------------------------------------------
+-- TESTE 6: Inativação direta em barragens, empreendedores e rts sob trava
+--          exclusiva s2s_ref_guard: rejeitada com vínculos bloqueantes
+--          (23514 BLOCKING_LINKS_EXIST), permitida sem vínculos bloqueantes e
+--          aprovação controlada via admin_decidir_solicitacao_s2s preservada.
+-- ----------------------------------------------------------------------------
+BEGIN;
+DO $$
+DECLARE
+  v_tbl text;
+  v_has_trg boolean := false;
+  v_bar_link text := 'bar_dir_lnk_' || replace(gen_random_uuid()::text, '-', '');
+  v_bar_child text := 'bar_dir_chd_' || replace(gen_random_uuid()::text, '-', '');
+  v_bar_admin text := 'bar_dir_adm_' || replace(gen_random_uuid()::text, '-', '');
+  v_bar_admin_blk text := 'bar_dir_blk_' || replace(gen_random_uuid()::text, '-', '');
+  v_emp_link text := 'emp_dir_lnk_' || replace(gen_random_uuid()::text, '-', '');
+  v_emp_payload text := 'emp_dir_pay_' || replace(gen_random_uuid()::text, '-', '');
+  v_rt_link text := 'rt_dir_lnk_' || replace(gen_random_uuid()::text, '-', '');
+  v_rt_adm_blk text := 'rt_dir_blk_' || replace(gen_random_uuid()::text, '-', '');
+  v_rtv_id text := 'rtv_dir_lnk_' || replace(gen_random_uuid()::text, '-', '');
+  v_rtv_blk_id text := 'rtv_dir_blk_' || replace(gen_random_uuid()::text, '-', '');
+  v_rejected boolean := false;
+  v_sit text;
+  v_admin_uid uuid;
+  v_pol_id uuid;
+  v_solic_ok_id uuid := gen_random_uuid();
+  v_solic_blk_id uuid := gen_random_uuid();
+  v_dec_res jsonb;
+BEGIN
+  FOREACH v_tbl IN ARRAY ARRAY['barragens', 'empreendedores', 'rts'] LOOP
+    SELECT EXISTS (
+      SELECT 1
+      FROM pg_trigger t
+      JOIN pg_class c ON c.oid = t.tgrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public'
+        AND c.relname = v_tbl
+        AND t.tgname = 'trg_s2s_guard_parent_ref'
+        AND NOT t.tgisinternal
+    ) INTO v_has_trg;
+    IF NOT v_has_trg THEN
+      RAISE EXCEPTION 'TEST_FAILED: Trigger trg_s2s_guard_parent_ref ausente em public.%', v_tbl;
+    END IF;
+  END LOOP;
+
+  INSERT INTO public.barragens (id, nome, situacao)
+  VALUES
+    (v_bar_link, 'Barragem Direta Vinculada', 'Ativa'),
+    (v_bar_admin, 'Barragem Aprovacao Controlada', 'Ativa'),
+    (v_bar_admin_blk, 'Barragem Aprovacao Bloqueada', 'Ativa');
+
+  INSERT INTO public.empreendedores (id, tipo_pessoa, nome, cpf_cnpj, situacao, empreendimentos)
+  VALUES
+    (
+      v_emp_link,
+      'Pessoa jurídica',
+      'Empreendedor Direto Vinculado',
+      '11222333000193',
+      'Ativo',
+      jsonb_build_array(
+        jsonb_build_object('id', 'empr_lnk_1', 'nome', 'Empr Vinculado', 'barragemId', v_bar_link, 'situacao', 'Ativo')
+      )
+    ),
+    (
+      v_emp_payload,
+      'Pessoa jurídica',
+      'Empreendedor Direto Payload',
+      '11222333000194',
+      'Ativo',
+      '[]'::jsonb
+    );
+
+  INSERT INTO public.barragens (id, nome, empreendedor_id, situacao)
+  VALUES (v_bar_child, 'Barragem Filha Empreendedor', v_emp_link, 'Ativa');
+
+  INSERT INTO public.rts (id, nome, cpf, conselho, uf_conselho, registro, situacao)
+  VALUES
+    (v_rt_link, 'RT Direto Vinculado', '52998224725', 'CREA-MT', 'MT', 'MT777771', 'Ativo'),
+    (v_rt_adm_blk, 'RT Admin Bloqueio', '52998224725', 'CREA-MT', 'MT', 'MT777772', 'Ativo');
+
+  INSERT INTO public.responsaveis_tecnicos_barragens (id, barragem_id, rt_id, situacao)
+  VALUES
+    (v_rtv_id, v_bar_link, v_rt_link, 'Ativo'),
+    (v_rtv_blk_id, v_bar_admin_blk, v_rt_adm_blk, 'Ativo');
+
+  -- 6a. Inativação direta de barragem com vínculos ativos deve falhar com BLOCKING_LINKS_EXIST (23514)
+  v_rejected := false;
+  BEGIN
+    UPDATE public.barragens SET situacao = 'Inativa' WHERE id = v_bar_link;
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM LIKE '%BLOCKING_LINKS_EXIST%' THEN
+      v_rejected := true;
+    END IF;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'TEST_FAILED: Inativação direta de barragem com vínculos ativos deveria falhar com BLOCKING_LINKS_EXIST.';
+  END IF;
+
+  -- 6b. Inativação direta de RT com vínculo ativo deve falhar com BLOCKING_LINKS_EXIST (23514)
+  v_rejected := false;
+  BEGIN
+    UPDATE public.rts SET situacao = 'Inativo' WHERE id = v_rt_link;
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM LIKE '%BLOCKING_LINKS_EXIST%' THEN
+      v_rejected := true;
+    END IF;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'TEST_FAILED: Inativação direta de RT com vínculo ativo deveria falhar com BLOCKING_LINKS_EXIST.';
+  END IF;
+
+  -- 6c. Inativação direta de empreendedor com vínculos ativos (FK + JSONB) deve falhar com BLOCKING_LINKS_EXIST (23514)
+  v_rejected := false;
+  BEGIN
+    UPDATE public.empreendedores SET situacao = 'Inativo' WHERE id = v_emp_link;
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM LIKE '%BLOCKING_LINKS_EXIST%' THEN
+      v_rejected := true;
+    END IF;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'TEST_FAILED: Inativação direta de empreendedor com vínculos ativos deveria falhar com BLOCKING_LINKS_EXIST.';
+  END IF;
+
+  -- 6d. Inativação direta de empreendedor mantendo empreendimento ativo no próprio payload JSONB deve falhar
+  v_rejected := false;
+  BEGIN
+    UPDATE public.empreendedores
+    SET situacao = 'Inativo',
+        empreendimentos = jsonb_build_array(
+          jsonb_build_object('id', 'empr_pay_1', 'nome', 'Empr Ativo Sem Barragem', 'situacao', 'Ativo')
+        )
+    WHERE id = v_emp_payload;
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM LIKE '%BLOCKING_LINKS_EXIST%' THEN
+      v_rejected := true;
+    END IF;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'TEST_FAILED: Inativação direta de empreendedor com item ativo em empreendimentos deveria falhar com BLOCKING_LINKS_EXIST.';
+  END IF;
+
+  -- 6e. Encerramento/remoção dos vínculos permite inativação direta nos 3 cadastros mestres
+  UPDATE public.responsaveis_tecnicos_barragens SET situacao = 'Inativo' WHERE id = v_rtv_id;
+  UPDATE public.barragens SET empreendedor_id = NULL WHERE id = v_bar_child;
+  UPDATE public.empreendedores SET empreendimentos = '[]'::jsonb WHERE id = v_emp_link;
+
+  UPDATE public.rts SET situacao = 'Inativo' WHERE id = v_rt_link;
+  SELECT situacao INTO v_sit FROM public.rts WHERE id = v_rt_link;
+  IF v_sit <> 'Inativo' THEN
+    RAISE EXCEPTION 'TEST_FAILED: Inativação direta de RT sem vínculos falhou (situacao=%).', v_sit;
+  END IF;
+
+  UPDATE public.barragens SET situacao = 'Inativa' WHERE id = v_bar_link;
+  SELECT situacao INTO v_sit FROM public.barragens WHERE id = v_bar_link;
+  IF v_sit <> 'Inativa' THEN
+    RAISE EXCEPTION 'TEST_FAILED: Inativação direta de barragem sem vínculos falhou (situacao=%).', v_sit;
+  END IF;
+
+  UPDATE public.empreendedores SET situacao = 'Inativo' WHERE id = v_emp_link;
+  SELECT situacao INTO v_sit FROM public.empreendedores WHERE id = v_emp_link;
+  IF v_sit <> 'Inativo' THEN
+    RAISE EXCEPTION 'TEST_FAILED: Inativação direta de empreendedor sem vínculos falhou (situacao=%).', v_sit;
+  END IF;
+
+  UPDATE public.empreendedores SET situacao = 'Inativo', empreendimentos = '[]'::jsonb WHERE id = v_emp_payload;
+  SELECT situacao INTO v_sit FROM public.empreendedores WHERE id = v_emp_payload;
+  IF v_sit <> 'Inativo' THEN
+    RAISE EXCEPTION 'TEST_FAILED: Inativação direta de empreendedor sem payload ativo falhou (situacao=%).', v_sit;
+  END IF;
+
+  -- 6f. Aprovação controlada via admin_decidir_solicitacao_s2s continua funcionando (bloqueia com vínculo; aprova sem vínculo)
+  SELECT u.auth_user_id INTO v_admin_uid
+  FROM public.usuarios u
+  WHERE u.papel = 'Administrador' AND u.situacao = 'Ativo'
+  LIMIT 1;
+
+  IF v_admin_uid IS NOT NULL THEN
+    INSERT INTO public.integracao_s2s_politicas (sistema_origem, operacao, modo, ativo)
+    VALUES ('notifica', 'propor_exclusao_barragem', 'proposta_aprovacao', true)
+    ON CONFLICT (sistema_origem, operacao) DO UPDATE SET ativo = true, modo = 'proposta_aprovacao'
+    RETURNING id INTO v_pol_id;
+
+    INSERT INTO public.integracao_s2s_solicitacoes (
+      id, politica_id, sistema_origem, operacao, tipo_solicitacao, entidade_tipo, tabela_nome,
+      registro_id, idempotency_key, jti, usuario_origem, justificativa,
+      dados_propostos, dados_atuais_snapshot, vinculos_verificados, status
+    )
+    VALUES
+      (
+        v_solic_blk_id, v_pol_id, 'notifica', 'propor_exclusao_barragem', 'EXCLUSAO', 'barragem', 'barragens',
+        v_bar_admin_blk, 'idem-stg-blk-' || v_solic_blk_id::text, gen_random_uuid(), 'analista.stg',
+        'Teste aprovação controlada bloqueada por vínculo', '{"acao":"inativacao_controlada"}'::jsonb,
+        '{"situacao":"Ativa"}'::jsonb, '{"has_blocking_links":false,"total_links":0}'::jsonb, 'Pendente'
+      ),
+      (
+        v_solic_ok_id, v_pol_id, 'notifica', 'propor_exclusao_barragem', 'EXCLUSAO', 'barragem', 'barragens',
+        v_bar_admin, 'idem-stg-ok-' || v_solic_ok_id::text, gen_random_uuid(), 'analista.stg',
+        'Teste aprovação controlada sem vínculos', '{"acao":"inativacao_controlada"}'::jsonb,
+        '{"situacao":"Ativa"}'::jsonb, '{"has_blocking_links":false,"total_links":0}'::jsonb, 'Pendente'
+      );
+
+    v_dec_res := public.admin_decidir_solicitacao_s2s(
+      v_admin_uid, v_solic_blk_id, 'aprovar', 'Tentativa de aprovação controlada com vínculo ativo'
+    );
+    IF COALESCE((v_dec_res ->> 'success')::boolean, false) IS TRUE OR v_dec_res ->> 'code' <> 'BLOCKING_LINKS_EXIST' THEN
+      RAISE EXCEPTION 'TEST_FAILED: admin_decidir_solicitacao_s2s com vínculo deveria retornar BLOCKING_LINKS_EXIST, recebeu: %', v_dec_res;
+    END IF;
+
+    v_dec_res := public.admin_decidir_solicitacao_s2s(
+      v_admin_uid, v_solic_ok_id, 'aprovar', 'Aprovação controlada sem vínculos bloqueantes'
+    );
+    IF COALESCE((v_dec_res ->> 'success')::boolean, false) IS NOT TRUE OR v_dec_res ->> 'status' <> 'Aprovada' THEN
+      RAISE EXCEPTION 'TEST_FAILED: admin_decidir_solicitacao_s2s sem vínculos deveria aprovar, recebeu: %', v_dec_res;
+    END IF;
+
+    SELECT situacao INTO v_sit FROM public.barragens WHERE id = v_bar_admin;
+    IF v_sit <> 'Inativa' THEN
+      RAISE EXCEPTION 'TEST_FAILED: admin_decidir_solicitacao_s2s aprovada não inativou a barragem (situacao=%).', v_sit;
+    END IF;
+  END IF;
+END
+$$;
+ROLLBACK;

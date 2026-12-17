@@ -30,6 +30,10 @@ if [[ -z "${DATABASE_URL:-}" ]]; then
   echo "BLOQUEADO: Defina DATABASE_URL apontando exclusivamente para um projeto Supabase descartável." >&2
   exit 1
 fi
+if ! command -v psql >/dev/null 2>&1; then
+  echo "BLOQUEADO: Cliente psql não encontrado no PATH." >&2
+  exit 1
+fi
 
 for env_var in NODE_ENV APP_ENV VERCEL_ENV SUPABASE_ENV ENVIRONMENT; do
   env_val="${!env_var:-}"
@@ -95,13 +99,18 @@ EMP_ID="${RUN_TAG}_emp"
 EMP_ID_TIT="${RUN_TAG}_emp_tit"
 EMP_JSONB_1="${RUN_TAG}_emp_jsonb_1"
 EMP_JSONB_2="${RUN_TAG}_emp_jsonb_2"
+EMP_DIR_1="${RUN_TAG}_emp_dir_1"
+EMP_DIR_2="${RUN_TAG}_emp_dir_2"
 EMP_DL="${RUN_TAG}_emp_dl"
 BAR_ID="${RUN_TAG}_bar"
 BAR_BASE_ID="${BAR_ID}_base"
 BAR_JSONB_1="${RUN_TAG}_bar_jsonb_1"
 BAR_JSONB_2="${RUN_TAG}_bar_jsonb_2"
+BAR_DIR_1="${RUN_TAG}_bar_dir_1"
+BAR_DIR_2="${RUN_TAG}_bar_dir_2"
 BAR_DL="${RUN_TAG}_bar_dl"
 RT_ID="${RUN_TAG}_rt"
+RT_DIR_FREE="${RUN_TAG}_rt_dir_free"
 RTV_ID="${RUN_TAG}_rtv"
 TITV_ID=$(psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 -c "SELECT gen_random_uuid()::text;")
 IDEM_EXCL_EMP="${RUN_TAG}_excl_emp"
@@ -276,9 +285,9 @@ SQL
   echo "==================== AUDITORIA DO TESTE DE CONCORRÊNCIA ===================="
   echo "RUN_TAG:                     ${RUN_TAG}"
   echo "Identificação segura:        prefixo '${RUN_TAG}%' em ids / idempotency_key / registro_id"
-  echo "Empreendedores sintéticos:   ${EMP_ID}, ${EMP_ID_TIT}, ${EMP_JSONB_1}, ${EMP_JSONB_2}, ${EMP_DL}"
-  echo "Barragens sintéticas:        ${BAR_BASE_ID}, ${BAR_ID}, ${BAR_JSONB_1}, ${BAR_JSONB_2}, ${BAR_DL}"
-  echo "RT sintético:                ${RT_ID}"
+  echo "Empreendedores sintéticos:   ${EMP_ID}, ${EMP_ID_TIT}, ${EMP_JSONB_1}, ${EMP_JSONB_2}, ${EMP_DIR_1}, ${EMP_DIR_2}, ${EMP_DL}"
+  echo "Barragens sintéticas:        ${BAR_BASE_ID}, ${BAR_ID}, ${BAR_JSONB_1}, ${BAR_JSONB_2}, ${BAR_DIR_1}, ${BAR_DIR_2}, ${BAR_DL}"
+  echo "RTs sintéticos:              ${RT_ID}, ${RT_DIR_FREE}"
   echo "Vínculos sintéticos:         ${RTV_ID}, ${TITV_ID}"
   echo "Solicitações sintéticas IDs: excl_emp=${SOLIC_ID:-nenhuma}, excl_rt=${SOLIC_RT:-nenhuma}, excl_tit=${SOLIC_TIT:-nenhuma}, excl_bar_1=${SOLIC_BAR_1:-nenhuma}, excl_bar_2=${SOLIC_BAR_2:-nenhuma}, idem_conc=${SOLIC_CONC_IDS:-nenhuma}"
   echo "Chaves de idempotência:      ${IDEM_EXCL_EMP}, ${IDEM_EXCL_RT}, ${IDEM_EXCL_TIT}, ${IDEM_EXCL_BAR_1}, ${IDEM_EXCL_BAR_2}, ${IDEM_CONC}"
@@ -286,15 +295,15 @@ SQL
   echo "Política propor_exclusao_barragem:     ${POL_EXCL_BAR_OUTCOME}"
   echo "Política propor_alteracao_rt:          ${POL_ALT_RT_OUTCOME}"
   echo "Registros sintéticos persistentes neste projeto descartável (sem DELETE/bypass):"
-  echo "  - public.empreendedores:                      ${persist_emp} (esperado: 5)"
-  echo "  - public.barragens:                           ${persist_bar} (esperado: 4 a 5)"
-  echo "  - public.rts:                                 ${persist_rt} (esperado: 1)"
+  echo "  - public.empreendedores:                      ${persist_emp} (esperado: 7)"
+  echo "  - public.barragens:                           ${persist_bar} (esperado: 6 a 7)"
+  echo "  - public.rts:                                 ${persist_rt} (esperado: 2)"
   echo "  - public.responsaveis_tecnicos_barragens:     ${persist_rtv} (esperado: 1)"
   echo "  - public.empreendedor_barragem_titularidade:  ${persist_titv} (esperado: 1)"
   echo "  - public.integracao_s2s_solicitacoes:         ${persist_solic} (esperado: 6)"
   echo "  - public.integracao_s2s_solicitacoes_historico: ${persist_hist} (esperado: 3 a 6)"
   echo "  - public.integracao_s2s_operacoes_log:        ${persist_op_log} (esperado: 1 a 2)"
-  echo "  - public.historico_alteracoes_dados:          ${persist_audit} (esperado: 2 a 3)"
+  echo "  - public.historico_alteracoes_dados:          ${persist_audit} (esperado: 2 a 25, conforme triggers trg_hist_*)"
   echo "AVISO OBRIGATÓRIO: Nenhum registro sintético foi removido do banco; este teste é"
   echo "proibido em produção/staging compartilhado. Elimine o projeto Supabase descartável após validar."
   echo "==========================================================================="
@@ -316,7 +325,7 @@ POL_EXCL_BAR_B64=$(psql "$DATABASE_URL" -At -c "SELECT COALESCE(encode(convert_t
 POL_ALT_RT_B64=$(psql "$DATABASE_URL" -At -c "SELECT COALESCE(encode(convert_to(row_to_json(p)::text, 'UTF8'), 'base64'), '') FROM public.integracao_s2s_politicas p WHERE p.sistema_origem = 'notifica' AND p.operacao = 'propor_alteracao_rt' LIMIT 1;")
 
 echo "==> 1. Preparando registros sintéticos (RUN_TAG=${RUN_TAG})..."
-echo "    IDs: emp=${EMP_ID}, emp_tit=${EMP_ID_TIT}, emp_jsonb_1=${EMP_JSONB_1}, emp_jsonb_2=${EMP_JSONB_2}, emp_dl=${EMP_DL}, bar_base=${BAR_BASE_ID}, bar_dl=${BAR_DL}, rt=${RT_ID}"
+echo "    IDs: emp=${EMP_ID}, emp_tit=${EMP_ID_TIT}, emp_jsonb_1=${EMP_JSONB_1}, emp_jsonb_2=${EMP_JSONB_2}, emp_dir_1=${EMP_DIR_1}, emp_dir_2=${EMP_DIR_2}, emp_dl=${EMP_DL}, bar_base=${BAR_BASE_ID}, bar_dir_1=${BAR_DIR_1}, bar_dir_2=${BAR_DIR_2}, bar_dl=${BAR_DL}, rt=${RT_ID}, rt_free=${RT_DIR_FREE}"
 POL_EXCL_EMP_TOUCHED=1
 POL_EXCL_BAR_TOUCHED=1
 POL_ALT_RT_TOUCHED=1
@@ -328,16 +337,22 @@ VALUES
   ('${EMP_ID_TIT}', 'Pessoa jurídica', 'Emp Titularidade ${RUN_TAG}', '11222333000182', 'Ativo', '[]'::jsonb),
   ('${EMP_JSONB_1}', 'Pessoa jurídica', 'Emp JSONB Corrida 1 ${RUN_TAG}', '11222333000183', 'Ativo', '[]'::jsonb),
   ('${EMP_JSONB_2}', 'Pessoa jurídica', 'Emp JSONB Corrida 2 ${RUN_TAG}', '11222333000184', 'Ativo', jsonb_build_array(jsonb_build_object('id', 'empr_2', 'nome', 'Empr 2', 'barragem_id', '${BAR_JSONB_2}', 'situacao', 'Inativo'))),
+  ('${EMP_DIR_1}', 'Pessoa jurídica', 'Emp Direto Corrida 1 ${RUN_TAG}', '11222333000186', 'Ativo', '[]'::jsonb),
+  ('${EMP_DIR_2}', 'Pessoa jurídica', 'Emp Direto Corrida 2 ${RUN_TAG}', '11222333000187', 'Ativo', jsonb_build_array(jsonb_build_object('id', 'empr_dir_2', 'nome', 'Empr Direto 2', 'barragem_id', '${BAR_DIR_2}', 'situacao', 'Inativo'))),
   ('${EMP_DL}', 'Pessoa jurídica', 'Emp Bidirecional ${RUN_TAG}', '11222333000185', 'Ativo', '[]'::jsonb);
 
 INSERT INTO public.rts (id, nome, cpf, conselho, uf_conselho, registro, situacao)
-VALUES ('${RT_ID}', 'RT Concorrencia ${RUN_TAG}', '52998224725', 'CREA-MT', 'MT', 'MT${$}', 'Ativo');
+VALUES
+  ('${RT_ID}', 'RT Concorrencia ${RUN_TAG}', '52998224725', 'CREA-MT', 'MT', 'MT${$}', 'Ativo'),
+  ('${RT_DIR_FREE}', 'RT Direto Livre ${RUN_TAG}', '52998224725', 'CREA-MT', 'MT', 'MT${$}F', 'Ativo');
 
 INSERT INTO public.barragens (id, nome, situacao)
 VALUES
   ('${BAR_BASE_ID}', 'Barragem Base ${RUN_TAG}', 'Ativa'),
   ('${BAR_JSONB_1}', 'Barragem JSONB 1 ${RUN_TAG}', 'Ativa'),
   ('${BAR_JSONB_2}', 'Barragem JSONB 2 ${RUN_TAG}', 'Ativa'),
+  ('${BAR_DIR_1}', 'Barragem Direta 1 ${RUN_TAG}', 'Ativa'),
+  ('${BAR_DIR_2}', 'Barragem Direta 2 ${RUN_TAG}', 'Ativa'),
   ('${BAR_DL}', 'Barragem Bidirecional ${RUN_TAG}', 'Ativa')
 ON CONFLICT DO NOTHING;
 
@@ -534,8 +549,8 @@ TIT_CNT=$(psql "$DATABASE_URL" -At -c "SELECT count(*) FROM public.empreendedor_
 echo "   -> Resultado Titularidade: emp.situacao=${EMP_TIT_SIT}, titularidades=${TIT_CNT}"
 echo "   -> Sessão A (Admin): $(cat "$OUT_TIT_A")"
 
-if [[ "$EMP_TIT_SIT" == "Inativo" && "$TIT_CNT" -gt 0 ]]; then
-  echo "FALHA CRÍTICA DE CONCORRÊNCIA: Empreendedor inativado com titularidade ativa concorrente!" >&2
+if [[ "$EMP_TIT_SIT" == "Inativo" || "$TIT_CNT" -ne 1 ]] || ! grep -q "BLOCKING_LINKS_EXIST" "$OUT_TIT_A"; then
+  echo "FALHA CRÍTICA DE CONCORRÊNCIA (4): Esperava empreendedor ativo, titularidade persistida e bloqueio BLOCKING_LINKS_EXIST na Sessão A." >&2
   exit 1
 fi
 
@@ -755,6 +770,112 @@ BEGIN
   END LOOP;
 END \$\$;
 SQL
+
+echo "==> 5e. Corridas reais de inativação DIRETA (UPDATE situacao sob s2s_ref_guard) vs criação/reativação concorrente no JSONB..."
+# 5e-1. Resultado serializado 1: Sessão A executa UPDATE direto para inativar BAR_DIR_1 (trava s2s_ref_guard exclusivo) e segura antes do COMMIT;
+#       Sessão B tenta incluir referência ativa barragemId no JSONB de EMP_DIR_1 e deve falhar com REFERENCED_ENTITY_INACTIVE.
+OUT_DIR1_A=$(make_tmp)
+OUT_DIR1_B=$(make_tmp)
+
+psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 >"$OUT_DIR1_A" 2>&1 <<SQL &
+BEGIN;
+UPDATE public.barragens SET situacao = 'Inativa' WHERE id = '${BAR_DIR_1}';
+SELECT pg_sleep(1.5);
+COMMIT;
+SQL
+PID_DIR1_A=$!
+
+sleep 0.3
+psql "$DATABASE_URL" -At >"$OUT_DIR1_B" 2>&1 <<SQL &
+UPDATE public.empreendedores
+SET empreendimentos = jsonb_build_array(
+  jsonb_build_object('id', 'empr_dir_1', 'nome', 'Empr Direto 1', 'barragemId', '${BAR_DIR_1}', 'situacao', 'Ativo')
+)
+WHERE id = '${EMP_DIR_1}';
+SQL
+PID_DIR1_B=$!
+
+wait "$PID_DIR1_A" || true
+wait "$PID_DIR1_B" || true
+
+BAR_DIR1_SIT=$(psql "$DATABASE_URL" -At -c "SELECT situacao FROM public.barragens WHERE id = '${BAR_DIR_1}';")
+JB_DIR1_ACTIVE_CNT=$(psql "$DATABASE_URL" -At -c "SELECT count(*) FROM public.empreendedores e, LATERAL jsonb_array_elements(e.empreendimentos) elem WHERE e.id = '${EMP_DIR_1}' AND lower(btrim(COALESCE(elem ->> 'situacao', 'Ativo'))) NOT IN ('inativo', 'inativa') AND COALESCE(NULLIF(btrim(COALESCE(elem ->> 'barragemId', '')), ''), NULLIF(btrim(COALESCE(elem ->> 'barragem_id', '')), '')) = '${BAR_DIR_1}';")
+echo "   -> Resultado 5e-1 (inativação direta vence): barragem.situacao=${BAR_DIR1_SIT}, refs_jsonb_ativas=${JB_DIR1_ACTIVE_CNT}"
+echo "   -> Sessão B (JSONB): $(cat "$OUT_DIR1_B")"
+
+if [[ "$BAR_DIR1_SIT" != "Inativa" || "$JB_DIR1_ACTIVE_CNT" -ne 0 ]] || ! grep -q "REFERENCED_ENTITY_INACTIVE" "$OUT_DIR1_B"; then
+  echo "FALHA (5e-1): Esperava barragem Inativa, zero referências JSONB ativas e REFERENCED_ENTITY_INACTIVE na Sessão B." >&2
+  exit 1
+fi
+
+# 5e-2. Resultado serializado 2: Sessão B reativa referência barragem_id no JSONB de EMP_DIR_2 (s2s_ref_guard compartilhado) e segura antes do COMMIT;
+#       Sessão A tenta inativar diretamente BAR_DIR_2 e deve falhar com BLOCKING_LINKS_EXIST após COMMIT da Sessão B.
+OUT_DIR2_A=$(make_tmp)
+OUT_DIR2_B=$(make_tmp)
+
+psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 >"$OUT_DIR2_B" 2>&1 <<SQL &
+BEGIN;
+UPDATE public.empreendedores
+SET empreendimentos = jsonb_build_array(
+  jsonb_build_object('id', 'empr_dir_2', 'nome', 'Empr Direto 2', 'barragem_id', '${BAR_DIR_2}', 'situacao', 'Ativo')
+)
+WHERE id = '${EMP_DIR_2}';
+SELECT pg_sleep(1.5);
+COMMIT;
+SQL
+PID_DIR2_B=$!
+
+sleep 0.3
+psql "$DATABASE_URL" -At >"$OUT_DIR2_A" 2>&1 <<SQL &
+UPDATE public.barragens SET situacao = 'Inativa' WHERE id = '${BAR_DIR_2}';
+SQL
+PID_DIR2_A=$!
+
+wait "$PID_DIR2_B" || true
+wait "$PID_DIR2_A" || true
+
+BAR_DIR2_SIT=$(psql "$DATABASE_URL" -At -c "SELECT situacao FROM public.barragens WHERE id = '${BAR_DIR_2}';")
+JB_DIR2_ACTIVE_CNT=$(psql "$DATABASE_URL" -At -c "SELECT count(*) FROM public.empreendedores e, LATERAL jsonb_array_elements(e.empreendimentos) elem WHERE e.id = '${EMP_DIR_2}' AND lower(btrim(COALESCE(elem ->> 'situacao', 'Ativo'))) NOT IN ('inativo', 'inativa') AND COALESCE(NULLIF(btrim(COALESCE(elem ->> 'barragemId', '')), ''), NULLIF(btrim(COALESCE(elem ->> 'barragem_id', '')), '')) = '${BAR_DIR_2}';")
+echo "   -> Resultado 5e-2 (JSONB vence contra UPDATE direto): barragem.situacao=${BAR_DIR2_SIT}, refs_jsonb_ativas=${JB_DIR2_ACTIVE_CNT}"
+echo "   -> Sessão A (UPDATE direto): $(cat "$OUT_DIR2_A")"
+
+if [[ "$BAR_DIR2_SIT" == "Inativa" || "$JB_DIR2_ACTIVE_CNT" -ne 1 ]] || ! grep -q "BLOCKING_LINKS_EXIST" "$OUT_DIR2_A"; then
+  echo "FALHA (5e-2): Esperava barragem ativa, referência JSONB ativa persistida e rejeição BLOCKING_LINKS_EXIST no UPDATE direto." >&2
+  exit 1
+fi
+
+# 5e-3. Inativação direta em empreendedores e rts: rejeitada com vínculo ativo e permitida quando sem vínculos bloqueantes
+OUT_DIR_EMP_BLK=$(make_tmp)
+OUT_DIR_RT_BLK=$(make_tmp)
+OUT_DIR_RT_FREE=$(make_tmp)
+
+psql "$DATABASE_URL" -At >"$OUT_DIR_EMP_BLK" 2>&1 <<SQL || true
+UPDATE public.empreendedores SET situacao = 'Inativo' WHERE id = '${EMP_DL}';
+SQL
+psql "$DATABASE_URL" -At >"$OUT_DIR_RT_BLK" 2>&1 <<SQL || true
+UPDATE public.rts SET situacao = 'Inativo' WHERE id = '${RT_ID}';
+SQL
+psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 >"$OUT_DIR_RT_FREE" 2>&1 <<SQL
+UPDATE public.rts SET situacao = 'Inativo' WHERE id = '${RT_DIR_FREE}';
+SQL
+
+EMP_DL_SIT=$(psql "$DATABASE_URL" -At -c "SELECT situacao FROM public.empreendedores WHERE id = '${EMP_DL}';")
+RT_ID_SIT=$(psql "$DATABASE_URL" -At -c "SELECT situacao FROM public.rts WHERE id = '${RT_ID}';")
+RT_FREE_SIT=$(psql "$DATABASE_URL" -At -c "SELECT situacao FROM public.rts WHERE id = '${RT_DIR_FREE}';")
+echo "   -> Resultado 5e-3 (inativação direta): emp_dl=${EMP_DL_SIT}, rt_linked=${RT_ID_SIT}, rt_free=${RT_FREE_SIT}"
+
+if [[ "$EMP_DL_SIT" == "Inativo" ]] || ! grep -q "BLOCKING_LINKS_EXIST" "$OUT_DIR_EMP_BLK"; then
+  echo "FALHA (5e-3): Inativação direta de empreendedor com vínculo deveria falhar com BLOCKING_LINKS_EXIST." >&2
+  exit 1
+fi
+if [[ "$RT_ID_SIT" == "Inativo" ]] || ! grep -q "BLOCKING_LINKS_EXIST" "$OUT_DIR_RT_BLK"; then
+  echo "FALHA (5e-3): Inativação direta de RT com vínculo deveria falhar com BLOCKING_LINKS_EXIST." >&2
+  exit 1
+fi
+if [[ "$RT_FREE_SIT" != "Inativo" ]]; then
+  echo "FALHA (5e-3): Inativação direta de RT sem vínculos bloqueantes deveria ser permitida (situacao=${RT_FREE_SIT})." >&2
+  exit 1
+fi
 
 echo "==> 6. Caso (d): Duas chamadas concorrentes com mesma idempotency_key e JTIs distintos..."
 HASH_CONC=$(printf 'c%.0s' {1..64})

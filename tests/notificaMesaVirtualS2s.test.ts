@@ -1724,6 +1724,18 @@ test('7. Migration incremental 20261211 impõe RLS, gate de compatibilidade pré
     )
     .replace(/--.*$/gm, '');
   assert.doesNotMatch(trgBody, /\bFOR\s+SHARE\b/i);
+  assert.match(
+    trgBody,
+    /pg_catalog\.pg_advisory_xact_lock\(\s*pg_catalog\.hashtextextended\('s2s_ref_guard:barragem:' \|\| v_self_id, 0\)[\s\S]*?s2s_verificar_vinculos_bloqueantes\('barragem', v_self_id, NULL\)[\s\S]*?BLOCKING_LINKS_EXIST/
+  );
+  assert.match(
+    trgBody,
+    /pg_catalog\.pg_advisory_xact_lock\(\s*pg_catalog\.hashtextextended\('s2s_ref_guard:rt:' \|\| v_self_id, 0\)[\s\S]*?s2s_verificar_vinculos_bloqueantes\('rt', v_self_id, NULL\)[\s\S]*?BLOCKING_LINKS_EXIST/
+  );
+  assert.match(
+    trgBody,
+    /pg_catalog\.pg_advisory_xact_lock\(\s*pg_catalog\.hashtextextended\('s2s_ref_guard:empreendedor:' \|\| v_self_id, 0\)[\s\S]*?s2s_verificar_vinculos_bloqueantes\('empreendedor', v_self_id, NULL\)[\s\S]*?BLOCKING_LINKS_EXIST[\s\S]*?mantendo empreendimentos ativos no payload/
+  );
   assert.match(sql, /FOREACH v_tbl IN ARRAY ARRAY\[[\s\S]*?'empreendedores'[\s\S]*?'barragens'[\s\S]*?'rts'/);
   assert.match(sql, /CREATE TRIGGER trg_s2s_guard_parent_ref BEFORE INSERT OR UPDATE ON public\.%I/i);
   assert.match(sql, /REFERENCED_ENTITY_INACTIVE/);
@@ -1745,10 +1757,15 @@ test('7. Migration incremental 20261211 impõe RLS, gate de compatibilidade pré
     'utf8'
   );
   assert.match(contractsSql, /TESTE 5:[\s\S]*?public\.empreendedores\.empreendimentos/);
+  assert.match(contractsSql, /TESTE 6:[\s\S]*?Inativação direta[\s\S]*?BLOCKING_LINKS_EXIST[\s\S]*?admin_decidir_solicitacao_s2s/);
   assert.match(concurrencySh, /Resultado 5a \(inativação vence\)[\s\S]*?REFERENCED_ENTITY_INACTIVE/);
   assert.match(concurrencySh, /Resultado 5b \(JSONB vence\)[\s\S]*?BLOCKING_LINKS_EXIST/);
   assert.match(concurrencySh, /5c\. Corrida bidirecional barragem<->empreendedor sem deadlock/);
+  assert.match(concurrencySh, /Resultado 5e-1 \(inativação direta vence\)[\s\S]*?REFERENCED_ENTITY_INACTIVE/);
+  assert.match(concurrencySh, /Resultado 5e-2 \(JSONB vence contra UPDATE direto\)[\s\S]*?BLOCKING_LINKS_EXIST/);
+  assert.match(concurrencySh, /Resultado 5e-3 \(inativação direta\)/);
   assert.doesNotMatch(concurrencySh, /\bDELETE\s+FROM\s+public\.(integracao_s2s_solicitacoes|integracao_s2s_solicitacoes_historico|historico_alteracoes_dados)\b/i);
+  assert.doesNotMatch(concurrencySh, /\bTRUNCATE\b/i);
   assert.doesNotMatch(concurrencySh, /\bDISABLE\s+TRIGGER\b/i);
   assert.match(concurrencySh, /SOLIC_BAR1_STATUS/);
   assert.match(concurrencySh, /SOLIC_BAR2_STATUS/);
